@@ -127,7 +127,7 @@ body.bi .sr{display:block}
 
 <script>
 const $=id=>document.getElementById(id);
-const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="on")for(const v in p.on)e.addEventListener(v,p.on[v]);else if(a==="cls")e.className=p[a];else e[a]=p[a]}e.append(...k);return e};
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="on")for(const v in p.on)e.addEventListener(v,p.on[v]);else if(a==="cls")e.className=p[a];else if(/^(?:aria-|data-)/.test(a)||a==="role")e.setAttribute(a,p[a]);else e[a]=p[a]}e.append(...k);return e};
 /* ---------- IndexedDB ---------- */
 let db;
 const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("dichtruyen",3);r.onupgradeneeded=()=>{const d=r.result,h=n=>d.objectStoreNames.contains(n);if(!h("books"))d.createObjectStore("books",{keyPath:"id"});if(!h("styles"))d.createObjectStore("styles",{keyPath:"id"});if(!h("chunks"))d.createObjectStore("chunks",{keyPath:"id"}).createIndex("book","bookId");if(!h("eds"))d.createObjectStore("eds",{keyPath:"id"});if(!h("edch"))d.createObjectStore("edch",{keyPath:"id"}).createIndex("pid","pid");if(!h("kv"))d.createObjectStore("kv",{keyPath:"id"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -163,7 +163,15 @@ function splitText(text,max){
   }
   const out=[];let b="";
   for(const p of pieces){if(b&&(b+"\n"+p).length>max){out.push(b);b=""}b+=(b?"\n":"")+p}
-  if(b)out.push(b);return out;
+  if(b)out.push(b);
+  /* gộp các đoạn quá ngắn (thường là dòng ngày tháng, số thứ tự...) vào đoạn kế bên để AI không nhận một đoạn trơ trọi */
+  const minLen=Math.min(500,Math.round(max*0.2));
+  for(let i=0;i<out.length&&out.length>1;i++){
+    if(out[i].length>=minLen)continue;
+    if(i+1<out.length&&out[i].length+out[i+1].length+1<=max*1.3){out[i+1]=out[i]+"\n"+out[i+1];out.splice(i,1);i--}
+    else if(i>0&&out[i-1].length+out[i].length+1<=max*1.3){out[i-1]+="\n"+out[i];out.splice(i,1);i--}
+  }
+  return out;
 }
 const FALSE_HEAD=/^\s*第\s*[\d零一二三四五六七八九十百千两]+\s*(?:回合|节课|節課)/;
 const END_P=/[。，；,;]\s*$/;
@@ -235,11 +243,20 @@ function checkSection(){
     L.push(`Khi tạo: tìm thấy ${c.heads} tiêu đề, giữ ${c.kept} chương${c.empty?`, bỏ ${c.empty} tiêu đề không có nội dung`:""}. ${c.errors&&c.errors.length?"⚠ "+c.errors.length+" chương tách chưa khớp nguyên văn.":"Tách đoạn khớp nguyên văn, không mất và không trùng chữ."}`);
     if(c.seq&&c.seq.length)L.push("Lưu ý số chương: "+c.seq.join("; "));
   }
-  const chs=chapters(),dn=chs.filter(x=>x.cs.every(y=>y.tr)).length;
+  const chs=chapters(),dn=chs.filter(x=>x.cs.every(isTr)).length;
   L.push(`Hiện có ${chs.length} chương, ${dn} chương đã dịch xong. Mỗi đoạn dịch gắn cố định với chương gốc của nó nên số chương và chỗ ngắt chương không đổi sau khi dịch.`);
+  const bads=chunks.filter(badChunk);
+  if(bads.length){
+    const fc=bads.filter(isFirstChunk).length;
+    L.push(`⚠ ${bads.length} đoạn dịch lỗi (rỗng, quá ngắn hoặc chưa được dịch), trong đó ${fc} đoạn nằm ở đầu chương.`);
+    bads.slice(0,6).forEach(c=>L.push(`   Đoạn ${c.idx+1}, chương ${c.ch+1}${isFirstChunk(c)?" (đầu chương)":""}: gốc ${c.src.length} ký tự, bản dịch ${c.tr==="(trống)"?0:c.tr.length} ký tự, ${checkTr(c.src,c.tr)}`));
+  }
+  const nt=chs.filter(x=>x.cs[0].title!=="Mở đầu"&&!x.cs.some(c=>c.titleTr)).length;
   const fi=el("input",{type:"file",accept:".txt,text/plain",hidden:true,on:{change:async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;verifyMsg=compareWithFile(await readTxt(f));renderWs()}}});
   const sec=el("section",{},el("h2",{textContent:"Kiểm tra cấu trúc chương"}),el("pre",{cls:"nt",textContent:L.join("\n")}));
   if(book.srcType!=="scrape")sec.append(el("button",{textContent:"Đối chiếu với file gốc",title:"Chọn lại file .txt gốc để kiểm tra số chương, tiêu đề và nội dung từng chương",on:{click:()=>fi.click()}}),fi);
+  if(bads.length)sec.append(el("button",{disabled:running,textContent:`Dịch lại ${bads.length} đoạn lỗi`,on:{click:retryBad}}));
+  if(nt)sec.append(el("button",{disabled:running,textContent:`Dịch ${nt} tên chương`,on:{click:()=>translateTitles(false)}}));
   if(verifyMsg)sec.append(el("pre",{cls:"nt",textContent:verifyMsg.join("\n")}));
   return sec;
 }
@@ -484,7 +501,7 @@ async function callAI(sys,user,sig,k,mdl){
   }
   const base=(cfg.base.trim()||PRESET[cfg.prov][0]).replace(/\/+$/,"");if(!base)throw new Error("Chưa nhập Base URL.");
   const r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:cfg.prov==="openrouter"?ms[0]:m,...(cfg.prov==="openrouter"&&ms.length>1?{models:ms}:{}),temperature:.4,messages:[{role:"system",content:sys},{role:"user",content:user}]})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);if(!j.choices||!j.choices[0])throw new Error((j.error&&j.error.message)||"Nhà cung cấp không trả về nội dung.");lastTrunc=j.choices[0].finish_reason==="length";return j.choices[0].message.content;
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);if(!j.choices||!j.choices[0])throw new Error((j.error&&j.error.message)||"Nhà cung cấp không trả về nội dung.");lastTrunc=j.choices[0].finish_reason==="length";const mm=j.choices[0].message||{};let ct=mm.content;if(Array.isArray(ct))ct=ct.map(x=>(x&&x.text)||"").join("");return typeof ct==="string"?ct:"";
 }
 const keys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
 const cool={};let ki=0;
@@ -515,20 +532,20 @@ async function ask(sys,user,sg,mdl){
 }
 const fixNl=t=>String(t||"").replace(/\\n/g,"\n");
 function charBlock(low){const b=charsBlock(book.chars,low);return b?[b.trim()]:[]}
-async function translateChunk(c,srcOv,depth){
+async function translateOnce(c,srcOv,depth,strict){
   const src=srcOv||c.src;depth=depth||0;
   const st=styles.find(s=>s.id===book.styleId)||styles[0],low=src.toLowerCase();
   
   const sys=["You are a professional literary translator working on fiction.",
     `Translate from ${book.sl&&book.sl!=="Tự nhận diện"?book.sl:"the source language (detect it automatically)"} into ${book.tl}.`,
     "Style guide from the reader:\n"+(st?st.prompt:""),...charBlock(low),
-    "Rules: keep paragraph structure and line breaks; keep dialogue as dialogue; never summarize, omit or add content; use glossary terms exactly; keep names consistent; follow the character table (if given) for names, gender, pronouns, forms of address and relationships. Never output chapter titles or chapter numbers inside the translation (the chapter title is handled separately) and never repeat the context passage.",
+    "Rules: keep paragraph structure and line breaks; keep dialogue as dialogue; never summarize, omit or add content; use glossary terms exactly; keep names consistent; follow the character table (if given) for names, gender, pronouns, forms of address and relationships. Never output chapter titles or chapter numbers inside the translation, and never repeat the context passage. Always translate the whole text, never skip the first lines.",
     cfg.extract?"Output format: first the translation only, with no notes. Then on a new line exactly ===TERMS=== followed by a JSON array of NEW proper nouns (character names, places, organizations, techniques, items, titles) found in this passage and missing from the glossary, as [{\"s\":\"source\",\"t\":\"your translation\"}]. Use [] if none.":"Output ONLY the translation, with no notes or commentary."].join("\n");
   let user="";
   user+=glBlock(book.gl,low);
   const pv=chunks[c.idx-1];
   if(pv&&pv.tr&&pv.ch===c.ch)user+="<context>\nContext only: never translate it and never repeat it in your answer. End of the previous passage:\n"+pv.src.slice(-300)+"\n=> "+pv.tr.slice(-300)+"\n</context>\n\n";
-  if((!pv||pv.ch!==c.ch)&&c.title!=="Mở đầu")user+=`This passage starts a new chapter titled "${c.title}". Begin your output with one line "===TITLE=== " followed by that chapter title translated into ${book.tl}, then the translation on the following lines.\n\n`;
+  if(strict)user+=`IMPORTANT: your previous answer was empty, incomplete or not a translation. Translate the ENTIRE text between the <text> tags into ${book.tl} and output the full translation only.\n\n`;
   user+="Translate this text:\n<text>\n"+src+"\n</text>";
   const raw=await ask(sys,user);
   if(lastTrunc&&depth<2&&src.length>800){
@@ -545,9 +562,96 @@ async function translateChunk(c,srcOv,depth){
   if(i>=0){tr=raw.slice(0,i);const m=raw.slice(i).match(/\[[\s\S]*\]/);if(m)try{terms=JSON.parse(m[0])}catch(e){}}
   tr=fixNl(tr).trim();let ttl="";const tm=tr.match(/^===TITLE===[ \t]*(.*)\n?/);
   if(tm){ttl=tm[1].trim();tr=tr.slice(tm[0].length).trim()}
-  if(!pv||pv.ch!==c.ch){const L0=tr.split("\n"),fl=(L0[0]||"").trim();if(fl&&fl.length<=80&&CH.test(fl)&&!/[.!?…"”»]$/.test(fl))tr=L0.slice(1).join("\n").trim()}
+  if(!pv||pv.ch!==c.ch){const L0=tr.split("\n"),fl=(L0[0]||"").trim();if(fl&&fl.length<=80&&CH.test(fl)&&!/[.!?…"”»]$/.test(fl)){const rest=L0.slice(1).join("\n").trim();if(rest)tr=rest}}
   if(depth===0){const pv2=chunks[c.idx-1];if(pv2&&pv2.tr&&pv2.ch===c.ch)tr=trimOverlap(pv2.tr,tr)}
   return{tr,terms,ttl};
+}
+/* ---------- Kiểm tra kết quả dịch từng đoạn; thử lại khi rỗng hoặc bất thường ---------- */
+const isTr=c=>!!c.tr&&c.tr!=="(trống)";
+const isFirstChunk=c=>{const pv=chunks[c.idx-1];return !pv||pv.ch!==c.ch};
+function checkTr(src,tr){
+  const t=String(tr||"").trim();
+  if(!t||t==="(trống)")return"rỗng";
+  if(t.length<260&&/^(?:i['’]m sorry|i cannot|i can['’]t|i am unable|as an ai|xin lỗi|tôi không thể|rất tiếc)/i.test(t))return"là lời từ chối của AI";
+  const cjkSrc=(src.match(/[\u3400-\u9fff]/g)||[]).length/Math.max(1,src.length)>0.3;
+  if(cjkSrc&&!/trung|chinese|中文|nhật|japan|hàn|korea/i.test(book.tl||"")&&(t.match(/[\u3400-\u9fff]/g)||[]).length/t.length>0.5)return"chưa được dịch (vẫn là chữ gốc)";
+  if(src.length>200&&t.length<src.length*(cjkSrc?0.6:0.25))return"quá ngắn so với bản gốc";
+  return"";
+}
+const badChunk=c=>!isSkip(c)&&!!c.tr&&!!checkTr(c.src,c.tr);
+/* Mỗi đoạn được thử tối đa 3 lần. Kết quả rỗng hoặc bất thường không bao giờ được lưu như bản dịch */
+async function translateChunk(c,srcOv,depth){
+  const src=srcOv||c.src;let last="";
+  for(let a=0;a<3;a++){
+    const r=await translateOnce(c,srcOv,depth,a>0);
+    last=checkTr(src,r.tr);
+    if(!last)return r;
+  }
+  const e=new Error(`Đoạn ${c.idx+1} (chương ${c.ch+1}${isFirstChunk(c)?", đầu chương":""}) nhận kết quả không hợp lệ (${last}) sau 3 lần thử. Hãy thử model khác hoặc giảm độ dài đoạn ở mục Kết nối AI rồi bấm Dịch tiếp`);
+  e.badOutput=true;throw e;
+}
+async function retryBad(){
+  if(running){alert("Hãy dừng lượt dịch hiện tại trước.");return}
+  const bad=chunks.filter(badChunk);if(!bad.length)return;
+  bad.forEach(c=>{c.tr=""});
+  await tx("chunks","readwrite",s=>bad.forEach(c=>s.put(c)));
+  sync();await put("books",book);renderAll();run();
+}
+/* Dịch tên chương riêng, gom tối đa 40 tên mỗi lượt gọi (không còn gắn vào lượt dịch nội dung) */
+async function translateTitles(quiet){
+  if(!book)return 0;
+  const need=chapters().filter(x=>x.cs[0].title!=="Mở đầu"&&!x.cs.some(c=>c.titleTr));
+  if(!need.length){if(!quiet)say("Mọi chương đã có tên dịch.");return 0}
+  if(!keys().length||!cfg.model.trim()){if(!quiet)say("Hãy nhập API key và model ở mục Kết nối AI.",1);return 0}
+  const sg=(quiet&&abort&&!abort.signal.aborted)?abort.signal:new AbortController().signal;let n=0;
+  for(let i=0;i<need.length;i+=40){
+    const part=need.slice(i,i+40);
+    if(!quiet)say(`Đang dịch tên chương ${i+1}-${Math.min(i+40,need.length)}/${need.length}…`);
+    const sys=`You translate chapter titles of a novel from ${book.sl&&book.sl!=="Tự nhận diện"?book.sl:"the source language"} into ${book.tl}. Keep the chapter numbering in the natural form of the target language (for example "Chương 12: ..."). Output exactly one line per input, in the form [n] <translated title>, with no notes.`;
+    const res=await ask(sys,part.map((x,k)=>`[${k+1}] ${x.cs[0].title}`).join("\n"),sg);
+    for(const m of res.matchAll(/^\s*\[(\d+)\]\s*(.+)$/gm)){
+      const k=+m[1]-1,t=cleanTitle(m[2]);
+      if(part[k]&&t){part[k].cs[0].titleTr=t;await put("chunks",part[k].cs[0]);n++}
+    }
+    bump();
+  }
+  if(!quiet)say(`Đã dịch ${n}/${need.length} tên chương.`);
+  renderAll();return n;
+}
+/* ---------- Chọn phạm vi chương khi xuất EPUB / TXT ---------- */
+const expDich={all:true,from:1,to:0},expEd={all:true,from:1,to:0};
+const expList=(cs=chunks)=>{const all=chapters(cs),multi=all.length>1;return all.filter(x=>!(multi&&x.cs[0].title==="Mở đầu"))};
+function clampRange(st,n){
+  if(st.all||n<1)return{all:true,from:1,to:Math.max(n,1)};
+  let a=Math.round(+st.from)||1,b=Math.round(+st.to)||n;
+  a=Math.min(Math.max(1,a),n);b=Math.min(Math.max(1,b),n);
+  if(a>b){const t=a;a=b;b=t}
+  return{all:false,from:a,to:b};
+}
+function rangeBox(st,n,titleOf){
+  const txt=()=>{const r=clampRange(st,n);return st.all?`Sẽ xuất toàn bộ ${n} chương.`:`Sẽ xuất từ chương ${r.from} (${titleOf(r.from)||"…"}) đến chương ${r.to} (${titleOf(r.to)||"…"}): ${r.to-r.from+1} chương.`};
+  const info=el("p",{cls:"hint",textContent:txt()});
+  const mkIn=(key,lab)=>el("input",{type:"number",min:"1",max:String(n),value:String(key==="from"?(st.from||1):(st.to||n)),disabled:st.all,"aria-label":lab,on:{input:e=>{st[key]=e.target.value;info.textContent=txt()}}});
+  const from=mkIn("from","Từ chương"),to=mkIn("to","Đến chương");
+  const sel=el("select",{"aria-label":"Phạm vi chương cần xuất",on:{change:e=>{st.all=e.target.value==="all";if(!st.from)st.from=1;if(!st.to||st.to>n)st.to=n;to.value=String(st.to);from.disabled=to.disabled=st.all;info.textContent=txt()}}},
+    el("option",{value:"all",textContent:"Xuất toàn bộ chương",selected:st.all}),el("option",{value:"range",textContent:"Xuất theo khoảng chương",selected:!st.all}));
+  return el("div",{style:"margin:8px 0"},el("div",{cls:"row",style:"align-items:flex-end"},el("div",{},el("label",{textContent:"Phạm vi xuất EPUB / TXT"}),sel),el("div",{},el("label",{textContent:"Từ chương"}),from),el("div",{},el("label",{textContent:"Đến chương"}),to)),info);
+}
+function dichRangeBox(){const L=expList();return rangeBox(expDich,L.length,i=>(L[i-1]||{title:""}).title)}
+function edRangeBox(){return rangeBox(expEd,edRows.length,i=>(edRows[i-1]||{}).trTitle||"")}
+async function exportEpub(b=book,cs=chunks,rg=null){
+  const list=expList(cs),r=rg||{all:true,from:1,to:list.length},sel=list.slice(r.from-1,r.to),ds=sel.filter(x=>x.cs.every(isTr));
+  if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
+  const suf=r.all?"":` (chương ${r.from}-${r.to})`;
+  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:c.cs.map(x=>x.tr).join("\n")})),await coverBytes(b.title,b.author||""),suf);
+  say(`Đã xuất EPUB${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
+}
+function exportTxt(rg=null){
+  const list=expList(),r=rg||{all:true,from:1,to:list.length},sel=list.slice(r.from-1,r.to),ds=sel.filter(x=>x.cs.every(isTr));
+  if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
+  const suf=r.all?"":` (chương ${r.from}-${r.to})`;
+  save(new Blob([ds.map(c=>c.title+"\n\n"+c.cs.map(x=>x.tr).join("\n")).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),book.title+suf+".txt");
+  say(`Đã xuất TXT${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
 }
 function addTerms(ts){
   if(!Array.isArray(ts))return;
@@ -557,7 +661,7 @@ function addTerms(ts){
 /* ---------- Run ---------- */
 const isSkip=c=>c.title==="Mở đầu"&&chunks.some(x=>x.title!=="Mở đầu");
 const active=()=>chunks.filter(c=>!isSkip(c));
-const sync=()=>{const A=active();book.done=A.filter(c=>c.tr).length;book.total=A.length};
+const sync=()=>{const A=active();book.done=A.filter(isTr).length;book.total=A.length};
 const say=(t,e)=>{const s=$("status");if(s){s.textContent=t;s.className=e?"e":""}else if(t)alert(t)};
 let wl=null;
 function unlock(){try{wl&&wl.release()}catch(e){}wl=null}
@@ -567,16 +671,16 @@ async function run(){
   running=true;abort=new AbortController();lock();renderAll();
   try{
     for(const c of chunks){
-      if(c.tr||isSkip(c))continue;
+      if(isTr(c)||isSkip(c))continue;
       if(cfg.cap>0&&usage().n>=cfg.cap){say(`Đã dùng đủ ${cfg.cap} lượt hôm nay. Tiến độ đã lưu, hãy quay lại vào ngày mai.`);break}
       say(`Đang dịch đoạn ${c.idx+1}/${chunks.length}…`);
       const r=await translateChunk(c);
-      c.tr=r.tr||"(trống)";if(r.ttl)c.titleTr=r.ttl;await put("chunks",c);
+      c.tr=r.tr;if(r.ttl)c.titleTr=r.ttl;await put("chunks",c);
       if(cfg.extract)addTerms(r.terms);
       sync();book.updated=Date.now();await put("books",book);bump();renderAll();
       await sleep(Math.max(0,cfg.delay)*1000,abort.signal);
     }
-    if(active().every(c=>c.tr))say("Hoàn tất toàn bộ truyện.");
+    if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.")}
   }catch(e){
     if(e.name==="AbortError")say("Đã dừng. Tiến độ đã lưu.");
     else if(e.quota)say("Có vẻ đã hết hạn mức của key. Tiến độ đã lưu, hãy bấm Dịch tiếp sau khi hạn mức được làm mới.",1);
@@ -604,7 +708,7 @@ function zip(files){
 }
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const chapters=(cs=chunks)=>{const m=new Map();for(const c of cs){if(!m.has(c.ch))m.set(c.ch,{title:c.title,cs:[]});if(c.titleTr)m.get(c.ch).title=c.titleTr;m.get(c.ch).cs.push(c)}return[...m.values()]};
-const doneChs=(cs=chunks)=>{const all=chapters(cs),multi=all.length>1;return all.filter(x=>x.cs.every(c=>c.tr)&&!(multi&&x.cs[0].title==="Mở đầu"))};
+const doneChs=(cs=chunks)=>{const all=chapters(cs),multi=all.length>1;return all.filter(x=>x.cs.every(isTr)&&!(multi&&x.cs[0].title==="Mở đầu"))};
 function save(blob,name){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 /* EPUB 3 có mục lục (nav + NCX), trang bìa tên truyện, CSS căn đều hai bên lề, mỗi chương bắt đầu một trang mới */
 const EPUB_CSS=`html,body{margin:0;padding:0}
@@ -618,7 +722,7 @@ nav ol{list-style:none;padding-left:0;margin:0}
 nav ol ol{padding-left:1.4em}
 nav li{margin:.45em 0;text-align:left}
 h1.toc{text-align:center;font-size:1.6em;margin:1em 0 1em}`;
-function epubFrom(title,tl,chs,cover){
+function epubFrom(title,tl,chs,cover,suffix){
   const lang=/việt/i.test(tl)?"vi":"en",uid=(self.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
   const iso=new Date().toISOString().slice(0,19)+"Z",n=chs.length;
   const X=(body,ttl,extraHead="")=>`<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">\n<head><meta charset="utf-8"/><title>${esc(ttl)}</title><link rel="stylesheet" type="text/css" href="style.css"/>${extraHead}</head>\n<body>${body}</body>\n</html>`;
@@ -636,17 +740,7 @@ function epubFrom(title,tl,chs,cover){
   const man=chs.map((c,i)=>`<item id="c${i+1}" href="c${i+1}.xhtml" media-type="application/xhtml+xml"/>`).join("");
   const spine=chs.map((c,i)=>`<itemref idref="c${i+1}"/>`).join("");
   files.push({n:"OEBPS/content.opf",d:`<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:uuid:${uid}</dc:identifier><dc:title>${esc(title)}</dc:title><dc:language>${lang}</dc:language><meta property="dcterms:modified">${iso}</meta>${cover?'<meta name="cover" content="cover-img"/>':""}</metadata><manifest>${cover?'<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>':""}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="title" href="titlepage.xhtml" media-type="application/xhtml+xml"/>${man}</manifest><spine toc="ncx">${cover?'<itemref idref="cover"/>':""}<itemref idref="title"/>${spine}</spine></package>`});
-  save(zip(files),title.replace(/[\\/:*?"<>|]+/g,"_")+".epub");
-}
-async function exportEpub(b=book,cs=chunks){
-  const ds=doneChs(cs);if(!ds.length){say("Chưa có chương nào dịch xong để xuất.",1);return}
-  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:c.cs.map(x=>x.tr).join("\n")})),await coverBytes(b.title,b.author||""));
-  say(`Đã xuất EPUB với ${ds.length}/${chapters(cs).length} chương đã dịch xong.`);
-}
-function exportTxt(){
-  const ds=doneChs(),total=chapters().length;if(!ds.length){say("Chưa có chương nào dịch xong để xuất.",1);return}
-  save(new Blob([ds.map(c=>c.title+"\n\n"+c.cs.map(x=>x.tr).join("\n")).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),book.title+".txt");
-  say(`Đã xuất TXT: ${ds.length}/${total} chương${ds.length<total?" (các chương chưa dịch xong bị bỏ qua)":""}.`);
+  save(zip(files),title.replace(/[\\/:*?"<>|]+/g,"_")+(suffix||"")+".epub");
 }
 /* ---------- UI ---------- */
 const isDone=b=>b.total>0&&b.done>=b.total;
@@ -718,7 +812,7 @@ function charsSection(){
 function renderWs(){
   const ws=$("ws");ws.textContent="";
   if(!book){ws.append(el("section",{},el("p",{cls:"hint",textContent:"Chọn một truyện trong thư viện hoặc thêm truyện mới."})));return}
-  const chs=chapters(),A=active(),done=A.filter(c=>c.tr).length,pct=A.length?done/A.length*100:0;
+  const chs=chapters(),A=active(),done=A.filter(isTr).length,pct=A.length?done/A.length*100:0;
   const sel=el("select",{disabled:running,on:{change:async e=>{book.styleId=e.target.value;await put("books",book)}}});
   styles.forEach(s=>sel.append(el("option",{value:s.id,textContent:s.name,selected:s.id===book.styleId})));
   const mk=(id,l,fn,cls)=>el("button",{id,cls,textContent:l,on:{click:fn}});
@@ -727,9 +821,9 @@ function renderWs(){
     el("p",{cls:"hint",textContent:`Đã dịch ${done}/${A.length} đoạn, ${doneChs().length}/${chs.length} chương.`}),
     el("div",{cls:"row",style:"margin:10px 0"},
       running?mk("stop","Dừng",()=>abort.abort()):mk("go",done?"Dịch tiếp":"Bắt đầu dịch",run,"p"),
-      mk("restart","Dịch lại từ đầu",restartBook),mk("epub","Xuất EPUB (chương đã xong)",()=>exportEpub()),mk("txt","Xuất .txt",exportTxt),
+      mk("restart","Dịch lại từ đầu",restartBook),mk("epub","Xuất EPUB (chương đã xong)",()=>exportEpub(book,chunks,clampRange(expDich,expList().length))),mk("txt","Xuất .txt",()=>exportTxt(clampRange(expDich,expList().length))),
       mk("del","Xoá truyện",()=>deleteBook(book))),
-    el("div",{cls:"row"},el("div",{},el("label",{textContent:"Văn phong"}),sel),
+    dichRangeBox(),el("div",{cls:"row"},el("div",{},el("label",{textContent:"Văn phong"}),sel),
       el("div",{},el("label",{textContent:"Ngôn ngữ gốc"}),el("input",{value:book.sl,on:{change:async e=>{book.sl=e.target.value;await put("books",book)}}})),
       el("div",{},el("label",{textContent:"Dịch sang"}),el("input",{value:book.tl,on:{change:async e=>{book.tl=e.target.value;await put("books",book)}}}))),
     el("div",{id:"status",role:"status"}));
@@ -748,7 +842,7 @@ function renderWs(){
   ws.append(glSection());
   if(curCh>=chs.length)curCh=0;
   const cs=el("select",{on:{change:e=>{curCh=+e.target.value;renderWs()}}});
-  chs.forEach((c,i)=>cs.append(el("option",{value:i,selected:i===curCh,textContent:(c.cs.every(x=>x.tr)?"✓ ":"")+(i+1)+". "+c.title})));
+  chs.forEach((c,i)=>cs.append(el("option",{value:i,selected:i===curCh,textContent:(c.cs.every(isTr)?"✓ ":"")+(i+1)+". "+c.title})));
   const rd=el("section",{},el("div",{cls:"row",style:"align-items:center;margin-bottom:10px"},cs,
     el("button",{textContent:"Song ngữ",on:{click:()=>document.body.classList.toggle("bi")}})));
   (chs[curCh]?chs[curCh].cs:[]).forEach(c=>rd.append(el("div",{cls:"sr",textContent:c.src}),el("p",{cls:"tr",textContent:c.tr||"(chưa dịch)"})));
@@ -756,9 +850,9 @@ function renderWs(){
 }
 async function openBook(id){
   if(running){say("Hãy dừng lượt dịch hiện tại trước khi chuyển truyện.",1);return}
-  verifyMsg=null;book=books.find(b=>b.id===id);book.pending=book.pending||[];book.chars=book.chars||"";
+  verifyMsg=null;expDich.all=true;expDich.from=1;expDich.to=0;book=books.find(b=>b.id===id);book.pending=book.pending||[];book.chars=book.chars||"";
   chunks=(await tx("chunks","readonly",s=>s.index("book").getAll(id))).sort((a,b)=>a.idx-b.idx);
-  curCh=0;const first=chunks.find(c=>!c.tr);if(first)curCh=first.ch;
+  curCh=0;const first=chunks.find(c=>!isTr(c));if(first)curCh=first.ch;
   const bad=chunks.filter(c=>/\\n/.test(c.src)||/\\n/.test(c.tr||""));
   if(bad.length){bad.forEach(c=>{c.src=fixNl(c.src);c.tr=fixNl(c.tr)});await tx("chunks","readwrite",s=>bad.forEach(c=>s.put(c)))}
   renderAll();
@@ -1040,7 +1134,7 @@ async function createProject(p,rows,stats){
 }
 async function openEd(id){
   if(edRunning){edSay("Hãy dừng biên tập hiện tại trước khi chuyển dự án.",1);return}
-  ed=eds.find(x=>x.id===id);
+  expEd.all=true;expEd.from=1;expEd.to=0;ed=eds.find(x=>x.id===id);
   edRows=(await tx("edch","readonly",s=>s.index("pid").getAll(id))).sort((a,b)=>a.idx-b.idx);
 
   const bad=edRows.filter(r=>["raw","tr","out","out1","out2"].some(k=>r[k]&&/\\n/.test(r[k])));
@@ -1071,7 +1165,7 @@ async function toEditor(b){
   const multi=cs.some(x=>x.title!=="Mở đầu"),m=new Map();
   /* Mỗi đoạn dịch mang sẵn số chương của bản gốc, nên ghép lại đúng chương và theo thứ tự đoạn */
   for(const c of cs){
-    if(!c.tr||(multi&&c.title==="Mở đầu"))continue;
+    if(!isTr(c)||(multi&&c.title==="Mở đầu"))continue;
     if(!m.has(c.ch))m.set(c.ch,{rawTitle:c.title,trTitle:c.title,raw:[],tr:[],segs:[]});
     const g=m.get(c.ch);if(c.titleTr)g.trTitle=c.titleTr;g.raw.push(c.src);g.tr.push(c.tr);
     g.segs.push(...(c.tr.length>6500?makeSegs(c.src,c.tr,4500):[{raw:c.src,tr:c.tr}]));
@@ -1753,13 +1847,23 @@ function renderReport(){
 const edFinal=()=>edRows.map(r=>({title:r.trTitle||("Chương "+(r.idx+1)),text:cleanText(bestTxt(r))}));
 async function edEpub(){
   if(!edRows.length)return;
-  const all=edFinal(),chs=all.filter(c=>c.text),skip=all.length-chs.length;
-  if(!chs.length){edSay("Chưa có chương nào có nội dung để xuất.",1);return}
+  const r=clampRange(expEd,edRows.length),rows=edRows.slice(r.from-1,r.to);
+  const all=rows.map(x=>({title:x.trTitle||("Chương "+(x.idx+1)),text:cleanText(bestTxt(x))})),chs=all.filter(c=>c.text),skip=all.length-chs.length;
+  if(!chs.length){edSay("Không có chương nào có nội dung trong phạm vi đã chọn.",1);return}
+  const suf=r.all?"":` (chương ${r.from}-${r.to})`;
   const cv=await coverBytes(ed.title,ed.author||"");
-  epubFrom(ed.title,ed.tl,chs,cv);
-  edSay(`Đã xuất EPUB: ${chs.length} chương, đã bỏ dòng trống${skip?`, bỏ qua ${skip} chương không có nội dung`:""}.`);
+  epubFrom(ed.title,ed.tl,chs,cv,suf);
+  edSay(`Đã xuất EPUB${suf}: ${chs.length} chương, đã bỏ dòng trống${skip?`, bỏ qua ${skip} chương không có nội dung`:""}.`);
 }
-function edTxt(){if(!edRows.length)return;save(new Blob([edFinal().filter(c=>c.text).map(c=>c.title+"\n\n"+c.text).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),ed.title.replace(/[\\/:*?"<>|]+/g,"_")+".txt");edSay("Đã xuất TXT.")}
+function edTxt(){
+  if(!edRows.length)return;
+  const r=clampRange(expEd,edRows.length),rows=edRows.slice(r.from-1,r.to);
+  const chs=rows.map(x=>({title:x.trTitle||("Chương "+(x.idx+1)),text:cleanText(bestTxt(x))})).filter(c=>c.text);
+  if(!chs.length){edSay("Không có chương nào có nội dung trong phạm vi đã chọn.",1);return}
+  const suf=r.all?"":` (chương ${r.from}-${r.to})`;
+  save(new Blob([chs.map(c=>c.title+"\n\n"+c.text).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),ed.title.replace(/[\\/:*?"<>|]+/g,"_")+suf+".txt");
+  edSay(`Đã xuất TXT${suf}: ${chs.length} chương.`);
+}
 function renderEd(){
   const W=$("edWs");W.textContent="";
   if(!ed){W.append(el("section",{},el("p",{cls:"hint",textContent:"Chọn một dự án hoặc tạo dự án mới từ file. Truyện đã dịch xong ở tab Dịch truyện có nút Biên tập để chuyển sang đây."})));return}
@@ -1771,7 +1875,7 @@ function renderEd(){
     el("div",{cls:"row",style:"margin:10px 0"},
       ...stepBtns(1),...stepBtns(2),el("button",{disabled:edRunning,textContent:"Chạy tự động cả hai bước",on:{click:()=>runEd(0)}}),...dedupBtns(),
       el("button",{textContent:"Xuất EPUB",on:{click:edEpub}}),el("button",{textContent:"Xuất .txt",on:{click:edTxt}}),el("button",{disabled:edRunning,textContent:"Làm sạch lại",title:"Xoá dòng trống, ký tự đánh dấu, ghi chú của AI và từ rác",on:{click:cleanAll}}),el("button",{disabled:edRunning,textContent:"Quét tên riêng",title:"Tìm tên riêng viết khác nhau giữa các chương",on:{click:()=>{edNames=scanNames();renderEd()}}})),
-    el("div",{id:"edStatus",role:"status"}),keepRow(),authorRow());
+    edRangeBox(),el("div",{id:"edStatus",role:"status"}),keepRow(),authorRow());
   const ck=(k,l)=>el("label",{cls:"chk"},el("input",{type:"checkbox",checked:o[k],disabled:dis,on:{change:async e=>{o[k]=e.target.checked;await edSave()}}})," "+l);
   const ss=el("select",{disabled:dis,on:{change:async e=>{ed.styleId=e.target.value;await edSave()}}},el("option",{value:"",textContent:"(Không dùng văn phong)"}));
   styles.forEach(s=>ss.append(el("option",{value:s.id,textContent:s.name,selected:s.id===ed.styleId})));
