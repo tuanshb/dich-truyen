@@ -44,8 +44,32 @@ async function rpc(endpoint, body) {
   }
   return r.json();
 }
+async function diagnose() {
+  // In ra những gì token này nhìn thấy, để chép đúng đường dẫn vào DROPBOX_FOLDER
+  const root = await rpc("files/list_folder", { path: "", recursive: false });
+  const dirs = root.entries.filter((x) => x[".tag"] === "folder");
+  console.error(`Token này thấy ${dirs.length} thư mục ở gốc:`);
+  for (const d of dirs) {
+    console.error("  " + d.path_display);
+    try {
+      const sub = await rpc("files/list_folder", { path: d.path_lower, recursive: false });
+      for (const c of sub.entries.filter((x) => x[".tag"] === "folder").slice(0, 15)) console.error("    " + c.path_display);
+    } catch {}
+  }
+  const hasApps = dirs.some((d) => d.path_lower === "/apps");
+  console.error(hasApps
+    ? "=> Có thư mục /Apps ở gốc: đây là token Full Dropbox, đường dẫn tính từ gốc Dropbox (ví dụ /Apps/ebLibrary/TênThưMục)."
+    : "=> Không có thư mục /Apps ở gốc: đây có thể là token App folder, đường dẫn tính từ BÊN TRONG thư mục app (ví dụ /TênThưMục).");
+}
 async function listFiles() {
-  let res = await rpc("files/list_folder", { path: DROPBOX_FOLDER, recursive: true, limit: 2000 });
+  console.log(`Đang quét thư mục: "${DROPBOX_FOLDER}" (rỗng = gốc)`);
+  let res;
+  try {
+    res = await rpc("files/list_folder", { path: DROPBOX_FOLDER, recursive: true, limit: 2000 });
+  } catch (e) {
+    if (e.body?.includes("not_found")) { console.error(`Không tìm thấy "${DROPBOX_FOLDER}".`); await diagnose(); }
+    throw e;
+  }
   const all = [...res.entries];
   while (res.has_more) {
     res = await rpc("files/list_folder/continue", { cursor: res.cursor });
