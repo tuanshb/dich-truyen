@@ -62,20 +62,29 @@ async function diagnose() {
     : "=> Không có thư mục /Apps ở gốc: đây có thể là token App folder, đường dẫn tính từ BÊN TRONG thư mục app (ví dụ /TênThưMục).");
 }
 async function listFiles() {
-  console.log(`Đang quét thư mục: "${DROPBOX_FOLDER}" (rỗng = gốc)`);
-  let res;
-  try {
-    res = await rpc("files/list_folder", { path: DROPBOX_FOLDER, recursive: true, limit: 2000 });
-  } catch (e) {
-    if (e.body?.includes("not_found")) { console.error(`Không tìm thấy "${DROPBOX_FOLDER}".`); await diagnose(); }
-    throw e;
+  // DROPBOX_FOLDER có thể chứa nhiều thư mục, ngăn cách bằng dấu |  (ví dụ: /Khác|/Trinh thám). Rỗng = quét từ gốc.
+  const folders = DROPBOX_FOLDER.split("|").map((x) => x.trim()).filter(Boolean);
+  if (!folders.length) folders.push("");
+  const byId = new Map();
+  for (const folder of folders) {
+    console.log(`Đang quét thư mục: "${folder}" (rỗng = gốc)`);
+    let res;
+    try {
+      res = await rpc("files/list_folder", { path: folder, recursive: true, limit: 2000 });
+    } catch (e) {
+      if (e.body?.includes("not_found")) { console.error(`Không tìm thấy "${folder}".`); await diagnose(); }
+      throw e;
+    }
+    const all = [...res.entries];
+    while (res.has_more) {
+      res = await rpc("files/list_folder/continue", { cursor: res.cursor });
+      all.push(...res.entries);
+    }
+    for (const e of all) {
+      if (e[".tag"] === "file" && EXTS.has(path.extname(e.name).toLowerCase())) byId.set(e.id, e);
+    }
   }
-  const all = [...res.entries];
-  while (res.has_more) {
-    res = await rpc("files/list_folder/continue", { cursor: res.cursor });
-    all.push(...res.entries);
-  }
-  return all.filter((e) => e[".tag"] === "file" && EXTS.has(path.extname(e.name).toLowerCase()));
+  return [...byId.values()];
 }
 async function download(id) {
   const r = await fetch("https://content.dropboxapi.com/2/files/download", {
