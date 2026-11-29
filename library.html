@@ -1,53 +1,290 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Thư viện sách</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#1f6f6b">
+<title>Thư viện sách</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef1f0;--panel:#fafbfa;--ink:#1c2423;--mute:#5d6b69;--line:#cfd8d6;--acc:#1f6f6b;--acc-ink:#fff;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#121817;--panel:#1a2221;--ink:#e3ebe9;--mute:#93a3a0;--line:#2c3836;--acc:#4fb3ac;--acc-ink:#08201e;color-scheme:dark}}
+:root{--bg:#faf8f4;--card:#fff;--ink:#222;--mute:#6f6b66;--line:#e6e2da;--chip:#efede8;--teal:#1f6f6b;--ok:#0f8a5f;--okbg:#e4f6ee;--star:#e0832b;--warm:#fff8ec;--warmline:#f0d9a8}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
-header h1{font:600 20px Georgia,"Noto Serif",serif;margin:0}
-.back,.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;color:var(--acc);border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px}
-.back:hover,.btn:hover{border-color:var(--acc)}
-.back:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-header .back{margin-left:auto;order:2}
-svg{flex:none}
-main{max-width:900px;margin:0 auto;padding:24px 20px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:32px 24px;text-align:center}
-.card .ico{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:16px;background:var(--bg);color:var(--acc);margin-bottom:12px}
-.card h2{font:600 22px Georgia,"Noto Serif",serif;margin:0 0 8px}
-.card p{max-width:56ch;margin:0 auto 18px;color:var(--mute)}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ===== HEADER: GIỮ NGUYÊN theo trang gốc (brand "Thư viện" + link "Dịch truyện") =====
+   Nếu header gốc của bạn có CSS/HTML khác, hãy dán đè vào khối <header class="site-header"> bên dưới. */
+.site-header{background:#1f6f6b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 24px}
+.site-header h1{margin:0;font-size:20px;font-weight:700}
+.site-header a{color:#fff;text-decoration:none;font-weight:500;padding:6px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px}
+.site-header a:hover{background:rgba(255,255,255,.15)}
+
+.wrap{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:28px}
+.chip{border:0;background:var(--chip);color:#444;padding:9px 18px;border-radius:999px;font-weight:500;font-size:14px}
+.chip.on{background:#222;color:#fff;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:24px;color:var(--mute);font-size:14px}
+.bar b{color:var(--ink)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=search],select{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=search]{min-width:220px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;gap:16px}
+.cv{width:72px;height:98px;border-radius:6px;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.25);overflow:hidden;display:flex;align-items:flex-end;padding:6px;color:#fff;font-size:10px;font-weight:700;line-height:1.15;background-size:cover;background-position:center}
+.cv.lg{width:268px;height:354px;border-radius:12px;font-size:30px;padding:22px;box-shadow:0 14px 30px rgba(0,0,0,.28)}
+.card h3{margin:0;font-size:18px;line-height:1.25}
+.orig{font-style:italic;font-size:13px;color:var(--mute)}
+.au{font-size:13px;color:var(--mute)}
+.rate{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:4px}
+.stars{color:var(--star);letter-spacing:1px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:var(--chip);color:#555;font-size:11.5px;font-weight:500;padding:4px 10px;border-radius:6px}
+.tag.ok{background:var(--okbg);color:var(--ok);font-weight:600}
+.tag.ai{background:#eceafd;color:#4b45c9;font-weight:600}
+.desc{color:var(--mute);font-size:14px;margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:auto;color:var(--mute);font-size:13px;gap:8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 16px;border-radius:8px;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.dark{background:#222;border-color:#222;color:#fff}
+.btn.warm{background:#fff0e8;border-color:#f7c9b0;color:#c2410c}
+.btn:disabled{opacity:.6;cursor:wait}
+.pager{display:flex;justify-content:center;gap:8px;margin-top:32px}
+.pager .chip.on{background:#222}
+.empty{text-align:center;color:var(--mute);padding:60px 0}
+
+.back{display:inline-flex;gap:8px;color:var(--mute);font-weight:500;text-decoration:none;font-size:14px;margin-bottom:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:36px;margin-bottom:24px}
+.hero{display:flex;gap:36px;flex-wrap:wrap}
+.info{flex:1;min-width:300px}
+.info h2{font-size:34px;margin:14px 0 4px;line-height:1.15}
+.gr{background:var(--warm);border:1px solid var(--warmline);border-radius:12px;padding:14px 18px;margin:18px 0;font-size:14px}
+.gr .h{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px dashed var(--warmline);margin-bottom:10px;flex-wrap:wrap}
+.gr .src{font-size:11px;font-weight:700;letter-spacing:.06em;color:#6b4a14}
+.gr ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;color:#7a4a12}
+.gr li::before{content:"🏆";margin-right:8px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;background:var(--chip);border-radius:12px;padding:14px 18px;margin-bottom:16px;font-size:14px}
+.meta small{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:#8a857d;margin-bottom:2px}
+.sec h3{margin:0 0 14px;font-size:19px}
+.sec p{color:#555;margin:0 0 12px;font-size:15.5px}
+.quote{border-left:4px solid #222;background:var(--chip);padding:16px 20px;border-radius:0 8px 8px 0;font-style:italic;color:#555;margin:0 0 16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.rel{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.rel li{background:var(--chip);border-radius:8px;padding:10px 14px;font-size:14px}
+.rel li span{display:block;color:var(--mute);font-size:13px}
+.err{background:#fdecec;color:#a12626;border-radius:10px;padding:12px 16px;font-size:14px;margin-bottom:16px}
+.note{background:#eef6f5;color:#175a56;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+.sk{height:14px;border-radius:6px;background:linear-gradient(90deg,#eee 25%,#f7f7f7 50%,#eee 75%);background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:10px}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+@media(max-width:640px){.panel{padding:20px}.cv.lg{width:100%;height:320px}.site-header{padding:12px 16px}}
 </style>
 </head>
 <body>
-<header>
+<header class="site-header">
   <h1>Thư viện</h1>
-  <a class="back" href="index.html" aria-label="Quay lại trang Dịch truyện AI">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-    Dịch truyện
-  </a>
+  <a href="https://tuanshb.github.io/dich-truyen/index.html">Dịch truyện</a>
 </header>
-<main>
-  <section class="card" aria-labelledby="t">
-    <div class="ico" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+<main class="wrap" id="app"></main>
+
+<script>
+/* ================= CẤU HÌNH =================
+   API_BASE rỗng  → chế độ DEMO (dữ liệu mẫu bên dưới, "Chi tiết hơn" trả dữ liệu giả, lưu vào localStorage).
+   API_BASE có URL → gọi backend thật (xem hợp đồng API ở cuối file). */
+const API_BASE = "";   // ví dụ: "https://thuvien-api.ten-ban.workers.dev"
+const PAGE_SIZE = 9;
+
+const DEMO = [
+ {id:"b1",title:"Lối Ra Số 8",original:"8番出口 (The Exit 8)",author:"Genki Kawamura",format:"EPUB",size:"2,4 MB",uploaded:"2026-11-27",chapters:11,status:"Hoàn thành",genres:["Kinh Dị","Bí Ẩn","Giật Gân","Tâm Lý"],color:"#c99a00",rating:{score:3.47,count:"5.2k"},
+  desc:"Nếu có dị thường, hãy lập tức quay đầu lại; nếu không có dị thường, đừng ngoái nhìn mà hãy bước tiếp tới Lối ra số 8 — chỉ một phút lơ là, hành lang trắng toát ấy sẽ nuốt chửng bạn vào vòng lặp vô tận."},
+ {id:"b2",title:"Tạm Trú Nơi Địa Ngục",original:"A Short Stay in Hell",author:"Steven L. Peck",format:"EPUB",size:"1,1 MB",uploaded:"2026-11-24",chapters:9,status:"Hoàn thành",bilingual:true,genres:["Khoa Học Viễn Tưởng","Kỳ Ảo","Tâm Lý","Đen Tối"],color:"#7a3b12",rating:{score:4.11,count:"134.5k"},
+  desc:"Địa ngục không phải là những ngọn lửa thiêu đốt vĩnh cửu — mà là một căn phòng vô tận, nơi bạn phải tìm một cuốn sách có chứa câu chuyện đời mình giữa hàng tỷ tỷ cuốn khác."},
+ {id:"b3",title:"Quái Điều Giữa Màn Đêm Ô Uế",original:"The Obscene Bird of Night",author:"José Donoso",format:"EPUB",size:"3,8 MB",uploaded:"2026-11-20",chapters:33,status:"Hoàn thành",bilingual:true,genres:["Kinh Điển","Đen Tối","Tâm Lý"],color:"#8a1d2b",rating:{score:4.21,count:"5.5k"},
+  desc:"Nếu bạn là kẻ vô danh, cách duy nhất để tồn tại là biến mình thành một cái bóng sống ký sinh trong cuộc đời kẻ khác — hoặc tự khâu kín mọi giác quan để hóa thành một..."},
+ {id:"b4",title:"Hồi Ký Của Một Kẻ Lạc Lối",original:"Memoirs of a Drifter",author:"Elena Marlowe",format:"PDF",size:"6,2 MB",uploaded:"2026-11-18",chapters:14,status:"Đang dịch",genres:["Lãng Mạn","Chữa Lành"],color:"#2b6a8a",
+  desc:"Một người phụ nữ rời bỏ thành phố ồn ào để đi dọc bờ biển phía bắc, nhặt lại từng mảnh ký ức đã bị bỏ quên."},
+ {id:"b5",title:"Bản Án Của Tiếng Vọng",original:"The Verdict of Echoes",author:"Haruto Saeki",format:"EPUB",size:"1,9 MB",uploaded:"2026-11-12",chapters:20,status:"Hoàn thành",genres:["Chính Trị","Bí Ẩn","Giật Gân"],color:"#2e3a4f",
+  desc:"Một thẩm phán về hưu nhận được cuốn hồ sơ của vụ án ông từng xử sai — và những người trong hồ sơ vẫn đang chờ phán quyết."},
+ {id:"b6",title:"Vườn Hư Cấu Cuối Cùng",original:"The Last Garden of Fiction",author:"Mira Okonkwo",format:"AZW3",size:"2,0 MB",uploaded:"2026-11-05",chapters:12,status:"Hoàn thành",genres:["Hư Cấu","Kỳ Ảo","Chữa Lành"],color:"#3f6b3a",
+  desc:"Trong khu vườn nơi mỗi bông hoa là một nhân vật chưa được viết, người làm vườn cuối cùng phải chọn câu chuyện nào được nở."}
+];
+const FALLBACK_CATS=["Bí Ẩn","Lãng Mạn","Trào Phúng","Chính Trị","Hư Cấu","Chữa Lành"];
+
+/* ================= LỚP DỮ LIỆU ================= */
+const store={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const api={
+  async list(){
+    if(!API_BASE){
+      // Đọc data/library.json do script đồng bộ Dropbox tạo ra; chưa có file thì dùng dữ liệu mẫu.
+      try{
+        const r=await fetch("data/library.json",{cache:"no-cache"});
+        if(r.ok){const d=await r.json();return d.map(b=>({...b,enrich:store.get("enrich:"+b.id)}))}
+      }catch(e){}
+      return DEMO.map(b=>({...b,enrich:store.get("enrich:"+b.id)}));
+    }
+    const r=await fetch(API_BASE+"/api/books"); if(!r.ok) throw new Error("Không tải được danh sách sách ("+r.status+")");
+    return r.json();
+  },
+  async enrich(book){
+    if(!API_BASE){
+      await new Promise(r=>setTimeout(r,1800));
+      const e={
+        rating:{score:book.rating?.score||4.0,count:book.rating?.count||"—",source:"Goodreads"},
+        highlights:["[DEMO] Điểm nổi bật 1 về “"+book.title+"”","[DEMO] Điểm nổi bật 2 về tác giả "+book.author,"[DEMO] Giải thưởng / đánh giá nổi bật sẽ do AI tìm trên internet"],
+        context:"[DEMO] Bối cảnh ra đời của tác phẩm. Khi cấu hình API_BASE, đoạn này do AI tra cứu web và trả về.",
+        authorBio:"[DEMO] Tiểu sử tóm tắt của "+book.author+".",
+        awards:[],related:[{title:"Tác phẩm liên quan (demo)",note:"Cùng tác giả"}],
+        sources:[],updatedAt:new Date().toISOString(),demo:true};
+      store.set("enrich:"+book.id,e); return e;
+    }
+    const r=await fetch(API_BASE+"/api/books/"+encodeURIComponent(book.id)+"/enrich",{method:"POST"});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||"AI không trả được thông tin ("+r.status+")");
+    return j;
+  }
+};
+
+/* ================= TIỆN ÍCH ================= */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDate=d=>{const x=new Date(d);return isNaN(x)?"—":x.toLocaleDateString("vi-VN")};
+const stars=n=>{const f=Math.round(n*2)/2;let s="";for(let i=1;i<=5;i++)s+=f>=i?"★":(f>=i-.5?"⯨":"☆");return s};
+function cover(b,lg){
+  const bg=b.cover?`background-image:url('${esc(b.cover)}')`:`background:linear-gradient(160deg,${b.color||"#555"},#111)`;
+  return `<div class="cv ${lg?"lg":""}" style="${bg}" role="img" aria-label="Bìa sách ${esc(b.title)}">${b.cover?"":esc(b.title)}</div>`;
+}
+function score(b){return b.enrich?.rating||b.rating}
+
+/* ================= TRẠNG THÁI & RENDER ================= */
+let books=[],state={cat:"Tất cả sách",q:"",sort:"new",page:1,err:""};
+const app=document.getElementById("app");
+
+function cats(){
+  const set=new Set(); books.forEach(b=>(b.genres||[]).forEach(g=>set.add(g)));
+  FALLBACK_CATS.forEach(c=>set.add(c));
+  return ["Tất cả sách",...set];
+}
+function filtered(){
+  const q=state.q.trim().toLowerCase();
+  let r=books.filter(b=>(state.cat==="Tất cả sách"||(b.genres||[]).includes(state.cat))&&
+    (!q||[b.title,b.original,b.author,...(b.genres||[])].join(" ").toLowerCase().includes(q)));
+  const s={
+    new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
+    az:(a,b)=>a.title.localeCompare(b.title,"vi"),
+    au:(a,b)=>a.author.localeCompare(b.author,"vi"),
+    rate:(a,b)=>(score(b)?.score||0)-(score(a)?.score||0)}[state.sort];
+  return r.sort(s);
+}
+function renderList(){
+  const all=filtered(),pages=Math.max(1,Math.ceil(all.length/PAGE_SIZE));
+  state.page=Math.min(state.page,pages);
+  const from=(state.page-1)*PAGE_SIZE,items=all.slice(from,from+PAGE_SIZE);
+  app.innerHTML=`
+  ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
+  <div class="chips" role="tablist">${cats().map(c=>`<button class="chip ${c===state.cat?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+  <div class="bar">
+    <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> cuốn`:"Không có cuốn nào"}</span>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Tìm tên sách, tác giả, từ khóa" value="${esc(state.q)}" aria-label="Tìm kiếm">
+      <label>Sắp xếp: <select id="sort">
+        ${[["new","Ngày đăng tải (Mới nhất)"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao nhất"]].map(([v,t])=>`<option value="${v}" ${state.sort===v?"selected":""}>${t}</option>`).join("")}
+      </select></label>
     </div>
-    <h2 id="t">Thư viện sách</h2>
-    <p>Trang này đang được xây dựng. Tại đây sẽ hiển thị sách từ thư mục Dropbox dưới dạng bộ sưu tập, có phân loại theo tác giả, thể loại và phần giới thiệu sách.</p>
-    <a class="btn" href="index.html">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-      Quay lại Dịch truyện AI
-    </a>
-  </section>
-</main>
+  </div>
+  ${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Chưa có sách khớp bộ lọc. Thử đổi từ khóa hoặc chọn “Tất cả sách”.</div>`}
+  ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="chip ${i+1===state.page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("")}</div>`:""}`;
+}
+function card(b){
+  const sc=score(b);
+  return `<article class="card">
+    <div class="top">${cover(b)}<div>
+      <h3>${esc(b.title)}</h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${esc(b.author)}</div>
+      ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
+    </div></div>
+    <div class="tags">${(b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}
+      <span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
+    <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
+    <div class="foot"><span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>
+      <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">Đọc ngay</a><a class="btn" href="#/book/${b.id}">Chi tiết</a></div></div>
+  </article>`;
+}
+
+function renderDetail(id,busy){
+  const b=books.find(x=>x.id===id);
+  if(!b){app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a><div class="empty">Không tìm thấy sách này. Có thể file đã bị xóa khỏi Dropbox.</div>`;return}
+  const e=b.enrich,sc=e?.rating||b.rating;
+  app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a>
+  <section class="panel"><div class="hero">${cover(b,true)}
+    <div class="info">
+      <div class="tags">${(e?.genres?.length?e.genres:b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}<span class="tag ok">${esc(b.status)}</span></div>
+      <h2>${esc(b.title)}</h2>${b.original?`<div class="orig" style="font-size:16px">${esc(b.original)}</div>`:""}
+      ${sc?`<div class="gr"><div class="h"><span class="src">${esc((sc.source||"GOODREADS").toUpperCase())}</span><span class="stars">${stars(sc.score)}</span><b style="font-size:18px">${sc.score}</b><span class="au">/ 5 (${esc(sc.count)} đánh giá)</span></div>
+        ${e?.highlights?.length?`<ul>${e.highlights.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:`<div class="au">Bấm “Chi tiết hơn” để AI tra cứu giải thưởng và đánh giá nổi bật.</div>`}</div>`:""}
+      <div class="meta">
+        <div><small>TÁC GIẢ</small>${esc(b.author)}</div>
+        <div><small>ĐỊNH DẠNG</small>${esc(b.format)} · ${esc(b.size)}</div>
+        <div><small>QUY MÔ</small>${b.chapters?b.chapters+" chương":"—"}</div>
+        <div><small>NGÀY ĐĂNG TẢI</small>${fmtDate(b.uploaded)}</div></div>
+      <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
+        <button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Làm mới thông tin":"✨ Chi tiết hơn")}</button>
+        <a class="btn" href="${esc(b.downloadUrl||"#")}" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a></div>
+    </div></div></section>
+  <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
+  <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>`;
+  document.getElementById("more").onclick=()=>enrich(b);
+}
+function aiSection(b){
+  const e=b.enrich; if(!e) return "";
+  return `<section class="panel sec">
+    ${e.demo?`<div class="note">Đang ở chế độ demo — dữ liệu dưới đây là mẫu, chưa phải kết quả AI thật.</div>`:""}
+    ${state.detailErr?`<div class="err">${esc(state.detailErr)}</div>`:""}
+    <h3>🔎 Thông tin mở rộng</h3>
+    ${e.context?`<p>${esc(e.context)}</p>`:""}
+    <div class="two">
+      ${e.authorBio?`<div><h3>Về tác giả</h3><p>${esc(e.authorBio)}</p></div>`:""}
+      ${e.related?.length?`<div><h3>Tác phẩm liên quan</h3><ul class="rel">${e.related.map(r=>`<li>${esc(r.title)}<span>${esc(r.note||"")}</span></li>`).join("")}</ul></div>`:""}
+      ${e.awards?.length?`<div><h3>Giải thưởng</h3><ul class="rel">${e.awards.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`:""}
+    </div>
+    <p class="au" style="margin-top:14px;font-size:12px">Cập nhật ${fmtDate(e.updatedAt)}${e.sources?.length?" · Nguồn: "+e.sources.map(s=>`<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname)}</a>`).join(", "):""}</p>
+  </section>`;
+}
+async function enrich(b){
+  state.detailErr="";renderDetail(b.id,true);
+  try{b.enrich=await api.enrich(b)}catch(err){state.detailErr=err.message||"Lỗi không xác định"}
+  renderDetail(b.id,false);
+  if(state.detailErr&&!b.enrich) document.getElementById("ai").innerHTML=`<section class="panel"><div class="err">${esc(state.detailErr)} Hãy thử lại sau ít phút.</div></section>`;
+}
+
+/* ================= ROUTER & SỰ KIỆN ================= */
+function route(){
+  const m=location.hash.match(/^#\/book\/([\w-]+)/);
+  window.scrollTo(0,0);
+  if(m) renderDetail(m[1]); else renderList();
+}
+app.addEventListener("click",e=>{
+  const c=e.target.closest("[data-cat]"),p=e.target.closest("[data-page]");
+  if(c){state.cat=c.dataset.cat;state.page=1;renderList()}
+  if(p){state.page=+p.dataset.page;renderList();window.scrollTo(0,0)}
+});
+app.addEventListener("input",e=>{
+  if(e.target.id==="q"){state.q=e.target.value;state.page=1;const pos=e.target.selectionStart;renderList();const q=document.getElementById("q");q.focus();q.setSelectionRange(pos,pos)}
+});
+app.addEventListener("change",e=>{if(e.target.id==="sort"){state.sort=e.target.value;renderList()}});
+window.addEventListener("hashchange",route);
+app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
+api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(route);
+
+/* ================= HỢP ĐỒNG API CHO BACKEND (khi đặt API_BASE) =================
+GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
+POST /api/books/:id/enrich    → {rating{score,count,source},highlights[],context,genres[],awards[],authorBio,related[{title,note}],sources[],updatedAt}
+                                (backend gọi AI + web search, lưu vào DB, trả lại JSON; lỗi → {error:"..."} kèm status != 200)
+POST /webhook/dropbox         → Dropbox webhook: xác nhận ?challenge=..., rồi chạy files/list_folder/continue theo cursor đã lưu */
+</script>
 </body>
 </html>
