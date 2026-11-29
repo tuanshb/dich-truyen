@@ -81,7 +81,61 @@ input[type=search]{min-width:220px}
 .sk{height:14px;border-radius:6px;background:linear-gradient(90deg,#eee 25%,#f7f7f7 50%,#eee 75%);background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:10px}
 @keyframes sh{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
-@media(max-width:640px){.panel{padding:20px}.cv.lg{width:100%;height:320px}.site-header{padding:12px 16px}}
+
+/* thanh chế độ Khách/Quản trị */
+.modebar{max-width:1120px;margin:0 auto;padding:12px 20px 0;display:flex;justify-content:flex-end}
+.seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;padding:8px 16px;border-radius:999px;font-weight:600;font-size:13px;color:#555;min-height:36px}
+.seg button.on{background:#222;color:#fff}
+/* bộ lọc */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.toolbar input[type=search]{flex:1 1 220px;min-width:0}
+select.pill{appearance:none;-webkit-appearance:none;background:#222 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;color:#fff;border:0;border-radius:999px;padding:10px 38px 10px 18px;font-weight:600;font-size:14px;max-width:100%;min-height:42px}
+select.pill option{color:#222;background:#fff}
+.bar{padding-top:0}
+/* hộp nhập mã */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:340px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.mbox h3{margin:0 0 6px;font-size:18px}
+.mbox p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.mbox input{width:100%;font-size:18px;letter-spacing:.25em;text-align:center;padding:12px;border:1px solid var(--line);border-radius:10px}
+.merr{color:#a12626;font-size:13px;min-height:20px;margin:8px 0 4px}
+.mbox .btns{justify-content:flex-end}
+h2,h3{overflow-wrap:anywhere}
+/* điện thoại */
+@media(max-width:640px){
+  input,select{font-size:16px}
+  .site-header{padding:12px 16px}
+  .site-header h1{font-size:18px}
+  .modebar{padding:10px 14px 0}
+  .wrap{padding:14px 14px 48px}
+  .toolbar{gap:8px}
+  .toolbar #sort{flex:1 1 0;min-width:0}
+  .toolbar input[type=search]{order:3;flex:1 1 100%}
+  select.pill{font-size:16px}
+  .bar{font-size:13px;margin-bottom:16px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .card{padding:16px;border-radius:16px;gap:12px}
+  .cv{width:64px;height:88px}
+  .card h3{font-size:17px}
+  .foot{flex-direction:column;align-items:stretch;gap:10px}
+  .foot .btns{width:100%}
+  .foot .btn{flex:1;min-height:44px}
+  .panel{padding:18px;border-radius:16px;margin-bottom:16px}
+  .hero{flex-direction:column;gap:20px}
+  .cv.lg{width:min(220px,62%);height:auto;aspect-ratio:3/4;align-self:center;font-size:22px;padding:16px}
+  .info{min-width:0;width:100%}
+  .info h2{font-size:26px}
+  .meta{grid-template-columns:1fr 1fr}
+  .hero .btns{flex-direction:column}
+  .hero .btn{width:100%;min-height:46px}
+  .two{grid-template-columns:1fr}
+  .quote{padding:12px 14px}
+  .sec p{font-size:15px}
+  .pager{flex-wrap:wrap}
+  .pager .chip{min-width:40px;min-height:40px}
+}
 </style>
 </head>
 <body>
@@ -89,7 +143,19 @@ input[type=search]{min-width:220px}
   <h1>Thư viện</h1>
   <a href="https://tuanshb.github.io/dich-truyen/index.html">Dịch truyện</a>
 </header>
+<div class="modebar"><div class="seg" id="seg" role="group" aria-label="Chế độ sử dụng">
+  <button type="button" data-mode="guest" class="on">👤 Khách</button>
+  <button type="button" data-mode="admin">🔑 Quản trị</button></div></div>
 <main class="wrap" id="app"></main>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <form class="mbox" id="mform" autocomplete="off">
+    <h3 id="mtitle">Chế độ quản trị</h3>
+    <p>Nhập mã xác thực để tải sách và làm mới thông tin.</p>
+    <input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="Mã xác thực">
+    <div class="merr" id="merr" role="alert"></div>
+    <div class="btns"><button type="button" class="btn" id="mcancel">Hủy</button><button type="submit" class="btn dark">Xác nhận</button></div>
+  </form>
+</div>
 
 <script>
 /* ================= CẤU HÌNH =================
@@ -97,6 +163,7 @@ input[type=search]{min-width:220px}
    API_BASE có URL → gọi backend thật (xem hợp đồng API ở cuối file). */
 const API_BASE = "";   // ví dụ: "https://thuvien-api.ten-ban.workers.dev"
 const PAGE_SIZE = 9;
+const ADMIN_CODE = "212011"; // TẠM THỜI: mã nằm trong mã nguồn trang, chưa phải bảo mật thật (sẽ cải tiến sau)
 
 const DEMO = [
  {id:"b1",title:"Lối Ra Số 8",original:"8番出口 (The Exit 8)",author:"Genki Kawamura",format:"EPUB",size:"2,4 MB",uploaded:"2026-11-27",chapters:11,status:"Hoàn thành",genres:["Kinh Dị","Bí Ẩn","Giật Gân","Tâm Lý"],color:"#c99a00",rating:{score:3.47,count:"5.2k"},
@@ -112,7 +179,6 @@ const DEMO = [
  {id:"b6",title:"Vườn Hư Cấu Cuối Cùng",original:"The Last Garden of Fiction",author:"Mira Okonkwo",format:"AZW3",size:"2,0 MB",uploaded:"2026-11-05",chapters:12,status:"Hoàn thành",genres:["Hư Cấu","Kỳ Ảo","Chữa Lành"],color:"#3f6b3a",
   desc:"Trong khu vườn nơi mỗi bông hoa là một nhân vật chưa được viết, người làm vườn cuối cùng phải chọn câu chuyện nào được nở."}
 ];
-const FALLBACK_CATS=["Bí Ẩn","Lãng Mạn","Trào Phúng","Chính Trị","Hư Cấu","Chữa Lành"];
 
 /* ================= LỚP DỮ LIỆU ================= */
 const store={
@@ -162,17 +228,16 @@ function cover(b,lg){
 function score(b){return b.enrich?.rating||b.rating}
 
 /* ================= TRẠNG THÁI & RENDER ================= */
-let books=[],state={cat:"Tất cả sách",q:"",sort:"new",page:1,err:""};
+let books=[],state={cat:"Tất cả",q:"",sort:"new",page:1,err:"",admin:false};
 const app=document.getElementById("app");
 
 function cats(){
   const set=new Set(); books.forEach(b=>(b.genres||[]).forEach(g=>set.add(g)));
-  FALLBACK_CATS.forEach(c=>set.add(c));
-  return ["Tất cả sách",...set];
+  return ["Tất cả",...[...set].sort((x,y)=>x.localeCompare(y,"vi"))];
 }
 function filtered(){
   const q=state.q.trim().toLowerCase();
-  let r=books.filter(b=>(state.cat==="Tất cả sách"||(b.genres||[]).includes(state.cat))&&
+  let r=books.filter(b=>(state.cat==="Tất cả"||(b.genres||[]).includes(state.cat))&&
     (!q||[b.title,b.original,b.author,...(b.genres||[])].join(" ").toLowerCase().includes(q)));
   const s={
     new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
@@ -187,17 +252,17 @@ function renderList(){
   const from=(state.page-1)*PAGE_SIZE,items=all.slice(from,from+PAGE_SIZE);
   app.innerHTML=`
   ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
-  <div class="chips" role="tablist">${cats().map(c=>`<button class="chip ${c===state.cat?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+  <div class="toolbar">
+    <select id="cat" class="pill" aria-label="Thể loại">${cats().map(c=>`<option value="${esc(c)}" ${c===state.cat?"selected":""}>${esc(c)}</option>`).join("")}</select>
+    <select id="sort" aria-label="Sắp xếp">
+      ${[["new","Mới nhất"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao"]].map(([v,t])=>`<option value="${v}" ${state.sort===v?"selected":""}>${t}</option>`).join("")}
+    </select>
+    <input type="search" id="q" placeholder="Tìm tên sách, tác giả, từ khóa" value="${esc(state.q)}" aria-label="Tìm kiếm">
+  </div>
   <div class="bar">
     <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> cuốn`:"Không có cuốn nào"}</span>
-    <div class="tools">
-      <input type="search" id="q" placeholder="Tìm tên sách, tác giả, từ khóa" value="${esc(state.q)}" aria-label="Tìm kiếm">
-      <label>Sắp xếp: <select id="sort">
-        ${[["new","Ngày đăng tải (Mới nhất)"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao nhất"]].map(([v,t])=>`<option value="${v}" ${state.sort===v?"selected":""}>${t}</option>`).join("")}
-      </select></label>
-    </div>
   </div>
-  ${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Chưa có sách khớp bộ lọc. Thử đổi từ khóa hoặc chọn “Tất cả sách”.</div>`}
+  ${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Chưa có sách khớp bộ lọc. Thử đổi từ khóa hoặc chọn “Tất cả”.</div>`}
   ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="chip ${i+1===state.page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("")}</div>`:""}`;
 }
 function card(b){
@@ -225,19 +290,19 @@ function renderDetail(id,busy){
       <div class="tags">${(e?.genres?.length?e.genres:b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}<span class="tag ok">${esc(b.status)}</span></div>
       <h2>${esc(b.title)}</h2>${b.original?`<div class="orig" style="font-size:16px">${esc(b.original)}</div>`:""}
       ${sc?`<div class="gr"><div class="h"><span class="src">${esc((sc.source||"GOODREADS").toUpperCase())}</span><span class="stars">${stars(sc.score)}</span><b style="font-size:18px">${sc.score}</b><span class="au">/ 5 (${esc(sc.count)} đánh giá)</span></div>
-        ${e?.highlights?.length?`<ul>${e.highlights.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:`<div class="au">Bấm “Chi tiết hơn” để AI tra cứu giải thưởng và đánh giá nổi bật.</div>`}</div>`:""}
+        ${e?.highlights?.length?`<ul>${e.highlights.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:`<div class="au">${state.admin?"Bấm “Chi tiết hơn” để AI tra cứu giải thưởng và đánh giá nổi bật.":"Chưa có thông tin nổi bật."}</div>`}</div>`:""}
       <div class="meta">
         <div><small>TÁC GIẢ</small>${esc(b.author)}</div>
         <div><small>ĐỊNH DẠNG</small>${esc(b.format)} · ${esc(b.size)}</div>
         <div><small>QUY MÔ</small>${b.chapters?b.chapters+" chương":"—"}</div>
         <div><small>NGÀY ĐĂNG TẢI</small>${fmtDate(b.uploaded)}</div></div>
       <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
-        <button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Làm mới thông tin":"✨ Chi tiết hơn")}</button>
-        <a class="btn" href="${esc(b.downloadUrl||"#")}" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a></div>
+        ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Làm mới thông tin":"✨ Chi tiết hơn")}</button>
+        <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a>`:""}</div>
     </div></div></section>
   <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
   <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>`;
-  document.getElementById("more").onclick=()=>enrich(b);
+  const mb=document.getElementById("more"); if(mb) mb.onclick=()=>enrich(b);
 }
 function aiSection(b){
   const e=b.enrich; if(!e) return "";
@@ -255,6 +320,7 @@ function aiSection(b){
   </section>`;
 }
 async function enrich(b){
+  if(!state.admin) return; // chỉ chế độ Quản trị mới được gọi API
   state.detailErr="";renderDetail(b.id,true);
   try{b.enrich=await api.enrich(b)}catch(err){state.detailErr=err.message||"Lỗi không xác định"}
   renderDetail(b.id,false);
@@ -262,11 +328,11 @@ async function enrich(b){
 }
 
 /* ================= ROUTER & SỰ KIỆN ================= */
-function route(){
+function rerender(){
   const m=location.hash.match(/^#\/book\/([\w-]+)/);
-  window.scrollTo(0,0);
   if(m) renderDetail(m[1]); else renderList();
 }
+function route(){ window.scrollTo(0,0); rerender(); }
 app.addEventListener("click",e=>{
   const c=e.target.closest("[data-cat]"),p=e.target.closest("[data-page]");
   if(c){state.cat=c.dataset.cat;state.page=1;renderList()}
@@ -275,7 +341,38 @@ app.addEventListener("click",e=>{
 app.addEventListener("input",e=>{
   if(e.target.id==="q"){state.q=e.target.value;state.page=1;const pos=e.target.selectionStart;renderList();const q=document.getElementById("q");q.focus();q.setSelectionRange(pos,pos)}
 });
-app.addEventListener("change",e=>{if(e.target.id==="sort"){state.sort=e.target.value;renderList()}});
+app.addEventListener("change",e=>{
+  if(e.target.id==="sort"){state.sort=e.target.value;state.page=1;renderList()}
+  if(e.target.id==="cat"){state.cat=e.target.value;state.page=1;renderList()}
+});
+
+/* ===== Chế độ Khách / Quản trị ===== */
+const modal=document.getElementById("modal"),codeIn=document.getElementById("code"),merr=document.getElementById("merr");
+let fails=0,lockUntil=0;
+function setMode(admin){
+  state.admin=admin;
+  document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",(b.dataset.mode==="admin")===admin));
+  rerender();
+}
+function openModal(){merr.textContent="";codeIn.value="";modal.hidden=false;setTimeout(()=>codeIn.focus(),30)}
+function closeModal(){modal.hidden=true}
+document.getElementById("seg").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.mode==="guest") setMode(false);        // về Khách: không cần mã
+  else if(!state.admin) openModal();                  // vào Quản trị: cần mã
+});
+document.getElementById("mcancel").onclick=closeModal;
+modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeModal()});
+document.getElementById("mform").addEventListener("submit",e=>{
+  e.preventDefault();
+  const wait=lockUntil-Date.now();
+  if(wait>0){merr.textContent="Thử sai nhiều lần. Vui lòng đợi "+Math.ceil(wait/1000)+" giây.";return}
+  if(codeIn.value.trim()===ADMIN_CODE){fails=0;closeModal();setMode(true)}
+  else{fails++;codeIn.value="";codeIn.focus();
+    if(fails>=5){lockUntil=Date.now()+30000;fails=0;merr.textContent="Sai 5 lần. Khóa 30 giây."}
+    else merr.textContent="Mã không đúng."}
+});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(route);
