@@ -1,0 +1,146 @@
+{
+ "books": {
+  "WPYiOZOfN_QAAAAAAAHDig": {
+   "rating": {
+    "score": 4,
+    "count": "—",
+    "source": "Goodreads"
+   },
+   "highlights": [
+    "[DEMO] Điểm nổi bật 1 về “Tam Đồ Chí”",
+    "[DEMO] Điểm nổi bật 2 về tác giả Thôi Tẩu Triệu (崔走召)",
+    "[DEMO] Giải thưởng / đánh giá nổi bật sẽ do AI tìm trên internet"
+   ],
+   "context": "[DEMO] Bối cảnh ra đời của tác phẩm. Khi cấu hình API_BASE, đoạn này do AI tra cứu web và trả về.",
+   "authorBio": "[DEMO] Tiểu sử tóm tắt của Thôi Tẩu Triệu (崔走召).",
+   "awards": [],
+   "related": [
+    {
+     "title": "Tác phẩm liên quan (demo)",
+     "note": "Cùng tác giả"
+    }
+   ],
+   "sources": [],
+   "updatedAt": "2026-11-29T16:33:46.158Z",
+   "demo": true
+  },
+  "WPYiOZOfN_QAAAAAAAHDXw": {
+   "rating": {
+    "score": 4,
+    "count": "—",
+    "source": "Goodreads"
+   },
+   "highlights": [
+    "[DEMO] Điểm nổi bật 1 về “NUỐT SỐNG (生吞)”",
+    "[DEMO] Điểm nổi bật 2 về tác giả Trịnh Chấp (郑执)",
+    "[DEMO] Giải thưởng / đánh giá nổi bật sẽ do AI tìm trên internet"
+   ],
+   "context": "[DEMO] Bối cảnh ra đời của tác phẩm. Khi cấu hình API_BASE, đoạn này do AI tra cứu web và trả về.",
+   "authorBio": "[DEMO] Tiểu sử tóm tắt của Trịnh Chấp (郑执).",
+   "awards": [],
+   "related": [
+    {
+     "title": "Tác phẩm liên quan (demo)",
+     "note": "Cùng tác giả"
+    }
+   ],
+   "sources": [],
+   "updatedAt": "2026-11-29T16:34:38.961Z",
+   "demo": true
+  }
+ },
+ "authors": {
+  "fredrik-backman": {
+   "bio": "Fredrik Backman sinh ngày 2 tháng 6 năm 1981, là một nhà văn, blogger và người viết cột báo người Thụy Điển. Ông nổi tiếng với tác phẩm đầu tay A Man Called Ove cùng nhiều cuốn sách thành công khác như Beartown và Anxious People. Các tác phẩm của ông đều xếp hạng nhất trong danh sách bán chạy tại Thụy Điển và đã được xuất bản bằng hơn 25 ngôn ngữ.",
+   "birth": "Sinh ngày 2 tháng 6 năm 1981",
+   "genres": [],
+   "notable": [
+    {
+     "title": "A Man Called Ove",
+     "note": "2012"
+    },
+    {
+     "title": "Things My Son Needs to Know about the World",
+     "note": "2012"
+    },
+    {
+     "title": "My Grandmother Asked Me to Tell You She's Sorry",
+     "note": "2013"
+    },
+    {
+     "title": "Britt-Marie Was Here",
+     "note": "2014"
+    },
+    {
+     "title": "Beartown",
+     "note": "2017"
+    },
+    {
+     "title": "Anxious People",
+     "note": "2020"
+    }
+   ],
+   "wikipedia": "Fredrik Backman",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Fredrik_Backman"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Fredrik%20Backman"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-11-30T08:20:57.528Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Fredrik_Backman%2C_Bokm%C3%A4ssan_2013_1_%28cropped%29.jpg/330px-Fredrik_Backman%2C_Bokm%C3%A4ssan_2013_1_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "freida-mcfadden": {
+   "bio": "Freida McFadden là một bác sĩ chuyên khoa chấn thương não đồng thời là tiểu thuyết gia người Mỹ nổi tiếng. Cô chuyên viết các tác phẩm thuộc thể loại giật gân tâm lý và trinh thám y khoa, với nhiều cuốn sách nằm trong danh sách bán chạy của New York Times, USA Today và Amazon. Tác phẩm nổi tiếng nhất của cô, \"The Housemaid\", đã trở thành hiện tượng văn học toàn cầu và nhận được giải thưởng Goodreads Choice Award.",
+   "birth": "",
+   "genres": [
+    "Giật gân tâm lý",
+    "Trinh thám",
+    "Ly kỳ y khoa"
+   ],
+   "notable": [
+    {
+     "title": "The Housemaid",
+     "note": "2022"
+    },
+    {
+     "title": "Never Lie",
+     "note": "2022"
+    },
+    {
+     "title": "The Housemaid's Secret",
+     "note": "2023"
+    },
+    {
+     "title": "The Teacher",
+     "note": "2024"
+    }
+   ],
+   "wikipedia": "Freida McFadden",
+   "sources": [],
+   "grounded": false,
+   "updatedAt": "2026-11-30T03:14:22.385Z",
+   "photo": ""
+  },
+  "stephen-king": {
+   "bio": "[DEMO] Tiểu sử tóm tắt của Stephen King. Khi cấu hình API_BASE, đoạn này do AI tra cứu web.",
+   "birth": "",
+   "photo": "",
+   "genres": [],
+   "notable": [
+    {
+     "title": "Tác phẩm nổi bật (demo)",
+     "note": "Stephen King"
+    }
+   ],
+   "updatedAt": "2026-11-30T00:17:59.528Z",
+   "demo": true
+  }
+ }
+}
