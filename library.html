@@ -441,7 +441,7 @@ async function pushPending(){ // đẩy các mục còn nằm trong trình duy�
   }catch(e){toast("Chưa đẩy được lên GitHub: "+e.message,false)}
 }
 const srcLink=x=>{const u=typeof x==="string"?x:(x&&x.url)||"";let h="";try{h=new URL(u).hostname}catch(e){return ""}return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc((x&&x.title)||h)}</a>`};
-const groundNote=e=>e.grounded===false?`<div class="note">Nhà cung cấp AI hiện tại không có tra cứu web: nội dung dựa trên kiến thức của mô hình, nên kiểm chứng trước khi dùng. (Gemini có tra cứu web.)</div>`:"";
+const groundNote=e=>e.facts?factNote(e):e.grounded===false?`<div class="note">Nhà cung cấp AI hiện tại không có tra cứu web: nội dung dựa trên kiến thức của mô hình, nên kiểm chứng trước khi dùng. (Gemini có tra cứu web.)</div>`:"";
 
 api.enrichAuthor=async function(key,name){
   if(!API_BASE){
@@ -743,6 +743,84 @@ document.getElementById("aiBtn").onclick=()=>{const o=store.get("library:ai")||{
   const m=prompt("Model riêng cho “Chi tiết hơn” (để trống = dùng model của trang Dịch truyện). Gợi ý: gemini-2.5-flash-lite",o.model||"");if(m===null)return;
   const k=prompt("API key riêng (để trống = giữ như hiện tại). Nên dùng key của project Google khác để không chung hạn mức với dịch truyện.","");if(k===null)return;
   store.set("library:ai",{model:m.trim(),key:k.trim()||o.key||""});toast("Đã lưu cấu hình AI cho Thư viện.",true)};
+/* ===== Làm giàu dữ liệu KHÔNG cần tra cứu Google =====
+   Lấy dữ kiện thật từ Open Library, Google Books, Wikipedia (không cần key), rồi AI chỉ tóm tắt/dịch từ dữ kiện đó. */
+const jget=async(u,ms=8000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});return r.ok?await r.json():null}catch(e){return null}finally{clearTimeout(t)}};
+const toks=x=>fold(x).split(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/).filter(w=>w.length>1);
+const sim=(a,b)=>{const A=toks(a),B=new Set(toks(b));return A.length?A.filter(w=>B.has(w)).length/A.length:0};
+const nfmt=n=>n>=1000?(n/1000).toFixed(1).replace(".0","")+"k":String(n);
+const SRC_RULE="QUAN TRỌNG: chỉ dùng thông tin trong mục DỮ KIỆN bên dưới, không thêm từ trí nhớ. Mục nào dữ kiện không nói tới thì để null hoặc mảng rỗng. Luôn để rating là null. ";
+const factNote=e=>`<div class="note">Dữ liệu tổng hợp từ ${esc(e.facts)}.${e.aiError?` Chưa tóm tắt bằng AI (${esc(e.aiError)}), đang hiển thị nội dung gốc (có thể là tiếng Anh).`:""}</div>`;
+function titlesOf(b){const o=String(b.original||""),m=o.match(/\(([^)]+)\)/),t=[];if(m)t.push(m[1].trim());const base=o.replace(/\([^)]*\)/g,"").trim();if(base)t.push(base);t.push(b.title);return [...new Set(t.filter(Boolean))]}
+async function wikiFind(name){
+  for(const lg of ["vi","en"]){
+    const j=await jget("https://"+lg+".wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=3&gsrsearch="+encodeURIComponent(name)+"&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=6&exlimit=3&piprop=thumbnail&pithumbsize=300");
+    const pg=Object.values((j&&j.query&&j.query.pages)||{}).sort((a,b)=>a.index-b.index).find(p=>p.extract&&sim(name,p.title)>=1);
+    if(pg) return {lg,title:pg.title,extract:pg.extract,photo:(pg.thumbnail&&pg.thumbnail.source)||"",url:"https://"+lg+".wikipedia.org/wiki/"+encodeURIComponent(pg.title.replace(/ /g,"_"))};
+  } return null;
+}
+async function gatherAuthor(name){
+  const [wiki,j]=await Promise.all([wikiFind(name),jget("https://openlibrary.org/search.json?limit=10&sort=editions&fields=title,first_publish_year&author="+encodeURIComponent(name))]);
+  const seen=new Set(),works=((j&&j.docs)||[]).filter(d=>d.title&&!seen.has(fold(d.title))&&seen.add(fold(d.title))).map(d=>({title:d.title,year:d.first_publish_year||""}));
+  return {wiki,works,olUrl:"https://openlibrary.org/search?author="+encodeURIComponent(name)};
+}
+async function gatherBook(b,au){
+  const ts=titlesOf(b),F={};
+  for(const t of ts){
+    const j=await jget("https://openlibrary.org/search.json?limit=5&fields=key,title,author_name,first_publish_year,subject,ratings_average,ratings_count&title="+encodeURIComponent(t)+"&author="+encodeURIComponent(au));
+    const d=((j&&j.docs)||[]).find(x=>sim(t,x.title||"")>=.6&&(x.author_name||[]).some(n=>sim(au,n)>=.5));
+    if(d){F.ol=d;break}
+  }
+  if(F.ol){const w=await jget("https://openlibrary.org"+F.ol.key+".json");if(w&&w.description)F.desc=typeof w.description==="string"?w.description:(w.description.value||"")}
+  for(const t of ts){
+    const j=await jget("https://www.googleapis.com/books/v1/volumes?maxResults=5&q="+encodeURIComponent('intitle:"'+t+'" inauthor:"'+au+'"'));
+    const v=((j&&j.items)||[]).map(x=>x.volumeInfo).find(v=>v&&sim(t,v.title||"")>=.6&&(v.authors||[]).some(n=>sim(au,n)>=.5));
+    if(v){F.gb=v;break}
+  }
+  return F;
+}
+async function enrichFree(book){
+  const au=authorsOf(book)[0],[F,A]=await Promise.all([gatherBook(book,au),gatherAuthor(au)]);
+  if(!F.ol&&!F.gb&&!A.wiki&&!A.works.length) throw new Error("Không tìm thấy dữ liệu về sách hoặc tác giả này trên Open Library, Google Books, Wikipedia. Hãy kiểm tra lại tên gốc (trong ngoặc) và tên tác giả.");
+  const L=[["Tên sách (Việt)",book.title],["Tên gốc",book.original],["Tác giả",au],["Mô tả hiện có",book.desc]];
+  if(F.ol)L.push(["Open Library: năm xuất bản đầu",F.ol.first_publish_year],["Open Library: chủ đề",(F.ol.subject||[]).slice(0,8).join(", ")]);
+  if(F.desc)L.push(["Mô tả (Open Library)",F.desc.slice(0,1200)]);
+  if(F.gb)L.push(["Google Books: mô tả",(F.gb.description||"").slice(0,1200)],["Google Books: thể loại",(F.gb.categories||[]).join(", ")],["Google Books: nhà xuất bản",F.gb.publisher],["Google Books: năm",F.gb.publishedDate]);
+  if(A.wiki)L.push(["Wikipedia về tác giả ("+A.wiki.lg+")",A.wiki.extract.slice(0,1200)]);
+  if(A.works.length)L.push(["Tác phẩm khác của tác giả",A.works.map(w=>w.title+(w.year?" ("+w.year+")":"")).join("; ")]);
+  const facts="DỮ KIỆN:\n"+L.filter(x=>x[1]).map(x=>x[0]+": "+x[1]).join("\n");
+  const src=[],used=[];
+  if(F.ol){src.push({title:"Open Library",url:"https://openlibrary.org"+F.ol.key});used.push("Open Library")}
+  if(F.gb){src.push({title:"Google Books",url:F.gb.infoLink||"https://books.google.com"});used.push("Google Books")}
+  if(A.wiki){src.push({title:"Wikipedia",url:A.wiki.url});used.push("Wikipedia")}
+  let j={},aiError="";
+  try{j=parseJSON((await AI.ask(SRC_RULE+BOOK_SYS,facts,false)).text)}catch(err){aiError=err.message||"lỗi AI"}
+  const e=normBook(j,{sources:src,grounded:true});e.facts=used.join(", ")||"Open Library";if(aiError)e.aiError=aiError;
+  const r=F.ol&&F.ol.ratings_average&&F.ol.ratings_count>=5?{score:F.ol.ratings_average,count:F.ol.ratings_count,source:"Open Library"}
+    :F.gb&&F.gb.averageRating?{score:F.gb.averageRating,count:F.gb.ratingsCount||0,source:"Google Books"}:null;
+  e.rating=r&&r.score>0&&r.score<=5?{score:Math.round(r.score*100)/100,count:r.count?nfmt(r.count):"—",source:r.source}:undefined; // điểm lấy từ nguồn, không để AI tự nghĩ
+  if(!e.context)e.context=(F.desc||(F.gb&&F.gb.description)||"").replace(/<[^>]+>/g,"").slice(0,600);
+  if(!e.authorBio&&A.wiki)e.authorBio=A.wiki.extract.slice(0,500);
+  if(!e.related.length)e.related=A.works.filter(w=>sim(w.title,book.original||"")<.8&&sim(w.title,book.title)<.8).slice(0,6).map(w=>({title:w.title,note:String(w.year||"")}));
+  e.awards=e.awards||[];
+  return e;
+}
+async function enrichAuthorFree(key,name){
+  const A=await gatherAuthor(name);
+  if(!A.wiki&&!A.works.length) throw new Error("Không tìm thấy tác giả này trên Wikipedia hoặc Open Library. Thử sửa lại cách viết tên tác giả.");
+  const facts="DỮ KIỆN:\n"+[["Tên",name],["Wikipedia ("+(A.wiki?A.wiki.lg:"")+")",A.wiki&&A.wiki.extract.slice(0,1500)],["Tác phẩm (Open Library)",A.works.map(w=>w.title+(w.year?" ("+w.year+")":"")).join("; ")]].filter(x=>x[1]).map(x=>x[0]+": "+x[1]).join("\n");
+  let j={},aiError="";
+  try{j=parseJSON((await AI.ask(SRC_RULE+AUTHOR_SYS,facts,false)).text)}catch(err){aiError=err.message||"lỗi AI"}
+  const src=[],used=[];if(A.wiki){src.push({title:"Wikipedia",url:A.wiki.url});used.push("Wikipedia")}if(A.works.length){src.push({title:"Open Library",url:A.olUrl});used.push("Open Library")}
+  const e=normAuthor(j,{sources:src,grounded:true});e.facts=used.join(", ");if(aiError)e.aiError=aiError;
+  if(!e.bio&&A.wiki)e.bio=A.wiki.extract.slice(0,700);
+  if(!e.notable.length)e.notable=A.works.slice(0,6).map(w=>({title:w.title,note:String(w.year||"")}));
+  e.wikipedia=A.wiki?A.wiki.title:"";e.photo=(A.wiki&&A.wiki.photo)||"";
+  return e;
+}
+const _enrich=api.enrich,_enrichA=api.enrichAuthor;
+api.enrich=book=>API_BASE?_enrich.call(api,book):enrichFree(book);
+api.enrichAuthor=(key,name)=>API_BASE?_enrichA(key,name):enrichAuthorFree(key,name);
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
