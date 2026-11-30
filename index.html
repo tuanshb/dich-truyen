@@ -16,6 +16,15 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system
 .site-header h1{margin:0;font:700 20px/1.2 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
 .site-header a{color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.5);border-radius:999px;white-space:nowrap}
 .site-header a:hover{background:rgba(255,255,255,.15)}
+.logd{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--panel)}
+.logd summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#logStat{font-weight:400;font-size:12px;color:var(--mute)}
+#logKeys{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);margin:4px 0 6px;word-break:break-all}
+#logBox{max-height:300px;overflow:auto;font:12px/1.55 ui-monospace,Menlo,monospace;border-top:1px solid var(--line);padding-top:6px;-webkit-overflow-scrolling:touch}
+#logBox:empty::before{content:"Chưa có hoạt động. Bấm Bắt đầu dịch để theo dõi từng lượt gọi.";color:var(--mute)}
+.lr{padding:2px 0;word-break:break-word}.lr .lt{color:var(--mute);margin-right:8px}
+.lr.ok{color:#1a7f4b}.lr.wr{color:#a45f00}.lr.er{color:var(--err)}
+@media (prefers-color-scheme:dark){.lr.ok{color:#5fd39a}.lr.wr{color:#f0b35a}}
 .subnote{max-width:1350px;margin:0 auto;padding:8px 20px 0;font-size:12px;color:var(--mute)}
 main{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px 20px;max-width:1350px;margin:0 auto}
 @media(max-width:860px){main{grid-template-columns:1fr}}
@@ -513,28 +522,62 @@ async function callAI(sys,user,sig,k,mdl){
 const keys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
 const cool={};let ki=0;
 function pickKey(){const ks=keys(),now=Date.now();for(let i=0;i<ks.length;i++){const k=ks[(ki+i)%ks.length];if((cool[k]||0)<=now){ki=(ki+i+1)%ks.length;return k}}return null}
+/* ---------- Nhật ký dịch: ghi lại từng lượt gọi, key đang dùng, lỗi, thử lại ---------- */
+const LOG=[],LS={calls:0,ok:0,err:0,retry:0};
+const keyTag=k=>{const ks=keys(),i=ks.indexOf(k);return "key "+(i+1)+"/"+ks.length+" (…"+String(k).slice(-4)+")"};
+const fmtS=s=>s>=7200?Math.round(s/3600)+" giờ":s>=120?Math.round(s/60)+" phút":s+" giây";
+function keysLine(){const now=Date.now();return keys().map((k,i)=>"#"+(i+1)+" …"+k.slice(-4)+" "+((cool[k]||0)>now?"🔒 khoá "+fmtS(Math.ceil((cool[k]-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
+function logRow(r){const d=document.createElement("div");d.className="lr "+r.kind;const t=document.createElement("span");t.className="lt";t.textContent=r.t;d.append(t,r.msg);return d}
+function logUpd(){const s=$("logStat");if(s)s.textContent=`Gọi ${LS.calls} · thành công ${LS.ok} · lỗi ${LS.err} · thử lại ${LS.retry}`;const k=$("logKeys");if(k)k.textContent=keysLine()}
+function logw(kind,msg){ // kind: i = thông tin, ok = thành công, wr = cảnh báo/thử lại, er = lỗi
+  const r={t:new Date().toLocaleTimeString("vi-VN",{hour12:false}),kind,msg};LOG.push(r);if(LOG.length>400)LOG.shift();
+  const b=$("logBox");if(b){const stick=b.scrollHeight-b.scrollTop-b.clientHeight<48;b.append(logRow(r));while(b.childNodes.length>400)b.firstChild.remove();if(stick)b.scrollTop=b.scrollHeight}
+  logUpd();
+}
+function logPanel(){
+  const d=document.createElement("details");d.className="logd";d.open=true;
+  const sm=document.createElement("summary");sm.append("Nhật ký dịch ",el("span",{id:"logStat"}));
+  const bx=el("div",{id:"logBox",role:"log"});LOG.forEach(r=>bx.append(logRow(r)));
+  const row=el("div",{cls:"row",style:"margin-top:8px"},
+    el("button",{textContent:"Xoá nhật ký",on:{click:()=>{LOG.length=0;bx.textContent="";logUpd()}}}),
+    el("button",{textContent:"Sao chép nhật ký",on:{click:async e=>{const tx=LOG.map(r=>r.t+" ["+r.kind+"] "+r.msg).join("\n"),b=e.target;
+      try{await navigator.clipboard.writeText(tx);b.textContent="Đã sao chép";setTimeout(()=>b.textContent="Sao chép nhật ký",1500)}catch(x){alert(tx.slice(-3000))}}}}));
+  d.append(sm,el("div",{id:"logKeys"}),bx,row);setTimeout(()=>{bx.scrollTop=bx.scrollHeight;logUpd()},0);return d;
+}
 async function ask(sys,user,sg,mdl){
-  const sig=sg||abort.signal;
-  const ks=keys();let tries=0,n429=0;
+  const sig=sg||abort.signal,ks=keys(),m=(mdl||cfg.model).trim();let tries=0,n429=0;
   while(tries++<ks.length*3+4){
     const k=pickKey();
     if(!k){
       const w=Math.min(...ks.map(x=>cool[x]))-Date.now();
       if(w>120000){
         ks.forEach(x=>{const h=health[x];if(!h||h.until<Date.now())noteKey(x,"quota",cool[x]-Date.now())});
+        logw("er","Mọi key đều đang bị khoá (còn khoảng "+fmtS(Math.ceil(w/1000))+") → dừng, tiến độ đã lưu.");
         const er=new Error("Mọi key đều đang bị khoá hoặc đã hết lượt.");er.quota=true;throw er;
       }
+      logw("wr","Mọi key đang tạm khoá → chờ "+fmtS(Math.max(1,Math.ceil(w/1000)))+" rồi thử lại…");
       await sleep(Math.max(1000,w),sig);continue;
     }
-    try{const out=await callAI(sys,user,sig,k,mdl);noteKey(k,"ok",0);return out}
+    LS.calls++;if(tries>1)LS.retry++;
+    logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
+    const t0=performance.now();
+    try{const out=await callAI(sys,user,sig,k,mdl);noteKey(k,"ok",0);LS.ok++;
+      logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${lastTrunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
-      if(e.name==="AbortError")throw e;
-      if(e.status===401||e.status===402||e.status===403){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5);if(ks.length>1)continue;throw e}
-      if(e.status===429){cool[k]=Date.now()+65000;noteKey(k,"rate",65000);if(++n429>=ks.length*2+1){ks.forEach(x=>noteKey(x,"quota",3600e3));e.quota=true;throw e}continue}
-      if(e.status>=500){await sleep(8000,sig);continue}
-      throw e;
+      if(e.name==="AbortError"){logw("wr","Đã dừng theo yêu cầu.");throw e}
+      LS.err++;
+      logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:"lỗi mạng hoặc phản hồi"}: ${String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
+      if(e.status===401||e.status===402||e.status===403){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5);
+        if(ks.length>1){logw("wr","Key bị từ chối → khoá 24 giờ, chuyển sang key khác.");continue}
+        logw("er","Chỉ có một key và bị từ chối → dừng.");throw e}
+      if(e.status===429){cool[k]=Date.now()+65000;noteKey(k,"rate",65000);
+        if(++n429>=ks.length*2+1){ks.forEach(x=>noteKey(x,"quota",3600e3));e.quota=true;logw("er","Hết lượt (429) nhiều lần trên mọi key → dừng, tiến độ đã lưu.");throw e}
+        logw("wr","Hết lượt (429) → tạm khoá key này 65 giây"+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
+      if(e.status>=500){logw("wr","Lỗi máy chủ → chờ 8 giây rồi thử lại.");await sleep(8000,sig);continue}
+      logw("er","Lỗi không thể tự thử lại → dừng.");throw e;
     }
   }
+  logw("er","Máy chủ liên tục báo lỗi → dừng.");
   throw new Error("Máy chủ liên tục báo lỗi.");
 }
 const fixNl=t=>String(t||"").replace(/\\n/g,"\n");
@@ -588,12 +631,15 @@ function checkTr(src,tr){
 const badChunk=c=>!isSkip(c)&&!!c.tr&&!!checkTr(c.src,c.tr);
 /* Mỗi đoạn được thử tối đa 3 lần. Kết quả rỗng hoặc bất thường không bao giờ được lưu như bản dịch */
 async function translateChunk(c,srcOv,depth){
-  const src=srcOv||c.src;let last="";
+  const src=srcOv||c.src;let last="";const tag=`Đoạn ${c.idx+1}/${chunks.length} (chương ${c.ch+1}${srcOv?", phần nhỏ":""})`;
   for(let a=0;a<3;a++){
+    logw("i",`${tag}: dịch lần ${a+1}/3${a>0?" (yêu cầu dịch đầy đủ)":""}…`);
     const r=await translateOnce(c,srcOv,depth,a>0);
     last=checkTr(src,r.tr);
-    if(!last)return r;
+    if(!last){logw("ok",`${tag}: kết quả hợp lệ (${r.tr.length} ký tự).`);return r}
+    logw("wr",`${tag}: kết quả không hợp lệ (${last})${a<2?" → thử lại":""}.`);
   }
+  logw("er",`${tag}: thất bại sau 3 lần thử (${last}).`);
   const e=new Error(`Đoạn ${c.idx+1} (chương ${c.ch+1}${isFirstChunk(c)?", đầu chương":""}) nhận kết quả không hợp lệ (${last}) sau 3 lần thử. Hãy thử model khác hoặc giảm độ dài đoạn ở mục Kết nối AI rồi bấm Dịch tiếp`);
   e.badOutput=true;throw e;
 }
@@ -676,6 +722,7 @@ async function run(){
   if(running||!book)return;
   if(!keys().length||!cfg.model.trim()){say("Hãy nhập API key và model ở mục Kết nối AI.",1);return}
   running=true;abort=new AbortController();lock();renderAll();
+  LS.calls=LS.ok=LS.err=LS.retry=0;logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
   try{
     for(const c of chunks){
       if(isTr(c)||isSkip(c))continue;
@@ -685,14 +732,17 @@ async function run(){
       c.tr=r.tr;if(r.ttl)c.titleTr=r.ttl;await put("chunks",c);
       if(cfg.extract)addTerms(r.terms);
       sync();book.updated=Date.now();await put("books",book);bump();renderAll();
+      logw("ok",`Đã lưu đoạn ${c.idx+1} · tiến độ ${book.done}/${book.total}${r.terms&&r.terms.length?` · +${r.terms.length} thuật ngữ đề xuất`:""}.`);
+      if(cfg.delay>0)logw("i",`Nghỉ ${cfg.delay} giây trước đoạn kế…`);
       await sleep(Math.max(0,cfg.delay)*1000,abort.signal);
     }
-    if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.")}
+    if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.")}
   }catch(e){
     if(e.name==="AbortError")say("Đã dừng. Tiến độ đã lưu.");
-    else if(e.quota)say("Có vẻ đã hết hạn mức của key. Tiến độ đã lưu, hãy bấm Dịch tiếp sau khi hạn mức được làm mới.",1);
-    else say("Lỗi: "+e.message+". Tiến độ đã lưu, bấm Dịch tiếp để thử lại.",1);
+    else if(e.quota){say("Có vẻ đã hết hạn mức của key. Tiến độ đã lưu, hãy bấm Dịch tiếp sau khi hạn mức được làm mới.",1);logw("er","Dừng vì hết hạn mức của key. Hãy bấm Dịch tiếp sau khi hạn mức được làm mới.")}
+    else{say("Lỗi: "+e.message+". Tiến độ đã lưu, bấm Dịch tiếp để thử lại.",1);logw("er","Dừng do lỗi: "+e.message)}
   }
+  logw("i",`Kết thúc lượt dịch · ${LS.ok} thành công, ${LS.err} lỗi, ${LS.retry} lần thử lại.`);
   running=false;unlock();renderAll();
 }
 /* ---------- Export ---------- */
@@ -833,7 +883,7 @@ function renderWs(){
     dichRangeBox(),el("div",{cls:"row"},el("div",{},el("label",{textContent:"Văn phong"}),sel),
       el("div",{},el("label",{textContent:"Ngôn ngữ gốc"}),el("input",{value:book.sl,on:{change:async e=>{book.sl=e.target.value;await put("books",book)}}})),
       el("div",{},el("label",{textContent:"Dịch sang"}),el("input",{value:book.tl,on:{change:async e=>{book.tl=e.target.value;await put("books",book)}}}))),
-    el("div",{id:"status",role:"status"}));
+    el("div",{id:"status",role:"status"}),logPanel());
   ws.append(head);ws.append(checkSection());
   if(book.pending.length){
     const p=el("section",{},el("h2",{textContent:`Thuật ngữ đề xuất (${book.pending.length})`}));
