@@ -775,7 +775,7 @@ const toks=x=>fold(x).split(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/).filter(w=>w.
 const sim=(a,b)=>{const A=toks(a),B=new Set(toks(b));return A.length?A.filter(w=>B.has(w)).length/A.length:0};
 const nfmt=n=>n>=1000?(n/1000).toFixed(1).replace(".0","")+"k":String(n);
 const SRC_RULE="QUAN TRỌNG: chỉ dùng thông tin trong mục DỮ KIỆN bên dưới, không thêm từ trí nhớ. Mục nào dữ kiện không nói tới thì để null hoặc mảng rỗng. Luôn để rating là null. ";
-const factNote=e=>`<div class="note">Dữ liệu tổng hợp từ ${esc(e.facts)}.${e.aiError?` Chưa tóm tắt bằng AI (${esc(e.aiError)}), đang hiển thị nội dung gốc (có thể là tiếng Anh).`:""}</div>`;
+const factNote=e=>`<div class="note">Dữ liệu tổng hợp từ ${esc(e.facts)}.${e.aiError?` Chưa tóm tắt bằng AI (${esc(e.aiError)}), đang hiển thị nội dung gốc.`:""}${e.translated?" Phần tiếng Anh đã được AI dịch sang tiếng Việt.":""}${e.trError?` Chưa dịch được phần tiếng Anh (${esc(e.trError)}).`:""}</div>`;
 function titlesOf(b){const o=String(b.original||""),m=o.match(/\(([^)]+)\)/),t=[];if(m)t.push(m[1].trim());const base=o.replace(/\([^)]*\)/g,"").trim();if(base)t.push(base);t.push(b.title);return [...new Set(t.filter(Boolean))]}
 async function wikiFind(name){
   for(const lg of ["vi","en"]){
@@ -843,9 +843,30 @@ async function enrichAuthorFree(key,name){
   e.wikipedia=A.wiki?A.wiki.title:"";e.photo=(A.wiki&&A.wiki.photo)||"";
   return e;
 }
+/* Phần nào trả về bằng tiếng Anh sẽ được AI dịch sang tiếng Việt (giữ nguyên tên riêng, tên sách, số liệu) */
+const VI_ONLY=/[ăơưđạảẹẻẽịỉĩọỏụủũỳỵỷỹấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]/i,CJK=/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/,EN_W=/\b(the|and|of|is|was|were|his|her|their|with|that|this|from|for|by|as|an|are|who|which|has|have|born|novel|author|writer)\b/gi;
+function isEn(t){t=String(t||"").trim();if(t.length<4||VI_ONLY.test(t)||CJK.test(t))return false;
+  const w=t.split(/\s+/).length,h=(t.match(EN_W)||[]).length;
+  return w>=4?(h>=2||h/w>.15):/^[A-Za-z][A-Za-z ,&'\/\-]*$/.test(t)}
+const TR_SYS="Bạn là biên dịch viên. Dịch các giá trị chữ tiếng Anh trong JSON sau sang tiếng Việt tự nhiên, văn phong thư viện. Giữ nguyên tên riêng (người, tác phẩm, giải thưởng), số liệu và năm. Phần đã là tiếng Việt thì giữ nguyên. Chỉ trả về JSON hợp lệ cùng khóa; mảng giữ nguyên số phần tử và thứ tự; không thêm giải thích hay markdown.";
+async function translateEn(e){
+  const P={};
+  ["context","authorBio","bio","birth"].forEach(k=>{if(isEn(e[k]))P[k]=e[k]});
+  ["highlights","genres","awards"].forEach(k=>{if(Array.isArray(e[k])&&e[k].some(isEn))P[k]=e[k]});
+  [["related","relatedNotes"],["notable","notableNotes"]].forEach(([k,kk])=>{if(Array.isArray(e[k])&&e[k].some(r=>isEn(r.note)))P[kk]=e[k].map(r=>r.note)});
+  if(!Object.keys(P).length)return e;
+  try{
+    const j=parseJSON((await AI.ask(TR_SYS,JSON.stringify(P),false)).text),ok=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every(x=>typeof x==="string");
+    ["context","authorBio","bio","birth"].forEach(k=>{if(k in P&&typeof j[k]==="string"&&j[k].trim())e[k]=j[k].trim()});
+    ["highlights","genres","awards"].forEach(k=>{if(k in P&&ok(j[k],P[k]))e[k]=j[k].map(x=>x.trim())});
+    [["related","relatedNotes"],["notable","notableNotes"]].forEach(([k,kk])=>{if(kk in P&&ok(j[kk],P[kk]))e[k]=e[k].map((r,i)=>({...r,note:j[kk][i].trim()}))});
+    e.translated=true;
+  }catch(err){e.trError=err.message||"lỗi AI"}
+  return e;
+}
 const _enrich=api.enrich,_enrichA=api.enrichAuthor;
-api.enrich=book=>API_BASE?_enrich.call(api,book):enrichFree(book);
-api.enrichAuthor=(key,name)=>API_BASE?_enrichA(key,name):enrichAuthorFree(key,name);
+api.enrich=async book=>translateEn(await (API_BASE?_enrich.call(api,book):enrichFree(book)));
+api.enrichAuthor=async(key,name)=>translateEn(await (API_BASE?_enrichA(key,name):enrichAuthorFree(key,name)));
 /* ===== Dropbox: đăng nhập một lần (OAuth PKCE, không cần máy chủ) và ghi thẳng vào metadata EPUB ===== */
 const pickE=(...c)=>c.filter(Boolean).sort((x,y)=>String(y.updatedAt||"").localeCompare(String(x.updatedAt||"")))[0];
 const hdrArg=o=>JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
