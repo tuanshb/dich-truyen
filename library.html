@@ -189,6 +189,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .hc span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fl{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}.fl input{width:100%;font-size:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sug .chip{padding:6px 12px;font-size:13px;min-height:36px}
+.cvlink{flex:none;display:block;-webkit-tap-highlight-color:transparent}.tl{color:inherit;text-decoration:none}.tl:hover,.alink:hover{text-decoration:underline}.card .alink{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -196,7 +197,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <h1>Thư viện</h1>
   <a href="index.html">✍ Dịch truyện</a>
 </header>
-<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
 <main class="wrap" id="app"></main>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
@@ -263,9 +264,9 @@ const api={
       // Đọc data/library.json do script đồng bộ Dropbox tạo ra; chưa có file thì dùng dữ liệu mẫu.
       try{
         const r=await fetch("data/library.json",{cache:"no-cache"});
-        if(r.ok){const d=await r.json();return d.map(b=>({...b,enrich:store.get("enrich:"+b.id)||shared.books[b.id]}))}
+        if(r.ok){const d=await r.json();return d.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}))}
       }catch(e){}
-      return DEMO.map(b=>({...b,enrich:store.get("enrich:"+b.id)||shared.books[b.id]}));
+      return DEMO.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}));
     }
     const r=await fetch(API_BASE+"/api/books"); if(!r.ok) throw new Error("Không tải được danh sách sách ("+r.status+")");
     return r.json();
@@ -391,13 +392,13 @@ const GH={
   async err(r){const j=await r.json().catch(()=>({}));const e=new Error(r.status===401?"Token GitHub không hợp lệ hoặc đã hết hạn":(r.status===403||r.status===404)?"Token không có quyền ghi vào repo (cần Contents: Read and write)":(j.message||"Lỗi GitHub "+r.status));e.status=r.status;return e},
   async read(c,p){
     const r=await fetch(this.url(c,p),{headers:this.hd(c),cache:"no-store"});
-    if(r.status===404) return {sha:null,data:{books:{},authors:{}}};
+    if(r.status===404) return {sha:null,data:p==="data/overrides.json"?{}:{books:{},authors:{}}};
     if(!r.ok) throw await this.err(r);
     const j=await r.json();let text;
     if(j.content&&j.encoding==="base64") text=new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")),ch=>ch.charCodeAt(0)));
     else{const rr=await fetch(this.url(c,p),{headers:this.hd(c,true),cache:"no-store"});if(!rr.ok)throw await this.err(rr);text=await rr.text()} // file > 1MB
     let d={};try{d=JSON.parse(text)}catch(e){}
-    return {sha:j.sha,data:{books:d.books||{},authors:d.authors||{}}};
+    return {sha:j.sha,data:p==="data/overrides.json"?d:{books:d.books||{},authors:d.authors||{}}};
   },
   async write(c,entries,msg,p,mg){
     for(let i=0;i<3;i++){
@@ -417,6 +418,12 @@ const GH={
 async function persist(kind,id,data,label){ // kind: "books" | "authors"
   const lk=(kind==="books"?"enrich:":"enrichA:")+id;
   store.set(lk,data); // luôn giữ một bản trong trình duyệt trước
+  const bk=kind==="books"&&books.find(x=>x.id===id);
+  if(bk&&bk.format==="EPUB"&&bk.dropboxId&&DBX.ok()){
+    try{toast("Đang ghi vào metadata EPUB trên Dropbox…",true);await DBX.writeEpub(bk,{enrich:data});store.set("pushed:"+lk,data.updatedAt);
+      toast("Đã ghi vào metadata EPUB trên Dropbox. Thư viện công khai cập nhật sau lần đồng bộ kế tiếp.",true);return}
+    catch(e){toast("Chưa ghi được vào EPUB ("+e.message+")"+(GH.cfg()?". Chuyển sang lưu GitHub.":". Dữ liệu vẫn nằm trong trình duyệt."),false);if(!GH.cfg())return}
+  }
   if(!GH.cfg()){toast("Đã lưu trong trình duyệt. Chưa kết nối GitHub nên chưa chia sẻ được: bấm “🔗 GitHub” để kết nối.",false);return}
   try{
     await GH.push({[kind]:{[id]:data}},"Làm giàu thông tin: "+label);
@@ -537,8 +544,8 @@ function renderList(){
 function card(b){
   const sc=score(b);
   return `<article class="card">
-    <div class="top">${cover(b)}<div>
-      <h3>${esc(b.title)}</h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${esc(b.author)}</div>
+    <div class="top"><a class="cvlink" href="#/book/${b.id}" aria-label="Mở chi tiết: ${esc(b.title)}">${cover(b)}</a><div>
+      <h3><a class="tl" href="#/book/${b.id}">${esc(b.title)}</a></h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)}</a>`).join(", ")}</div>
       ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
     </div></div>
     <div class="tags">${(b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}
@@ -577,9 +584,12 @@ function renderDetail(id,busy){
 }
 function catOpts(){const q=fold(state.catq||"");return cats().filter(c=>c==="Tất cả"||c===state.cat||!q||fold(c).includes(q)).map(c=>`<option value="${esc(c)}" ${c===state.cat?"selected":""}>${esc(c)}</option>`).join("")}
 const OV={}; // chỉnh sửa tác giả/thể loại: id → {author,genres,t}
-async function loadOv(){try{let rem={};try{const r=await fetch("data/overrides.json",{cache:"no-cache"});if(r.ok)rem=(await r.json()).books||{}}catch(e){}
-  const tmp={books:OV,authors:{}};mergeT(tmp,{books:rem});mergeT(tmp,{books:store.get("ov:local")||{}})}catch(e){}}
-function applyOv(){books.forEach(b=>{const o=OV[b.id];if(o){if(o.author)b.author=o.author;if(Array.isArray(o.genres))b.genres=o.genres}})}
+async function loadOv(){Object.assign(OV,store.get("ov:local")||{})}
+function applyOv(){let ch=false;const same=(x,y)=>fold((x||[]).slice().sort().join("|"))===fold((y||[]).slice().sort().join("|"));
+  books.forEach(b=>{const o=OV[b.id];if(!o)return;
+    if(fold(b.author)===fold(o.author)&&same(b.genres,o.genres)){delete OV[b.id];ch=true;return} // thư viện đã đồng bộ kịp: bỏ bản chờ
+    if(o.author)b.author=o.author;if(Array.isArray(o.genres))b.genres=o.genres});
+  if(ch)store.set("ov:local",OV)}
 const sameAuthor=b=>{const ks=new Set(authorsOf(b).map(akey));return books.filter(x=>x.id!==b.id&&authorsOf(x).some(n=>ks.has(akey(n))))};
 const sameGenre=b=>{const g=new Set(b.genres||[]);return books.filter(x=>x.id!==b.id&&(x.genres||[]).some(v=>g.has(v))).sort((p,q)=>q.genres.filter(v=>g.has(v)).length-p.genres.filter(v=>g.has(v)).length)};
 function slider(t,list){return list.length?`<section class="panel sec"><div class="lhead"><h3>${t}</h3><span>${list.length} cuốn</span></div><div class="hs">${list.map(x=>`<a class="hc" href="#/book/${x.id}">${cover(x)}<span>${esc(x.title)}</span></a>`).join("")}</div></section>`:""}
@@ -605,9 +615,15 @@ function editMeta(b){
 }
 async function saveMeta(b,author,genres){
   b.author=author;b.genres=genres;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);rebuildFavs();rerender();
-  if(!GH.cfg()){toast("Đã lưu trong trình duyệt này. Bấm “🔗 GitHub” để lưu bền vững và đồng bộ sang thiết bị khác.",false);return}
-  try{await GH.push({books:{[b.id]:OV[b.id]}},"Sửa thông tin: "+b.title,"data/overrides.json",mergeT);toast("Đã lưu lên GitHub (data/overrides.json).",true)}
-  catch(e){toast("Chưa lưu được lên GitHub ("+e.message+"). Dữ liệu vẫn nằm trong trình duyệt.",false)}
+  try{
+    if(b.format==="EPUB"&&b.dropboxId&&DBX.ok()){
+      toast("Đang ghi vào file EPUB trên Dropbox…",true);await DBX.writeEpub(b,{author,genres});
+      toast("Đã ghi vào metadata EPUB trên Dropbox. Trình duyệt này hiển thị ngay; thư viện cập nhật sau lần đồng bộ kế tiếp.",true);return}
+    if(GH.cfg()){
+      await GH.push({[b.id]:{author,genres}},"Sửa thông tin: "+b.title,"data/overrides.json",(d,e)=>{for(const k in e)d[k]=Object.assign(d[k]||{},e[k])});
+      toast((b.format==="EPUB"?"Chưa kết nối Dropbox: ":"Định dạng "+b.format+" không ghi được vào file: ")+"đã lưu vào data/overrides.json trên GitHub.",true);return}
+    toast(b.format==="EPUB"?"Đã lưu trong trình duyệt. Bấm “☁ Dropbox” để ghi vào file EPUB.":"Định dạng "+b.format+" không ghi được vào file. Đã lưu trong trình duyệt; kết nối GitHub để lưu bền vững.",false);
+  }catch(e){toast("Chưa lưu được ("+e.message+"). Bản sửa vẫn nằm trong trình duyệt này.",false)}
 }
 function aiSection(b){
   const e=b.enrich; if(!e) return "";
@@ -717,7 +733,7 @@ function setMode(admin){
   state.admin=admin;
   document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   document.getElementById("exportBtn").hidden=!admin;
-  document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;
+  document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;document.getElementById("dbxBtn").hidden=!admin;document.getElementById("dbxBtn").textContent=DBX.ok()?"☁ Dropbox ✓":"☁ Dropbox";
   document.getElementById("ghBtn").textContent=GH.cfg()?"🔗 GitHub ✓":"🔗 GitHub";
   rerender();
   if(admin){pushPending();FavSync.push()}
@@ -821,9 +837,87 @@ async function enrichAuthorFree(key,name){
 const _enrich=api.enrich,_enrichA=api.enrichAuthor;
 api.enrich=book=>API_BASE?_enrich.call(api,book):enrichFree(book);
 api.enrichAuthor=(key,name)=>API_BASE?_enrichA(key,name):enrichAuthorFree(key,name);
+/* ===== Dropbox: đăng nhập một lần (OAuth PKCE, không cần máy chủ) và ghi thẳng vào metadata EPUB ===== */
+const pickE=(...c)=>c.filter(Boolean).sort((x,y)=>String(y.updatedAt||"").localeCompare(String(x.updatedAt||"")))[0];
+const hdrArg=o=>JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+function loadJSZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";x.onload=ok;x.onerror=()=>no(new Error("Không tải được thư viện JSZip"));document.head.appendChild(x)})}
+async function editEpub(buf,patch){
+  const zip=await JSZip.loadAsync(buf),P=t=>new DOMParser().parseFromString(t,"application/xml");
+  const opfPath=P(await zip.file("META-INF/container.xml").async("string")).querySelector("rootfile").getAttribute("full-path");
+  const src=await zip.file(opfPath).async("string"),doc=P(src);
+  if(doc.querySelector("parsererror")) throw new Error("File OPF trong EPUB không đọc được");
+  const md=doc.getElementsByTagNameNS("*","metadata")[0],DC="http://purl.org/dc/elements/1.1/",OPF=md.namespaceURI;
+  const els=n=>[...md.getElementsByTagNameNS(DC,n)];
+  if(patch.author!=null){
+    const isTr=e=>/\((dịch|dich|translator|trans\.?)\)|translator/i.test(e.textContent)||e.getAttribute("opf:role")==="trl";
+    const old=els("creator"),mine=old.filter(e=>!isTr(e)),nw=patch.author.split(/\s*(?:;|&)\s*/).filter(Boolean);
+    if(fold(mine.map(e=>e.textContent.trim()).join("|"))!==fold(nw.join("|"))){ // người dịch được giữ nguyên
+      const first=mine[0]||null;
+      nw.forEach(n=>{const e=doc.createElementNS(DC,"dc:creator");e.textContent=n;md.insertBefore(e,first)});
+      mine.forEach(e=>e.remove());
+    }
+  }
+  if(patch.genres){els("subject").forEach(e=>e.remove());patch.genres.forEach(g=>{const e=doc.createElementNS(DC,"dc:subject");e.textContent=g;md.appendChild(e)})}
+  if(patch.enrich){
+    [...md.getElementsByTagNameNS(OPF,"meta")].filter(e=>e.getAttribute("name")==="library:enrich").forEach(e=>e.remove());
+    const m=doc.createElementNS(OPF,"meta");m.setAttribute("name","library:enrich");m.setAttribute("content",JSON.stringify(patch.enrich));md.appendChild(m);
+  }
+  let out=new XMLSerializer().serializeToString(doc);const decl=src.match(/^\s*<\?xml[^>]*\?>/);
+  if(decl&&!out.startsWith("<?xml")) out=decl[0]+"\n"+out;
+  zip.file(opfPath,out);
+  const mt=zip.file("mimetype");if(mt) zip.file("mimetype",await mt.async("string"),{compression:"STORE"}); // mimetype phải không nén
+  return zip.generateAsync({type:"blob",mimeType:"application/epub+zip",compression:"DEFLATE"});
+}
+const DBX={
+  k:"library:dbx",cfg(){return store.get(this.k)||{}},ok(){const c=this.cfg();return !!(c.key&&c.refresh)},
+  redirect(){return location.origin+location.pathname},
+  async login(key){
+    const v=rnd(48),st=rnd(12),ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));
+    sessionStorage.setItem("dbx:pk",JSON.stringify({v,st,key,hash:location.hash}));
+    location.href="https://www.dropbox.com/oauth2/authorize?"+new URLSearchParams({client_id:key,response_type:"code",code_challenge:ch,code_challenge_method:"S256",token_access_type:"offline",redirect_uri:this.redirect(),state:st,scope:"files.metadata.read files.content.read files.content.write"});
+  },
+  async handleRedirect(){
+    const q=new URLSearchParams(location.search),code=q.get("code");if(!code) return;
+    const p=JSON.parse(sessionStorage.getItem("dbx:pk")||"null");history.replaceState(null,"",location.pathname+(p?p.hash:""));
+    if(!p||p.st!==q.get("state")){toast("Đăng nhập Dropbox không hợp lệ. Hãy thử lại.",false);return}
+    try{
+      const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({code,grant_type:"authorization_code",client_id:p.key,redirect_uri:this.redirect(),code_verifier:p.v})});
+      const j=await r.json();if(!r.ok) throw new Error(j.error_description||j.error||r.status);
+      store.set(this.k,{key:p.key,refresh:j.refresh_token,access:j.access_token,exp:Date.now()+j.expires_in*1000-60000});
+      toast("Đã kết nối Dropbox. Bật lại chế độ Quản trị để sửa sách.",true);
+    }catch(e){toast("Không kết nối được Dropbox: "+e.message,false)}
+    sessionStorage.removeItem("dbx:pk");
+  },
+  async token(){
+    const c=this.cfg();if(c.access&&Date.now()<c.exp) return c.access;
+    const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({grant_type:"refresh_token",refresh_token:c.refresh,client_id:c.key})});
+    const j=await r.json().catch(()=>({}));if(!r.ok) throw new Error("Dropbox yêu cầu đăng nhập lại ("+(j.error_description||r.status)+")");
+    Object.assign(c,{access:j.access_token,exp:Date.now()+j.expires_in*1000-60000});store.set(this.k,c);return c.access;
+  },
+  async writeEpub(b,patch){
+    await loadJSZip();const t=await this.token();
+    const d=await fetch("https://content.dropboxapi.com/2/files/download",{method:"POST",headers:{Authorization:"Bearer "+t,"Dropbox-API-Arg":hdrArg({path:b.dropboxId})}});
+    if(!d.ok) throw new Error(d.status===409?"Không thấy file trên Dropbox (đã xóa hoặc đổi chỗ?)":"Không tải được file từ Dropbox ("+d.status+")");
+    let meta={};try{meta=JSON.parse(d.headers.get("dropbox-api-result")||"{}")}catch(e){}
+    if(!meta.rev||!meta.path_display) throw new Error("Không đọc được phiên bản file từ Dropbox");
+    const buf=await d.arrayBuffer();
+    if(buf.byteLength>140*1048576) throw new Error("File quá lớn (>140 MB) để ghi từ trình duyệt");
+    const out=await editEpub(buf,patch);
+    const u=await fetch("https://content.dropboxapi.com/2/files/upload",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/octet-stream","Dropbox-API-Arg":hdrArg({path:meta.path_display,mode:{".tag":"update",update:meta.rev},autorename:false,mute:true})},body:out});
+    if(!u.ok){const tx=await u.text().catch(()=>"");
+      throw new Error(/conflict/.test(tx)?"File trên Dropbox vừa bị thay đổi ở nơi khác, hãy tải lại trang rồi thử lại":(u.status===403||/scope/.test(tx))?"App Dropbox chưa bật quyền files.content.write":"Lỗi Dropbox "+u.status)}
+  }
+};
+document.getElementById("dbxBtn").onclick=()=>{
+  if(DBX.ok()){if(confirm("Ngắt kết nối Dropbox trên trình duyệt này?")){localStorage.removeItem(DBX.k);document.getElementById("dbxBtn").textContent="☁ Dropbox";toast("Đã ngắt kết nối Dropbox.",true)}return}
+  const k=prompt("Nhập App key của app Dropbox (cùng App key đang dùng cho DROPBOX_APP_KEY).\\nSau đó trình duyệt sẽ mở Dropbox để bạn đồng ý quyền một lần.",DBX.cfg().key||"");
+  if(k&&k.trim()) DBX.login(k.trim());
+};
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
-api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
+api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
 
 /* ================= HỢP ĐỒNG API CHO BACKEND (khi đặt API_BASE) =================
 GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
