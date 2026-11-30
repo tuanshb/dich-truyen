@@ -103,6 +103,35 @@ select.pill option{color:#222;background:#fff}
 .merr{color:#a12626;font-size:13px;min-height:20px;margin:8px 0 4px}
 .mbox .btns{justify-content:flex-end}
 h2,h3{overflow-wrap:anywhere}
+/* công tắc bật/tắt */
+.sw{display:inline-flex;align-items:center;gap:10px;border:0;background:transparent;font-size:14px;color:var(--mute);font-weight:500;padding:6px 4px;min-height:40px}
+.sw .swb{width:46px;height:26px;border-radius:999px;background:#c9c5bd;position:relative;transition:background .2s;flex:none}
+.sw .swb i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw[aria-checked=true] .swb{background:#222}
+.sw[aria-checked=true] .swb i{transform:translateX(20px)}
+.sw[aria-checked=false] .l,.sw[aria-checked=true] .r{color:#222;font-weight:700}
+#adminSw[aria-checked=true] .swb{background:var(--teal)}
+@media(prefers-reduced-motion:reduce){.sw .swb,.sw .swb i{transition:none}}
+.vrow{margin-bottom:4px}
+.chip.fav{min-height:42px;font-weight:600}
+.chip.fav.on{background:#c0392b;color:#fff}
+.hf{color:#c0392b}
+.tag.fv{background:#fde8e6;color:#c0392b;font-weight:600}
+.bar select{padding:6px 10px}
+.alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.arow{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-decoration:none;color:var(--ink);min-height:48px;font-weight:500}
+.arow .ac{color:var(--mute);font-weight:400}.arow .chev{margin-left:auto;color:var(--mute)}
+.alink{color:inherit}
+.ahead{display:flex;gap:20px;align-items:center}
+.av{width:100px;height:100px;border-radius:50%;flex:none;background:#e8e3d8;border:3px solid #e4ded1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:#8a7f66}
+.av img{width:100%;height:100%;object-fit:cover}
+.ameta h2{margin:0 0 10px;font-size:28px;line-height:1.15}
+.abio{background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:18px 20px;color:#555;font-size:15.5px;line-height:1.7;margin-bottom:18px}
+.panel h3.sub{margin:18px 0 10px;font-size:17px}
+.lhead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.lhead h3{margin:0;font-size:15px;letter-spacing:.05em}.lhead span{color:var(--mute);font-size:14px}
+.brow{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.brow .cv{width:60px;height:84px}.bi{flex:1;min-width:0}.bt{font-weight:700;color:var(--ink);text-decoration:none;font-size:16px}
 /* điện thoại */
 @media(max-width:640px){
   input,select{font-size:16px}
@@ -133,6 +162,9 @@ h2,h3{overflow-wrap:anywhere}
   .two{grid-template-columns:1fr}
   .quote{padding:12px 14px}
   .sec p{font-size:15px}
+  .ahead{gap:14px}.av{width:76px;height:76px;font-size:22px}.ameta h2{font-size:22px}
+  .abio{padding:14px 16px;font-size:15px}.brow{gap:10px;padding:10px}.brow .btn{padding:8px 12px;min-height:40px}
+  .alist{grid-template-columns:1fr}.toolbar .chip.fav{flex:none}
   .pager{flex-wrap:wrap}
   .pager .chip{min-width:40px;min-height:40px}
 }
@@ -143,9 +175,7 @@ h2,h3{overflow-wrap:anywhere}
   <h1>Thư viện</h1>
   <a href="https://tuanshb.github.io/dich-truyen/index.html">Dịch truyện</a>
 </header>
-<div class="modebar"><div class="seg" id="seg" role="group" aria-label="Chế độ sử dụng">
-  <button type="button" data-mode="guest" class="on">👤 Khách</button>
-  <button type="button" data-mode="admin">🔑 Quản trị</button></div></div>
+<div class="modebar"><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
 <main class="wrap" id="app"></main>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
@@ -217,6 +247,17 @@ const api={
   }
 };
 
+api.enrichAuthor=async function(key,name){
+  if(!API_BASE){
+    await new Promise(r=>setTimeout(r,1500));
+    return {bio:"[DEMO] Tiểu sử tóm tắt của "+name+". Khi cấu hình API_BASE, đoạn này do AI tra cứu web.",birth:"",photo:"",genres:[],notable:[{title:"Tác phẩm nổi bật (demo)",note:name}],updatedAt:new Date().toISOString(),demo:true};
+  }
+  const r=await fetch(API_BASE+"/api/authors/"+encodeURIComponent(key)+"/enrich",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||"AI không trả được thông tin tác giả ("+r.status+")");
+  return j;
+};
+
 /* ================= TIỆN ÍCH ================= */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=d=>{const x=new Date(d);return isNaN(x)?"—":x.toLocaleDateString("vi-VN")};
@@ -228,7 +269,7 @@ function cover(b,lg){
 function score(b){return b.enrich?.rating||b.rating}
 
 /* ================= TRẠNG THÁI & RENDER ================= */
-let books=[],state={cat:"Tất cả",q:"",sort:"new",page:1,err:"",admin:false};
+let books=[],state={cat:"Tất cả",q:"",sort:"new",page:1,err:"",admin:false,view:"books",fav:false,aSort:"count"};
 const app=document.getElementById("app");
 
 function cats(){
@@ -236,9 +277,9 @@ function cats(){
   return ["Tất cả",...[...set].sort((x,y)=>x.localeCompare(y,"vi"))];
 }
 function filtered(){
-  const q=state.q.trim().toLowerCase();
+  const q=fold(state.q.trim());
   let r=books.filter(b=>(state.cat==="Tất cả"||(b.genres||[]).includes(state.cat))&&
-    (!q||[b.title,b.original,b.author,...(b.genres||[])].join(" ").toLowerCase().includes(q)));
+    (!q||fold([b.title,b.original,b.author,...(b.genres||[])].join(" ")).includes(q))&&(!state.fav||favs.books.has(b.id)));
   const s={
     new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
     az:(a,b)=>a.title.localeCompare(b.title,"vi"),
@@ -246,23 +287,37 @@ function filtered(){
     rate:(a,b)=>(score(b)?.score||0)-(score(a)?.score||0)}[state.sort];
   return r.sort(s);
 }
+const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
+const authorsOf=b=>String(b.author||"Chưa rõ").split(/\s*(?:;|&)\s*/).map(x=>x.trim()).filter(Boolean);
+function akey(n){const k=fold(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(k)return k;let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return "a"+h}
+const favs={books:new Set(store.get("fav:books")||[]),authors:new Set(store.get("fav:authors")||[])};
+function toggleFav(k,id){favs[k].has(id)?favs[k].delete(id):favs[k].add(id);store.set("fav:"+k,[...favs[k]])}
+function authorList(){
+  const q=fold(state.q.trim()),m=new Map();
+  books.filter(b=>state.cat==="Tất cả"||(b.genres||[]).includes(state.cat)).forEach(b=>authorsOf(b).forEach(n=>{const k=akey(n),a=m.get(k)||{key:k,name:n,n:0};a.n++;m.set(k,a)}));
+  const r=[...m.values()].filter(a=>(!q||fold(a.name).includes(q))&&(!state.fav||favs.authors.has(a.key)));
+  return r.sort(state.aSort==="az"?(x,y)=>x.name.localeCompare(y.name,"vi"):(x,y)=>y.n-x.n||x.name.localeCompare(y.name,"vi"));
+}
 function renderList(){
-  const all=filtered(),pages=Math.max(1,Math.ceil(all.length/PAGE_SIZE));
+  const A=state.view==="authors",all=A?authorList():filtered(),size=A?30:PAGE_SIZE,pages=Math.max(1,Math.ceil(all.length/size));
   state.page=Math.min(state.page,pages);
-  const from=(state.page-1)*PAGE_SIZE,items=all.slice(from,from+PAGE_SIZE);
+  const from=(state.page-1)*size,items=all.slice(from,from+size),cur=A?state.aSort:state.sort;
+  const opts=A?[["count","Nhiều sách nhất"],["az","Tên A-Z"]]:[["new","Mới nhất"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao"]];
   app.innerHTML=`
   ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
+  <div class="vrow"><button type="button" class="sw" role="switch" aria-checked="${A}" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button></div>
   <div class="toolbar">
     <select id="cat" class="pill" aria-label="Thể loại">${cats().map(c=>`<option value="${esc(c)}" ${c===state.cat?"selected":""}>${esc(c)}</option>`).join("")}</select>
-    <select id="sort" aria-label="Sắp xếp">
-      ${[["new","Mới nhất"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao"]].map(([v,t])=>`<option value="${v}" ${state.sort===v?"selected":""}>${t}</option>`).join("")}
-    </select>
-    <input type="search" id="q" placeholder="Tìm tên sách, tác giả, từ khóa" value="${esc(state.q)}" aria-label="Tìm kiếm">
+    <button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>
+    <input type="search" id="q" placeholder="${A?"Tìm tên tác giả":"Tìm tên sách, tác giả, từ khóa"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
   </div>
   <div class="bar">
-    <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> cuốn`:"Không có cuốn nào"}</span>
+    <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào")}</span>
+    <select id="sort" aria-label="Sắp xếp">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select>
   </div>
-  ${items.length?`<div class="grid">${items.map(card).join("")}</div>`:`<div class="empty">Chưa có sách khớp bộ lọc. Thử đổi từ khóa hoặc chọn “Tất cả”.</div>`}
+  ${!items.length?`<div class="empty">${state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
+   :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
+   :`<div class="grid">${items.map(card).join("")}</div>`}
   ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="chip ${i+1===state.page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("")}</div>`:""}`;
 }
 function card(b){
@@ -273,7 +328,7 @@ function card(b){
       ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
     </div></div>
     <div class="tags">${(b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}
-      <span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
+      ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}<span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
     <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
     <div class="foot"><span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>
       <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">Đọc ngay</a><a class="btn" href="#/book/${b.id}">Chi tiết</a></div></div>
@@ -292,16 +347,18 @@ function renderDetail(id,busy){
       ${sc?`<div class="gr"><div class="h"><span class="src">${esc((sc.source||"GOODREADS").toUpperCase())}</span><span class="stars">${stars(sc.score)}</span><b style="font-size:18px">${sc.score}</b><span class="au">/ 5 (${esc(sc.count)} đánh giá)</span></div>
         ${e?.highlights?.length?`<ul>${e.highlights.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:`<div class="au">${state.admin?"Bấm “Chi tiết hơn” để AI tra cứu giải thưởng và đánh giá nổi bật.":"Chưa có thông tin nổi bật."}</div>`}</div>`:""}
       <div class="meta">
-        <div><small>TÁC GIẢ</small>${esc(b.author)}</div>
+        <div><small>TÁC GIẢ</small>${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)} ›</a>`).join(", ")}</div>
         <div><small>ĐỊNH DẠNG</small>${esc(b.format)} · ${esc(b.size)}</div>
         <div><small>QUY MÔ</small>${b.chapters?b.chapters+" chương":"—"}</div>
         <div><small>NGÀY ĐĂNG TẢI</small>${fmtDate(b.uploaded)}</div></div>
       <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
+        <button class="btn" id="favb" aria-pressed="${favs.books.has(b.id)}">${favs.books.has(b.id)?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
         ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Làm mới thông tin":"✨ Chi tiết hơn")}</button>
         <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a>`:""}</div>
     </div></div></section>
   <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
   <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>`;
+  document.getElementById("favb").onclick=()=>{toggleFav("books",b.id);rerender()};
   const mb=document.getElementById("more"); if(mb) mb.onclick=()=>enrich(b);
 }
 function aiSection(b){
@@ -319,6 +376,38 @@ function aiSection(b){
     <p class="au" style="margin-top:14px;font-size:12px">Cập nhật ${fmtDate(e.updatedAt)}${e.sources?.length?" · Nguồn: "+e.sources.map(s=>`<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname)}</a>`).join(", "):""}</p>
   </section>`;
 }
+function renderAuthor(key,busy){
+  const mine=books.filter(b=>authorsOf(b).some(n=>akey(n)===key));
+  if(!mine.length){app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a><div class="empty">Không tìm thấy tác giả này.</div>`;return}
+  const name=authorsOf(mine[0]).find(n=>akey(n)===key),e=store.get("enrichA:"+key),fav=favs.authors.has(key);
+  const g={};mine.forEach(b=>(b.genres||[]).forEach(x=>g[x]=(g[x]||0)+1));
+  const genres=e?.genres?.length?e.genres:Object.keys(g).sort((x,y)=>g[y]-g[x]).slice(0,4);
+  const bio=e?.bio||mine.map(b=>b.enrich?.authorBio).find(Boolean)||"";
+  app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a>
+  <section class="panel"><div class="ahead">
+    <div class="av">${e?.photo?`<img src="${esc(e.photo)}" alt="${esc(name)}">`:esc(name.split(/\s+/).slice(-2).map(w=>w[0]).join("").toUpperCase())}</div>
+    <div class="ameta"><h2>${esc(name)}</h2><div class="tags">${e?.birth?`<span class="tag">🎂 ${esc(e.birth)}</span>`:""}${genres.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div></div></div>
+    <div class="btns" style="margin:16px 0">
+      <button class="btn" id="afav" aria-pressed="${fav}">${fav?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
+      ${state.admin?`<button class="btn warm" id="amore" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Làm mới thông tin":"✨ Chi tiết")}</button>`:""}</div>
+    ${state.detailErr?`<div class="err">${esc(state.detailErr)}</div>`:""}
+    ${e?.demo?`<div class="note">Chế độ demo — dữ liệu dưới đây là mẫu, chưa phải kết quả AI thật.</div>`:""}
+    ${busy?`<div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div>`
+      :`<div class="abio">${bio?esc(bio):(state.admin?"Chưa có tiểu sử. Bấm “Chi tiết” để AI tra cứu.":"Chưa có tiểu sử.")}</div>`}
+    ${e?.notable?.length?`<h3 class="sub">Tác phẩm nổi bật</h3><ul class="rel">${e.notable.map(w=>`<li>${esc(w.title)}<span>${esc(w.note||"")}</span></li>`).join("")}</ul>`:""}
+  </section>
+  <section class="panel sec"><div class="lhead"><h3>TÁC PHẨM TRONG THƯ VIỆN</h3><span>${mine.length} cuốn sách</span></div>
+    ${mine.map(b=>`<div class="brow"><a href="#/book/${b.id}">${cover(b)}</a><div class="bi"><a class="bt" href="#/book/${b.id}">${esc(b.title)}</a>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${(b.genres||[]).map(esc).join(" • ")}</div></div><a class="btn dark" href="#/book/${b.id}/read">Đọc ngay</a></div>`).join("")}
+  </section>`;
+  document.getElementById("afav").onclick=()=>{toggleFav("authors",key);rerender()};
+  const am=document.getElementById("amore"); if(am) am.onclick=()=>enrichAuthor(key,name);
+}
+async function enrichAuthor(key,name){
+  if(!state.admin) return;
+  state.detailErr="";renderAuthor(key,true);
+  try{store.set("enrichA:"+key,await api.enrichAuthor(key,name))}catch(err){state.detailErr=err.message||"Lỗi không xác định"}
+  renderAuthor(key,false);
+}
 async function enrich(b){
   if(!state.admin) return; // chỉ chế độ Quản trị mới được gọi API
   state.detailErr="";renderDetail(b.id,true);
@@ -329,8 +418,8 @@ async function enrich(b){
 
 /* ================= ROUTER & SỰ KIỆN ================= */
 function rerender(){
-  const m=location.hash.match(/^#\/book\/([\w-]+)/);
-  if(m) renderDetail(m[1]); else renderList();
+  const h=location.hash,a=h.match(/^#\/author\/([\w-]+)/),m=h.match(/^#\/book\/([\w-]+)/);
+  if(a) renderAuthor(a[1]); else if(m) renderDetail(m[1]); else renderList();
 }
 function route(){ window.scrollTo(0,0); rerender(); }
 app.addEventListener("click",e=>{
@@ -338,11 +427,15 @@ app.addEventListener("click",e=>{
   if(c){state.cat=c.dataset.cat;state.page=1;renderList()}
   if(p){state.page=+p.dataset.page;renderList();window.scrollTo(0,0)}
 });
+app.addEventListener("click",e=>{
+  if(e.target.closest("[data-viewsw]")){state.view=state.view==="authors"?"books":"authors";state.page=1;renderList()}
+  if(e.target.closest("[data-fav]")){state.fav=!state.fav;state.page=1;renderList()}
+});
 app.addEventListener("input",e=>{
   if(e.target.id==="q"){state.q=e.target.value;state.page=1;const pos=e.target.selectionStart;renderList();const q=document.getElementById("q");q.focus();q.setSelectionRange(pos,pos)}
 });
 app.addEventListener("change",e=>{
-  if(e.target.id==="sort"){state.sort=e.target.value;state.page=1;renderList()}
+  if(e.target.id==="sort"){state[state.view==="authors"?"aSort":"sort"]=e.target.value;state.page=1;renderList()}
   if(e.target.id==="cat"){state.cat=e.target.value;state.page=1;renderList()}
 });
 
@@ -351,16 +444,12 @@ const modal=document.getElementById("modal"),codeIn=document.getElementById("cod
 let fails=0,lockUntil=0;
 function setMode(admin){
   state.admin=admin;
-  document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",(b.dataset.mode==="admin")===admin));
+  document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   rerender();
 }
 function openModal(){merr.textContent="";codeIn.value="";modal.hidden=false;setTimeout(()=>codeIn.focus(),30)}
 function closeModal(){modal.hidden=true}
-document.getElementById("seg").addEventListener("click",e=>{
-  const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.mode==="guest") setMode(false);        // về Khách: không cần mã
-  else if(!state.admin) openModal();                  // vào Quản trị: cần mã
-});
+document.getElementById("adminSw").addEventListener("click",()=>{ if(state.admin) setMode(false); else openModal(); }); // về Khách: không cần mã
 document.getElementById("mcancel").onclick=closeModal;
 modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.hidden)closeModal()});
@@ -381,6 +470,7 @@ api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(r
 GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
 POST /api/books/:id/enrich    → {rating{score,count,source},highlights[],context,genres[],awards[],authorBio,related[{title,note}],sources[],updatedAt}
                                 (backend gọi AI + web search, lưu vào DB, trả lại JSON; lỗi → {error:"..."} kèm status != 200)
+POST /api/authors/:key/enrich → body {name}; trả {bio,birth,photo,genres[],notable[{title,note}],updatedAt}
 POST /webhook/dropbox         → Dropbox webhook: xác nhận ?challenge=..., rồi chạy files/list_folder/continue theo cursor đã lưu */
 </script>
 </body>
