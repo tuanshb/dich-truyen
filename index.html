@@ -60,11 +60,14 @@ body.bi .sr{display:block}
 #keyBanner #kbText{flex:1 1 260px}#keyBanner .kbBtns{display:flex;gap:6px;flex-wrap:wrap}
 #keyBanner button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65);padding:6px 12px;border-radius:6px}
 .docbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.docbar .ctl{margin:0}.docbar .hint{margin:0;flex:1 1 200px}
+header{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+header .navlib{margin-left:auto;color:var(--acc);font-weight:600;text-decoration:none;border:1px solid var(--acc);border-radius:999px;padding:8px 16px;min-height:40px;display:inline-flex;align-items:center}
+@media(max-width:860px){input,select,textarea{font-size:16px}}
 </style>
 </head>
 <body>
 <div id="keyBanner" role="alert" hidden><span aria-hidden="true">⚠</span><span id="kbText"></span><span class="kbBtns"><button type="button" id="kbAdd">Thêm key</button><button type="button" id="kbRetry">Thử lại</button><button type="button" id="kbX" aria-label="Ẩn cảnh báo">✕</button></span></div>
-<header><h1>Dịch truyện AI</h1><span>Dữ liệu và key chỉ lưu trong trình duyệt này.</span></header>
+<header><h1>Dịch truyện AI</h1><span>Dữ liệu và key chỉ lưu trong trình duyệt này.</span><a class="navlib" href="library.html">📚 Thư viện</a></header>
 <nav class="mt" role="tablist" aria-label="Chức năng"><button role="tab" id="mt1" aria-selected="true">Dịch truyện</button><button role="tab" id="mt2" aria-selected="false">Cào truyện</button><button role="tab" id="mt3" aria-selected="false">Biên tập</button></nav>
 <main id="tabTr">
 <aside>

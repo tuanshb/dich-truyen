@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f6f6b">
 <title>Thư viện sách</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Thư viện">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -177,14 +178,25 @@ h2,h3{overflow-wrap:anywhere}
   .pager{flex-wrap:wrap}
   .pager .chip{min-width:40px;min-height:40px}
 }
+/* bổ sung: lọc thể loại, slide ngang, form sửa, vùng an toàn iPhone */
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+.site-header a{min-height:44px;display:inline-flex;align-items:center}
+.catbox{display:flex;gap:8px;flex:1 1 280px;min-width:0}
+.catbox input[type=search]{flex:1 1 38%!important;min-width:0;order:0!important}.catbox select{flex:1 1 62%;min-width:0}
+.hs{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:8px}
+.hc{flex:none;width:112px;scroll-snap-align:start;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:8px}
+.hc .cv{width:112px;height:152px;font-size:13px}
+.hc span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fl{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}.fl input{width:100%;font-size:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px}
+.sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sug .chip{padding:6px 12px;font-size:13px;min-height:36px}
 </style>
 </head>
 <body>
 <header class="site-header">
   <h1>Thư viện</h1>
-  <a href="https://tuanshb.github.io/dich-truyen/index.html">Dịch truyện</a>
+  <a href="index.html">✍ Dịch truyện</a>
 </header>
-<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
 <main class="wrap" id="app"></main>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
@@ -278,7 +290,7 @@ const api={
 const PRESETS={openai:"https://api.openai.com/v1",deepseek:"https://api.deepseek.com/v1",openrouter:"https://openrouter.ai/api/v1"};
 const AI={
   cool:{},
-  cfg(){const c={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",cap:0};try{Object.assign(c,JSON.parse(localStorage.getItem("dichtruyen:cfg")||"{}"))}catch(e){}return c},
+  cfg(){const c={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",cap:0};try{Object.assign(c,JSON.parse(localStorage.getItem("dichtruyen:cfg")||"{}"))}catch(e){}const ov=store.get("library:ai")||{};if(ov.model)c.model=ov.model;if(ov.key)c.key=ov.key;return c},
   keys(c){return [...new Set(String(c.key||"").split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))]},
   today(){return new Date().toISOString().slice(0,10)},
   used(){try{const u=JSON.parse(localStorage.getItem("dichtruyen:use")||"{}");return u.d===this.today()?u:{d:this.today(),n:0}}catch(e){return{d:this.today(),n:0}}},
@@ -321,11 +333,12 @@ const AI={
         last=e;
         if(e.status===400&&sr) sr=false;                                  // model không hỗ trợ tra cứu web: thử lại không có
         else if([401,402,403].includes(e.status)) this.cool[k]=now+864e5; // key sai/hết hạn: bỏ qua cả ngày
-        else if(e.status===429) this.cool[k]=now+65000;                   // hết lượt/phút: đổi key khác
+        else if(e.status===429&&sr) sr=false; /* hạn mức tra cứu Google tính riêng: thử lại không tra cứu */ else if(e.status===429){const rd=/retry in ([\d.]+)s/i.exec(e.message||"");this.cool[k]=now+(/PerDay|per day/i.test(e.message||"")?216e5:rd?Math.ceil(+rd[1]*1000)+1000:65000)}                   // hết lượt/phút: đổi key khác
         else if(e.status>=500) await new Promise(r=>setTimeout(r,3000));
         else throw e;
       }
     }
+    if(last&&last.status===429) throw new Error("Gemini báo hết hạn mức (429 / RESOURCE_EXHAUSTED). Các key cùng một project Google dùng chung hạn mức nên xoay key không giúp. Hãy đợi vài phút hoặc sang ngày mới, dùng key của project khác, hoặc đổi model ở nút ⚙ AI. Thông tin hiện có được giữ nguyên.");
     throw new Error("Mọi key đều bị từ chối hoặc hết lượt"+(last?": "+last.message:"."));
   }
 };
@@ -374,32 +387,32 @@ const GH={
   path:"data/enrichment.json",queue:Promise.resolve(),
   cfg(){try{return JSON.parse(localStorage.getItem("library:gh")||"null")}catch(e){return null}},
   hd(c,raw){return {Authorization:"Bearer "+c.token,Accept:raw?"application/vnd.github.raw+json":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}},
-  url(c){return "https://api.github.com/repos/"+c.repo+"/contents/"+this.path+"?ref="+encodeURIComponent(c.branch)},
+  url(c,p){return "https://api.github.com/repos/"+c.repo+"/contents/"+(p||this.path)+"?ref="+encodeURIComponent(c.branch)},
   async err(r){const j=await r.json().catch(()=>({}));const e=new Error(r.status===401?"Token GitHub không hợp lệ hoặc đã hết hạn":(r.status===403||r.status===404)?"Token không có quyền ghi vào repo (cần Contents: Read and write)":(j.message||"Lỗi GitHub "+r.status));e.status=r.status;return e},
-  async read(c){
-    const r=await fetch(this.url(c),{headers:this.hd(c),cache:"no-store"});
+  async read(c,p){
+    const r=await fetch(this.url(c,p),{headers:this.hd(c),cache:"no-store"});
     if(r.status===404) return {sha:null,data:{books:{},authors:{}}};
     if(!r.ok) throw await this.err(r);
     const j=await r.json();let text;
     if(j.content&&j.encoding==="base64") text=new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")),ch=>ch.charCodeAt(0)));
-    else{const rr=await fetch(this.url(c),{headers:this.hd(c,true),cache:"no-store"});if(!rr.ok)throw await this.err(rr);text=await rr.text()} // file > 1MB
+    else{const rr=await fetch(this.url(c,p),{headers:this.hd(c,true),cache:"no-store"});if(!rr.ok)throw await this.err(rr);text=await rr.text()} // file > 1MB
     let d={};try{d=JSON.parse(text)}catch(e){}
     return {sha:j.sha,data:{books:d.books||{},authors:d.authors||{}}};
   },
-  async write(c,entries,msg){
+  async write(c,entries,msg,p,mg){
     for(let i=0;i<3;i++){
-      const {sha,data}=await this.read(c);   // đọc bản mới nhất rồi gộp, tránh ghi đè dữ liệu người khác
-      Object.assign(data.books,entries.books||{});Object.assign(data.authors,entries.authors||{});
+      const {sha,data}=await this.read(c,p);   // đọc bản mới nhất rồi gộp, tránh ghi đè dữ liệu người khác
+      if(mg)mg(data,entries);else{Object.assign(data.books,entries.books||{});Object.assign(data.authors,entries.authors||{})}
       const bytes=new TextEncoder().encode(JSON.stringify(data,null,1));let bin="";
       for(let k=0;k<bytes.length;k+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(k,k+0x8000));
-      const r=await fetch(this.url(c).split("?")[0],{method:"PUT",headers:{...this.hd(c),"Content-Type":"application/json"},body:JSON.stringify({message:msg,content:btoa(bin),branch:c.branch,...(sha?{sha}:{})})});
+      const r=await fetch(this.url(c,p).split("?")[0],{method:"PUT",headers:{...this.hd(c),"Content-Type":"application/json"},body:JSON.stringify({message:msg,content:btoa(bin),branch:c.branch,...(sha?{sha}:{})})});
       if(r.ok) return;
       if(r.status===409||r.status===422) continue; // sha lỗi thời: đọc lại và thử tiếp
       throw await this.err(r);
     }
     throw new Error("Xung đột khi ghi, hãy thử lại");
   },
-  push(entries,msg){const c=this.cfg();const run=()=>this.write(c,entries,msg);const p=this.queue.then(run,run);this.queue=p.catch(()=>{});return p}
+  push(entries,msg,pa,mg){const c=this.cfg();const run=()=>this.write(c,entries,msg,pa,mg);const p=this.queue.then(run,run);this.queue=p.catch(()=>{});return p}
 };
 async function persist(kind,id,data,label){ // kind: "books" | "authors"
   const lk=(kind==="books"?"enrich:":"enrichA:")+id;
@@ -475,8 +488,24 @@ function filtered(){
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
 const authorsOf=b=>String(b.author||"Chưa rõ").split(/\s*(?:;|&)\s*/).map(x=>x.trim()).filter(Boolean);
 function akey(n){const k=fold(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(k)return k;let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return "a"+h}
-const favs={books:new Set(store.get("fav:books")||[]),authors:new Set(store.get("fav:authors")||[])};
-function toggleFav(k,id){favs[k].has(id)?favs[k].delete(id):favs[k].add(id);store.set("fav:"+k,[...favs[k]])}
+const FV=Object.assign({books:{},authors:{}},store.get("fav:v2")||{});
+(store.get("fav:books")||[]).forEach(id=>{FV.books[id]||(FV.books[id]={f:1,t:1})});(store.get("fav:authors")||[]).forEach(id=>{FV.authors[id]||(FV.authors[id]={f:1,t:1})});
+const favs={books:new Set(),authors:new Set()};
+function mergeT(d,e){for(const k of["books","authors"])for(const id in (e&&e[k])||{}){const x=d[k][id],y=e[k][id];if(y&&(!x||(y.t||0)>=(x.t||0)))d[k][id]=y}}
+function rebuildFavs(){favs.books.clear();favs.authors.clear();
+  for(const k of["books","authors"])for(const id in FV[k])if(FV[k][id].f)favs[k].add(id);
+  books.forEach(b=>{if(!FV.books[b.id]&&authorsOf(b).some(n=>favs.authors.has(akey(n))))favs.books.add(b.id)}); // sách mới của tác giả yêu thích
+}
+rebuildFavs();
+const FavSync={path:"data/favorites.json",tm:0,
+  async pull(){try{const r=await fetch(this.path,{cache:"no-cache"});if(r.ok){mergeT(FV,await r.json());store.set("fav:v2",FV)}}catch(e){}},
+  schedule(){store.set("fav:dirty",1);clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),1500)},
+  async push(){if(!GH.cfg()||!store.get("fav:dirty"))return;
+    try{await GH.push(FV,"Đồng bộ yêu thích",this.path,mergeT);store.set("fav:dirty",0)}
+    catch(e){toast("Chưa đồng bộ được yêu thích lên GitHub ("+e.message+"). Sẽ thử lại sau.",false)}}};
+function toggleFav(k,id){const f=favs[k].has(id)?0:1,t=Date.now();FV[k][id]={f,t};
+  if(k==="authors")books.filter(b=>authorsOf(b).some(n=>akey(n)===id)).forEach(b=>{FV.books[b.id]={f,t}}); // tác giả → toàn bộ sách
+  store.set("fav:v2",FV);rebuildFavs();FavSync.schedule()}
 function authorList(){
   const q=fold(state.q.trim()),m=new Map();
   books.filter(b=>state.cat==="Tất cả"||(b.genres||[]).includes(state.cat)).forEach(b=>authorsOf(b).forEach(n=>{const k=akey(n),a=m.get(k)||{key:k,name:n,n:0};a.n++;m.set(k,a)}));
@@ -492,7 +521,7 @@ function renderList(){
   ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
   <div class="vrow"><button type="button" class="sw" role="switch" aria-checked="${A}" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button></div>
   <div class="toolbar">
-    <select id="cat" class="pill" aria-label="Thể loại">${cats().map(c=>`<option value="${esc(c)}" ${c===state.cat?"selected":""}>${esc(c)}</option>`).join("")}</select>
+    <div class="catbox"><input type="search" id="catq" placeholder="Lọc thể loại…" value="${esc(state.catq||"")}" aria-label="Lọc nhanh thể loại" autocomplete="off"><select id="cat" class="pill" aria-label="Thể loại">${catOpts()}</select></div>
     <button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>
     <input type="search" id="q" placeholder="${A?"Tìm tên tác giả":"Tìm tên sách, tác giả, từ khóa"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
   </div>
@@ -539,12 +568,46 @@ function renderDetail(id,busy){
       <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
         <button class="btn" id="favb" aria-pressed="${favs.books.has(b.id)}">${favs.books.has(b.id)?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
         ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Cập nhật thông tin mới nhất":"✨ Chi tiết hơn")}</button>
-        <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a>`:""}</div>
+        <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button>`:""}</div>
     </div></div></section>
   <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
-  <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>`;
+  <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>${slider("Các sách cùng tác giả",sameAuthor(b))}${slider("Các sách cùng thể loại",sameGenre(b))}`;
   document.getElementById("favb").onclick=()=>{toggleFav("books",b.id);rerender()};
   const mb=document.getElementById("more"); if(mb) mb.onclick=()=>{ if(b.enrich&&!confirm("Cập nhật thông tin mới nhất bằng AI?\nViệc này dùng 1 lượt gọi AI và ghi đè dữ liệu hiện có.")) return; enrich(b,true); };
+}
+function catOpts(){const q=fold(state.catq||"");return cats().filter(c=>c==="Tất cả"||c===state.cat||!q||fold(c).includes(q)).map(c=>`<option value="${esc(c)}" ${c===state.cat?"selected":""}>${esc(c)}</option>`).join("")}
+const OV={}; // chỉnh sửa tác giả/thể loại: id → {author,genres,t}
+async function loadOv(){try{let rem={};try{const r=await fetch("data/overrides.json",{cache:"no-cache"});if(r.ok)rem=(await r.json()).books||{}}catch(e){}
+  const tmp={books:OV,authors:{}};mergeT(tmp,{books:rem});mergeT(tmp,{books:store.get("ov:local")||{}})}catch(e){}}
+function applyOv(){books.forEach(b=>{const o=OV[b.id];if(o){if(o.author)b.author=o.author;if(Array.isArray(o.genres))b.genres=o.genres}})}
+const sameAuthor=b=>{const ks=new Set(authorsOf(b).map(akey));return books.filter(x=>x.id!==b.id&&authorsOf(x).some(n=>ks.has(akey(n))))};
+const sameGenre=b=>{const g=new Set(b.genres||[]);return books.filter(x=>x.id!==b.id&&(x.genres||[]).some(v=>g.has(v))).sort((p,q)=>q.genres.filter(v=>g.has(v)).length-p.genres.filter(v=>g.has(v)).length)};
+function slider(t,list){return list.length?`<section class="panel sec"><div class="lhead"><h3>${t}</h3><span>${list.length} cuốn</span></div><div class="hs">${list.map(x=>`<a class="hc" href="#/book/${x.id}">${cover(x)}<span>${esc(x.title)}</span></a>`).join("")}</div></section>`:""}
+function bindSug(id,sep,joiner,pool){const i=document.getElementById(id),box=document.querySelector('.sug[data-for="'+id+'"]');
+  const upd=()=>{const parts=i.value.split(sep),cur=fold(parts[parts.length-1].trim()),have=new Set(parts.slice(0,-1).map(x=>fold(x.trim())));
+    box.innerHTML=pool().filter(v=>!have.has(fold(v))&&fold(v)!==cur&&(!cur||fold(v).includes(cur))).slice(0,8).map(v=>`<button type="button" class="chip" data-v="${esc(v)}">${esc(v)}</button>`).join("")};
+  i.addEventListener("input",upd);i.addEventListener("focus",upd);
+  box.addEventListener("click",e=>{const x=e.target.closest("[data-v]");if(!x)return;const p=i.value.split(sep);p[p.length-1]=x.dataset.v;i.value=p.map(s=>s.trim()).filter(Boolean).join(joiner);upd()})}
+function editMeta(b){
+  document.getElementById("editp")?.remove();
+  document.querySelector(".panel").insertAdjacentHTML("afterend",`<section class="panel sec" id="editp"><h3>✎ Sửa thông tin sách</h3>
+  <label class="fl">Tác giả (nhiều người ngăn cách bằng “;”)<input id="eA" value="${esc(b.author)}" autocomplete="off"><div class="sug" data-for="eA"></div></label>
+  <label class="fl">Thể loại (ngăn cách bằng dấu phẩy)<input id="eG" value="${esc((b.genres||[]).join(", "))}" autocomplete="off"><div class="sug" data-for="eG"></div></label>
+  <div class="btns"><button class="btn dark" id="eSave">Lưu</button><button class="btn" id="eCancel">Hủy</button></div></section>`);
+  bindSug("eA",/;/,"; ",()=>[...new Set(books.flatMap(authorsOf))].sort((x,y)=>x.localeCompare(y,"vi")));
+  bindSug("eG",/,/,", ",()=>cats().slice(1));
+  document.getElementById("eCancel").onclick=()=>document.getElementById("editp").remove();
+  document.getElementById("eSave").onclick=()=>{
+    const au=document.getElementById("eA").value.split(";").map(s=>s.trim()).filter(Boolean).join("; "),
+      gs=[...new Set(document.getElementById("eG").value.split(",").map(s=>s.trim()).filter(Boolean))];
+    if(!au){toast("Tác giả không được để trống.",false);return}
+    saveMeta(b,au,gs)};
+}
+async function saveMeta(b,author,genres){
+  b.author=author;b.genres=genres;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);rebuildFavs();rerender();
+  if(!GH.cfg()){toast("Đã lưu trong trình duyệt này. Bấm “🔗 GitHub” để lưu bền vững và đồng bộ sang thiết bị khác.",false);return}
+  try{await GH.push({books:{[b.id]:OV[b.id]}},"Sửa thông tin: "+b.title,"data/overrides.json",mergeT);toast("Đã lưu lên GitHub (data/overrides.json).",true)}
+  catch(e){toast("Chưa lưu được lên GitHub ("+e.message+"). Dữ liệu vẫn nằm trong trình duyệt.",false)}
 }
 function aiSection(b){
   const e=b.enrich; if(!e) return "";
@@ -654,10 +717,10 @@ function setMode(admin){
   state.admin=admin;
   document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   document.getElementById("exportBtn").hidden=!admin;
-  document.getElementById("ghBtn").hidden=!admin;
+  document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;
   document.getElementById("ghBtn").textContent=GH.cfg()?"🔗 GitHub ✓":"🔗 GitHub";
   rerender();
-  if(admin) pushPending();
+  if(admin){pushPending();FavSync.push()}
 }
 function openModal(){merr.textContent="";codeIn.value="";modal.hidden=false;setTimeout(()=>codeIn.focus(),30)}
 function closeModal(){modal.hidden=true}
@@ -674,9 +737,15 @@ document.getElementById("mform").addEventListener("submit",e=>{
     if(fails>=5){lockUntil=Date.now()+30000;fails=0;merr.textContent="Sai 5 lần. Khóa 30 giây."}
     else merr.textContent="Mã không đúng."}
 });
+app.addEventListener("input",e=>{if(e.target.id==="catq"){state.catq=e.target.value;document.getElementById("cat").innerHTML=catOpts()}});
+app.addEventListener("click",e=>{if(!e.target.closest("#editb"))return;const m=location.hash.match(/^#\/book\/([\w-]+)/),b=m&&books.find(v=>v.id===m[1]);if(b)editMeta(b)});
+document.getElementById("aiBtn").onclick=()=>{const o=store.get("library:ai")||{};
+  const m=prompt("Model riêng cho “Chi tiết hơn” (để trống = dùng model của trang Dịch truyện). Gợi ý: gemini-2.5-flash-lite",o.model||"");if(m===null)return;
+  const k=prompt("API key riêng (để trống = giữ như hiện tại). Nên dùng key của project Google khác để không chung hạn mức với dịch truyện.","");if(k===null)return;
+  store.set("library:ai",{model:m.trim(),key:k.trim()||o.key||""});toast("Đã lưu cấu hình AI cho Thư viện.",true)};
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
-api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(route);
+api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
 
 /* ================= HỢP ĐỒNG API CHO BACKEND (khi đặt API_BASE) =================
 GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
