@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f6f6b">
 <title>Thư viện sách</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Thư viện">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Thư viện">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#faf8f4;--card:#fff;--ink:#222;--mute:#6f6b66;--line:#e6e2da;--chip:#efede8;--teal:#1f6f6b;--ok:#0f8a5f;--okbg:#e4f6ee;--star:#e0832b;--warm:#fff8ec;--warmline:#f0d9a8}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
 button{font:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 
 /* ===== HEADER: GIỮ NGUYÊN theo trang gốc (brand "Thư viện" + link "Dịch truyện") =====
    Nếu header gốc của bạn có CSS/HTML khác, hãy dán đè vào khối <header class="site-header"> bên dưới. */
-.site-header{background:#1f6f6b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 24px}
-.site-header h1{margin:0;font-size:20px;font-weight:700}
-.site-header a{color:#fff;text-decoration:none;font-weight:500;padding:6px 14px;border:1px solid rgba(255,255,255,.5);border-radius:999px}
+/* Thanh tiêu đề dùng chung cho index.html và library.html: giữ hai khối này giống hệt nhau */
+.site-header{background:#1f6f6b;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:64px;padding:calc(10px + env(safe-area-inset-top,0px)) 20px 10px;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.site-header h1{margin:0;font:700 20px/1.2 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+.site-header a{color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.5);border-radius:999px;white-space:nowrap}
 .site-header a:hover{background:rgba(255,255,255,.15)}
 
 .wrap{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
@@ -145,7 +146,6 @@ h2,h3{overflow-wrap:anywhere}
 /* điện thoại */
 @media(max-width:640px){
   input,select{font-size:16px}
-  .site-header{padding:12px 16px}
   .site-header h1{font-size:18px}
   .modebar{padding:10px 14px 0}
   .wrap{padding:14px 14px 48px}
@@ -180,7 +180,6 @@ h2,h3{overflow-wrap:anywhere}
 }
 /* bổ sung: lọc thể loại, slide ngang, form sửa, vùng an toàn iPhone */
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
-.site-header a{min-height:44px;display:inline-flex;align-items:center}
 .catbox{display:flex;gap:8px;flex:1 1 280px;min-width:0}
 .catbox input[type=search]{flex:1 1 38%!important;min-width:0;order:0!important}.catbox select{flex:1 1 62%;min-width:0}
 .hs{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:8px}

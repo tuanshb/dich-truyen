@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dịch truyện AI</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#1f6f6b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dịch truyện"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#1f6f6b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dịch truyện">
 <style>
 :root{--bg:#eef1f0;--panel:#fafbfa;--ink:#1c2423;--mute:#5d6b69;--line:#cfd8d6;--acc:#1f6f6b;--acc-ink:#fff;--err:#b3261e;--src:#e6ecea;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#121817;--panel:#1a2221;--ink:#e3ebe9;--mute:#93a3a0;--line:#2c3836;--acc:#4fb3ac;--acc-ink:#08201e;--err:#ff8a80;--src:#222c2b;color-scheme:dark}}
 *{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-h1{font:600 20px Georgia,"Noto Serif",serif;margin:0}header span{color:var(--mute);font-size:13px}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 0 env(safe-area-inset-bottom)}
+/* Thanh tiêu đề dùng chung cho index.html và library.html: giữ hai khối này giống hệt nhau */
+.site-header{background:#1f6f6b;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:64px;padding:calc(10px + env(safe-area-inset-top,0px)) 20px 10px;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.site-header h1{margin:0;font:700 20px/1.2 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+.site-header a{color:#fff;text-decoration:none;font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.5);border-radius:999px;white-space:nowrap}
+.site-header a:hover{background:rgba(255,255,255,.15)}
+.subnote{max-width:1350px;margin:0 auto;padding:8px 20px 0;font-size:12px;color:var(--mute)}
 main{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px 20px;max-width:1350px;margin:0 auto}
 @media(max-width:860px){main{grid-template-columns:1fr}}
 section,details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
@@ -60,14 +65,13 @@ body.bi .sr{display:block}
 #keyBanner #kbText{flex:1 1 260px}#keyBanner .kbBtns{display:flex;gap:6px;flex-wrap:wrap}
 #keyBanner button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65);padding:6px 12px;border-radius:6px}
 .docbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.docbar .ctl{margin:0}.docbar .hint{margin:0;flex:1 1 200px}
-header{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
-header .navlib{margin-left:auto;color:var(--acc);font-weight:600;text-decoration:none;border:1px solid var(--acc);border-radius:999px;padding:8px 16px;min-height:40px;display:inline-flex;align-items:center}
 @media(max-width:860px){input,select,textarea{font-size:16px}}
 </style>
 </head>
 <body>
 <div id="keyBanner" role="alert" hidden><span aria-hidden="true">⚠</span><span id="kbText"></span><span class="kbBtns"><button type="button" id="kbAdd">Thêm key</button><button type="button" id="kbRetry">Thử lại</button><button type="button" id="kbX" aria-label="Ẩn cảnh báo">✕</button></span></div>
-<header><h1>Dịch truyện AI</h1><span>Dữ liệu và key chỉ lưu trong trình duyệt này.</span><a class="navlib" href="library.html">📚 Thư viện</a></header>
+<header class="site-header"><h1>Dịch truyện AI</h1><a href="library.html">📚 Thư viện</a></header>
+<div class="subnote">Dữ liệu và key chỉ lưu trong trình duyệt này.</div>
 <nav class="mt" role="tablist" aria-label="Chức năng"><button role="tab" id="mt1" aria-selected="true">Dịch truyện</button><button role="tab" id="mt2" aria-selected="false">Cào truyện</button><button role="tab" id="mt3" aria-selected="false">Biên tập</button></nav>
 <main id="tabTr">
 <aside>
