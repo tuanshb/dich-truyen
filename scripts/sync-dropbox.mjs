@@ -141,10 +141,17 @@ async function readEpub(buf) {
     if (f) cover = { data: await f.async("nodebuffer"), ext: extOfMime(item["@_media-type"]) };
   }
 
+  // Tách người dịch khỏi tác giả; đọc lại dữ liệu làm giàu mà thư viện ghi vào EPUB (meta name="library:enrich")
+  const isTr = (c) => /\((dịch|dich|translator|trans\.?)\)|translator/i.test(txt(c)) || c?.["@_role"] === "trl";
+  const creators = arr(md.creator);
+  const authors = creators.filter((c) => !isTr(c)).map(txt).filter(Boolean);
+  const translator = creators.filter(isTr).map((c) => txt(c).replace(/\s*\([^)]*\)\s*/g, "").trim()).filter(Boolean).join("; ");
+  let enrich;
+  try { const em = arr(md.meta).find((x) => x["@_name"] === "library:enrich"); if (em) enrich = JSON.parse(em["@_content"]); } catch {}
   const year = txt(arr(md.date)[0]).match(/\d{4}/)?.[0] || "";
   return {
     title: arr(md.title).map(txt).filter(Boolean)[0] || "",
-    author: arr(md.creator).map(txt).filter(Boolean).join(", "),
+    author: (authors.length ? authors : creators.map(txt).filter(Boolean)).join("; "), translator, enrich,
     publisher: txt(arr(md.publisher)[0]),
     year,
     language: txt(arr(md.language)[0]),
@@ -187,6 +194,8 @@ for (const f of files) {
         const m = await readEpub(await download(f.id));
         if (m.title) rec.title = m.title;
         if (m.author) rec.author = m.author;
+        if (m.enrich) rec.enrich = m.enrich;
+        if (m.translator) rec.translator = m.translator;
         Object.assign(rec, { desc: m.desc, genres: m.genres, chapters: m.chapters, publisher: m.publisher, year: m.year, language: m.language });
         if (m.cover) {
           const rel = `covers/${id}.${m.cover.ext}`;
