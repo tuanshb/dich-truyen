@@ -190,6 +190,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .fl{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}.fl input{width:100%;font-size:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sug .chip{padding:6px 12px;font-size:13px;min-height:36px}
 .cvlink{flex:none;display:block;-webkit-tap-highlight-color:transparent}.tl{color:inherit;text-decoration:none}.tl:hover,.alink:hover{text-decoration:underline}.card .alink{color:var(--mute)}
+.dl{margin-top:8px;padding:6px 14px;font-size:13px;min-height:36px;display:inline-flex;align-items:center}
+.sel{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;cursor:pointer;color:var(--ink)}.sel input{width:22px;height:22px;margin:0}
+.selbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.selbar span{margin-right:auto;font-size:14px}.selbar .btn[disabled]{opacity:.45}
+.mbox select{width:100%;font-size:15px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:#fff}
 </style>
 </head>
 <body>
@@ -538,7 +543,7 @@ function renderList(){
   </div>
   ${!items.length?`<div class="empty">${state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
    :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
-   :`<div class="grid">${items.map(card).join("")}</div>`}
+   :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid">${items.map(card).join("")}</div>`}
   ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="chip ${i+1===state.page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("")}</div>`:""}`;
 }
 function card(b){
@@ -546,13 +551,14 @@ function card(b){
   return `<article class="card">
     <div class="top"><a class="cvlink" href="#/book/${b.id}" aria-label="Mở chi tiết: ${esc(b.title)}">${cover(b)}</a><div>
       <h3><a class="tl" href="#/book/${b.id}">${esc(b.title)}</a></h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)}</a>`).join(", ")}</div>
+      ${state.admin?`<a class="btn dl" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải về</a>`:""}
       ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
     </div></div>
     <div class="tags">${(b.genres||[]).map(g=>`<span class="tag">${esc(g)}</span>`).join("")}
       ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}<span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
     <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
     <div class="foot"><span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>
-      <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">Đọc ngay</a><a class="btn" href="#/book/${b.id}">Chi tiết</a></div></div>
+      ${state.admin?`<label class="sel"><input type="checkbox" data-sel="${b.id}" ${state.sel.has(b.id)?"checked":""}>Chọn</label>`:""}</div>
   </article>`;
 }
 
@@ -613,17 +619,21 @@ function editMeta(b){
     if(!au){toast("Tác giả không được để trống.",false);return}
     saveMeta(b,au,gs)};
 }
+const mergeFlat=(d,e)=>{for(const k in e)d[k]=Object.assign(d[k]||{},e[k])};
+async function persistMeta(b,author,genres,pend){ // ghi vào EPUB (Dropbox) → data/overrides.json (GitHub) → chỉ trình duyệt
+  b.author=author;b.genres=genres;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);
+  if(b.format==="EPUB"&&b.dropboxId&&DBX.ok()){await DBX.writeEpub(b,{author,genres});return "epub"}
+  if(GH.cfg()){if(pend)pend[b.id]={author,genres};else await GH.push({[b.id]:{author,genres}},"Sửa thông tin: "+b.title,"data/overrides.json",mergeFlat);return "gh"}
+  return "local";
+}
 async function saveMeta(b,author,genres){
-  b.author=author;b.genres=genres;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);rebuildFavs();rerender();
+  rebuildFavs();
   try{
-    if(b.format==="EPUB"&&b.dropboxId&&DBX.ok()){
-      toast("Đang ghi vào file EPUB trên Dropbox…",true);await DBX.writeEpub(b,{author,genres});
-      toast("Đã ghi vào metadata EPUB trên Dropbox. Trình duyệt này hiển thị ngay; thư viện cập nhật sau lần đồng bộ kế tiếp.",true);return}
-    if(GH.cfg()){
-      await GH.push({[b.id]:{author,genres}},"Sửa thông tin: "+b.title,"data/overrides.json",(d,e)=>{for(const k in e)d[k]=Object.assign(d[k]||{},e[k])});
-      toast((b.format==="EPUB"?"Chưa kết nối Dropbox: ":"Định dạng "+b.format+" không ghi được vào file: ")+"đã lưu vào data/overrides.json trên GitHub.",true);return}
-    toast(b.format==="EPUB"?"Đã lưu trong trình duyệt. Bấm “☁ Dropbox” để ghi vào file EPUB.":"Định dạng "+b.format+" không ghi được vào file. Đã lưu trong trình duyệt; kết nối GitHub để lưu bền vững.",false);
-  }catch(e){toast("Chưa lưu được ("+e.message+"). Bản sửa vẫn nằm trong trình duyệt này.",false)}
+    toast("Đang lưu…",true);const m=await persistMeta(b,author,genres);rerender();
+    toast(m==="epub"?"Đã ghi vào metadata EPUB trên Dropbox. Trình duyệt này hiển thị ngay; thư viện cập nhật sau lần đồng bộ kế tiếp."
+      :m==="gh"?(b.format==="EPUB"?"Chưa kết nối Dropbox: ":"Định dạng "+b.format+" không ghi được vào file: ")+"đã lưu vào data/overrides.json trên GitHub."
+      :b.format==="EPUB"?"Đã lưu trong trình duyệt. Bấm “☁ Dropbox” để ghi vào file EPUB.":"Định dạng "+b.format+" không ghi được vào file. Đã lưu trong trình duyệt; kết nối GitHub để lưu bền vững.",m!=="local");
+  }catch(e){rerender();toast("Chưa lưu được ("+e.message+"). Bản sửa vẫn nằm trong trình duyệt này.",false)}
 }
 function aiSection(b){
   const e=b.enrich; if(!e) return "";
@@ -730,7 +740,7 @@ document.getElementById("gform").addEventListener("submit",async e=>{
 const modal=document.getElementById("modal"),codeIn=document.getElementById("code"),merr=document.getElementById("merr");
 let fails=0,lockUntil=0;
 function setMode(admin){
-  state.admin=admin;
+  state.admin=admin;if(!admin)state.sel.clear();
   document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   document.getElementById("exportBtn").hidden=!admin;
   document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;document.getElementById("dbxBtn").hidden=!admin;document.getElementById("dbxBtn").textContent=DBX.ok()?"☁ Dropbox ✓":"☁ Dropbox";
@@ -915,6 +925,54 @@ document.getElementById("dbxBtn").onclick=()=>{
   const k=prompt("Nhập App key của app Dropbox (cùng App key đang dùng cho DROPBOX_APP_KEY).\\nSau đó trình duyệt sẽ mở Dropbox để bạn đồng ý quyền một lần.",DBX.cfg().key||"");
   if(k&&k.trim()) DBX.login(k.trim());
 };
+/* ===== Chọn nhiều sách và sửa hàng loạt (chế độ quản trị) ===== */
+state.sel=new Set();
+const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Chọn tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm" id="selEdit" ${state.sel.size?"":"disabled"}>✎ Sửa hàng loạt</button></div>`;
+function updSel(){const n=document.getElementById("selN");if(n)n.textContent=state.sel.size;const b=document.getElementById("selEdit");if(b)b.disabled=!state.sel.size}
+app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);updSel()});
+app.addEventListener("click",e=>{
+  if(e.target.closest("#selAll")){(state.vis||[]).forEach(id=>state.sel.add(id));rerender()}
+  else if(e.target.closest("#selNone")){state.sel.clear();rerender()}
+  else if(e.target.closest("#selEdit")&&state.sel.size)openBulk();
+});
+const bm=document.createElement("div");bm.className="modal";bm.hidden=true;bm.setAttribute("role","dialog");bm.setAttribute("aria-modal","true");document.body.appendChild(bm);
+bm.addEventListener("click",e=>{if(e.target===bm&&!bm.dataset.busy)bm.hidden=true});
+function openBulk(){
+  const bs=[...state.sel].map(id=>books.find(x=>x.id===id)).filter(Boolean),ne=bs.filter(b=>b.format==="EPUB"&&b.dropboxId).length;
+  bm.innerHTML=`<div class="mbox" style="max-width:460px;max-height:90vh;overflow:auto"><h3>Sửa ${bs.length} sách đã chọn</h3>
+  <p>${DBX.ok()?`<b>${ne}</b> EPUB sẽ được ghi vào metadata trên Dropbox${bs.length-ne?`; <b>${bs.length-ne}</b> sách khác lưu vào GitHub/trình duyệt`:""}.`:`Chưa kết nối Dropbox: bản sửa lưu vào GitHub (nếu đã kết nối) hoặc trình duyệt này.`}</p>
+  <label class="fl">Tác giả<select id="bAm"><option value="keep">Giữ nguyên</option><option value="set">Đặt tất cả thành…</option></select>
+    <input id="bA" placeholder="Tên tác giả (nhiều người cách nhau bằng “;”)" autocomplete="off"><div class="sug" data-for="bA"></div></label>
+  <label class="fl">Thể loại<select id="bGm"><option value="keep">Giữ nguyên</option><option value="add">Thêm vào các sách</option><option value="remove">Xóa khỏi các sách</option><option value="replace">Thay thế toàn bộ</option></select>
+    <input id="bG" placeholder="Các thể loại, ngăn cách bằng dấu phẩy" autocomplete="off"><div class="sug" data-for="bG"></div></label>
+  <div class="merr" id="bErr" role="alert"></div>
+  <div class="btns"><button type="button" class="btn" id="bCancel">Hủy</button><button type="button" class="btn dark" id="bGo">Áp dụng</button></div></div>`;
+  bm.hidden=false;
+  bindSug("bA",/;/,"; ",()=>[...new Set(books.flatMap(authorsOf))].sort((x,y)=>x.localeCompare(y,"vi")));
+  bindSug("bG",/,/,", ",()=>cats().slice(1));
+  document.getElementById("bCancel").onclick=()=>{bm.hidden=true};
+  document.getElementById("bGo").onclick=()=>applyBulk(bs);
+}
+async function applyBulk(bs){
+  const $=id=>document.getElementById(id),err=m=>{$("bErr").textContent=m};
+  const am=$("bAm").value,gm=$("bGm").value,av=$("bA").value.split(";").map(x=>x.trim()).filter(Boolean).join("; "),
+    gv=[...new Set($("bG").value.split(",").map(x=>x.trim()).filter(Boolean))],gset=new Set(gv.map(fold));
+  if(am==="keep"&&gm==="keep")return err("Chưa chọn thay đổi nào.");
+  if(am==="set"&&!av)return err("Hãy nhập tên tác giả.");
+  if(gm!=="keep"&&!gv.length){if(gm!=="replace")return err("Hãy nhập ít nhất một thể loại.");if(!confirm("Thay thế bằng danh sách trống sẽ xóa hết thể loại của các sách đã chọn. Tiếp tục?"))return}
+  const plan=bs.map(b=>{const cur=b.genres||[],nA=am==="set"?av:b.author;
+    const nG=gm==="add"?[...cur,...gv.filter(g=>!cur.some(x=>fold(x)===fold(g)))]:gm==="remove"?cur.filter(x=>!gset.has(fold(x))):gm==="replace"?gv:cur;
+    return {b,nA,nG,ch:nA!==b.author||nG.join("|")!==cur.join("|")}}).filter(p=>p.ch);
+  if(!plan.length){bm.hidden=true;return toast("Không có sách nào cần thay đổi.",true)}
+  bm.dataset.busy="1";$("bGo").disabled=true;$("bCancel").disabled=true;
+  const pend={},fail=[],cnt={epub:0,gh:0,local:0};
+  for(let i=0;i<plan.length;i++){const {b,nA,nG}=plan[i];err("Đang xử lý "+(i+1)+"/"+plan.length+": "+b.title);
+    try{cnt[await persistMeta(b,nA,nG,pend)]++}catch(e){fail.push(b.title+" ("+e.message+")")}}
+  if(Object.keys(pend).length){try{await GH.push(pend,"Sửa thông tin "+Object.keys(pend).length+" sách","data/overrides.json",mergeFlat)}catch(e){fail.push("Lưu GitHub: "+e.message)}}
+  delete bm.dataset.busy;bm.hidden=true;rebuildFavs();if(!fail.length)state.sel.clear();rerender();
+  const parts=[cnt.epub&&cnt.epub+" EPUB đã ghi vào Dropbox",cnt.gh&&cnt.gh+" sách lưu vào GitHub",cnt.local&&cnt.local+" sách chỉ lưu trong trình duyệt"].filter(Boolean);
+  toast("Đã sửa "+(plan.length-fail.length)+"/"+plan.length+" sách"+(parts.length?": "+parts.join(", "):"")+"."+(fail.length?" Lỗi: "+fail.slice(0,3).join("; ")+(fail.length>3?"…":""):""),!fail.length);
+}
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
