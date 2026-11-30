@@ -1,6 +1,6 @@
 // Service worker: cho phép cài app và mở giao diện khi mất mạng.
 // Các lệnh gọi API và proxy là cross-origin nên không bao giờ bị cache ở đây.
-const CACHE = "dich-truyen-v4";
+const CACHE = "dich-truyen-v5";
 const SHELL = ["./", "index.html", "cao-truyen.html", "library.html", "manifest.webmanifest", "icon.svg", "cover-template.jpg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   if (new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" }) // bỏ qua bộ nhớ đệm HTTP (GitHub Pages giữ ~10 phút)
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
