@@ -600,7 +600,7 @@ function renderDetail(id,busy){
         <div><small>ĐỊNH DẠNG</small>${esc(b.format)} · ${esc(b.size)}</div>
         <div><small>QUY MÔ</small>${b.chapters?b.chapters+" chương":"—"}</div>
         <div><small>NGÀY ĐĂNG TẢI</small>${fmtDate(b.uploaded)}</div></div>
-      <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
+      <div class="btns">${b.format==="EPUB"?`<a class="btn dark" href="reader.html?id=${encodeURIComponent(b.id)}">▷ Bắt đầu đọc</a>`:`<a class="btn dark" aria-disabled="true" title="Đọc trực tuyến hiện chỉ hỗ trợ EPUB. Hãy tải sách về để đọc.">▷ Bắt đầu đọc</a>`}
         <button class="btn" id="favb" aria-pressed="${favs.books.has(b.id)}">${favs.books.has(b.id)?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
         ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Cập nhật thông tin mới nhất":"✨ Chi tiết hơn")}</button>
         <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button><button class="btn danger" id="delb">🗑 Xóa sách</button>`:""}</div>

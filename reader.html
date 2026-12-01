@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Đọc sách</title>
+<meta name="theme-color" content="#1f6f6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#faf8f4;--ink:#222;--mute:#6b6b6b;--bar:#1f6f6b;--line:#e4dfd5;--link:#1f6f6b;--panel:#fff;--fs:19px;--lh:1.7;--ff:Georgia,"Times New Roman",serif}
+:root[data-theme=sepia]{--bg:#f4ecd8;--ink:#3b2f1e;--mute:#7a6a50;--line:#dccfae;--panel:#faf3e0}
+:root[data-theme=dark]{--bg:#121212;--ink:#d6d6d6;--mute:#8d8d8d;--line:#2b2b2b;--link:#6fc2bd;--panel:#1e1e1e;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{position:fixed;left:0;right:0;z-index:20;background:var(--bar);color:#fff;display:flex;align-items:center;gap:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));transition:transform .2s}
+.top{top:0;padding-top:env(safe-area-inset-top);height:calc(54px + env(safe-area-inset-top))}
+.bot{bottom:0;padding-bottom:env(safe-area-inset-bottom);height:calc(56px + env(safe-area-inset-bottom));justify-content:space-between}
+body.hide .top{transform:translateY(-100%)}body.hide .bot{transform:translateY(100%)}
+.bar a,.bar button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:#fff;font-size:15px;font-weight:600;text-decoration:none;border-radius:10px;padding:0 10px}
+.bar button:disabled{opacity:.4}
+.ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
+#pos{font-size:13px;opacity:.95;text-align:center;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:720px;margin:0 auto;padding:calc(76px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom));font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);overflow-wrap:break-word}
+main.sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main :is(h1,h2,h3,h4,h5){line-height:1.3;margin:1.3em 0 .6em}
+main h1{font-size:1.5em}main h2{font-size:1.3em}main h3{font-size:1.15em}
+main p{margin:0 0 .9em;content-visibility:auto;contain-intrinsic-size:auto 90px}
+main img{max-width:100%;height:auto;display:block;margin:1em auto}
+main a{color:var(--link)}
+main blockquote{margin:1em 0;padding-left:1em;border-left:3px solid var(--line);color:var(--mute)}
+main table{border-collapse:collapse;display:block;max-width:100%;overflow-x:auto}
+main td,main th{border:1px solid var(--line);padding:4px 8px}
+main hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
+.next{display:block;width:100%;margin:36px 0 0;padding:15px;border:0;border-radius:12px;background:var(--bar);color:#fff;font:600 16px system-ui,sans-serif}
+.end{text-align:center;color:var(--mute);margin-top:36px;font-family:system-ui,sans-serif;font-size:15px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:30;display:none}
+.sheet{position:fixed;z-index:40;background:var(--panel);color:var(--ink);display:none;font-family:system-ui,-apple-system,sans-serif}
+#toc{top:0;bottom:0;left:0;width:min(86vw,360px);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom))}
+#toc h2{margin:0;padding:6px 18px 10px;font-size:17px}
+#toc button{display:block;width:100%;text-align:left;border:0;background:none;padding:12px 18px;font-size:15px;line-height:1.35;border-top:1px solid var(--line)}
+#toc button.cur{background:var(--line);font-weight:700}
+#set{left:0;right:0;bottom:0;border-radius:18px 18px 0 0;padding:16px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+#set .row{display:flex;align-items:center;gap:8px;margin:10px 0}
+#set .row>span{width:86px;font-size:14px;color:var(--mute)}
+#set .row button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;font-size:15px}
+#set .row button.on{background:var(--bar);border-color:var(--bar);color:#fff}
+#load{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#load .bar2{width:min(260px,70vw);height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+#load .bar2 i{display:block;height:100%;width:0;background:var(--bar);transition:width .15s}
+#load .err{color:#b3261e;max-width:420px;line-height:1.5}
+#load .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#load .acts a,#load .acts button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--bar);background:none;color:var(--bar);font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
+#load .acts .p{background:var(--bar);color:#fff}
+</style>
+</head>
+<body>
+<header class="bar top" id="top">
+  <a id="back" href="index.html" aria-label="Quay lại trang sách">‹ Sách</a>
+  <div class="ttl" id="ttl">Đang mở…</div>
+  <button type="button" id="btoc" aria-label="Mục lục">☰</button>
+  <button type="button" id="bset" aria-label="Cỡ chữ và giao diện">Aa</button>
+</header>
+<main id="main" aria-live="polite"></main>
+<footer class="bar bot" id="bot">
+  <button type="button" id="prev" aria-label="Chương trước">‹ Trước</button>
+  <div id="pos"></div>
+  <button type="button" id="nxt" aria-label="Chương sau">Sau ›</button>
+</footer>
+<div id="ov"></div>
+<nav class="sheet" id="toc" aria-label="Mục lục"></nav>
+<section class="sheet" id="set" aria-label="Cài đặt đọc">
+  <div class="row"><span>Cỡ chữ</span><button type="button" data-fs="-1">A −</button><button type="button" data-fs="1">A +</button></div>
+  <div class="row"><span>Phông chữ</span><button type="button" data-ff="serif">Có chân</button><button type="button" data-ff="sans">Không chân</button></div>
+  <div class="row"><span>Giãn dòng</span><button type="button" data-lh="1.5">Gọn</button><button type="button" data-lh="1.7">Vừa</button><button type="button" data-lh="1.95">Rộng</button></div>
+  <div class="row"><span>Nền</span><button type="button" data-theme="light">Sáng</button><button type="button" data-theme="sepia">Sepia</button><button type="button" data-theme="dark">Tối</button></div>
+</section>
+<div id="load"><div id="lmsg">Đang chuẩn bị…</div><div class="bar2"><i id="lbar"></i></div></div>
+
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),ID=new URLSearchParams(location.search).get("id")||"";
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const main=$("main"),XHTML="http://www.w3.org/1999/xhtml";
+
+/* ---------- Tùy chọn đọc ---------- */
+const prefs=Object.assign({fs:19,ff:"serif",lh:1.7,theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},store.get("reader:prefs",{}));
+function applyPrefs(){
+  const r=document.documentElement;r.dataset.theme=prefs.theme;r.style.setProperty("--fs",prefs.fs+"px");r.style.setProperty("--lh",prefs.lh);
+  main.classList.toggle("sans",prefs.ff==="sans");
+  document.querySelector('meta[name=theme-color]').content=prefs.theme==="dark"?"#0e4f4c":"#1f6f6b";
+  document.querySelectorAll("#set [data-ff]").forEach(b=>b.classList.toggle("on",b.dataset.ff===prefs.ff));
+  document.querySelectorAll("#set [data-lh]").forEach(b=>b.classList.toggle("on",+b.dataset.lh===prefs.lh));
+  document.querySelectorAll("#set [data-theme]").forEach(b=>b.classList.toggle("on",b.dataset.theme===prefs.theme));
+  store.set("reader:prefs",prefs);
+}
+
+/* ---------- Đọc ZIP tối giản (không cần thư viện): chỉ giải nén phần được yêu cầu ---------- */
+async function openZip(buf){
+  if(typeof DecompressionStream==="undefined") throw new Error("Trình duyệt chưa hỗ trợ giải nén. Hãy cập nhật iOS lên 16.4 trở lên.");
+  const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder();
+  let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0) throw new Error("File này không phải EPUB/ZIP hợp lệ.");
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const ents=new Map(),low=new Map();
+  for(let i=0;i<n&&dv.getUint32(p,true)===0x02014b50;i++){
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));ents.set(name,{method,csize,off});low.set(name.toLowerCase(),name);p+=46+nl+el+cl;
+  }
+  const find=nm=>{if(ents.has(nm))return nm;let d=nm;try{d=decodeURIComponent(nm)}catch(x){}return ents.has(d)?d:(low.get(nm.toLowerCase())||low.get(d.toLowerCase())||null)};
+  async function read(nm){
+    const k=find(nm);if(!k)return null;const en=ents.get(k),lo=en.off,s=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=u8.subarray(s,s+en.csize);
+    if(en.method===0)return data;
+    if(en.method!==8) throw new Error("Kiểu nén trong EPUB chưa được hỗ trợ.");
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  }
+  return {read,text:async nm=>{const d=await read(nm);return d?td.decode(d):null}};
+}
+
+/* ---------- Đường dẫn trong EPUB ---------- */
+const dirOf=p=>p.includes("/")?p.slice(0,p.lastIndexOf("/")+1):"";
+const safeDec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+function res(base,href){
+  const [p,f]=String(href||"").split("#");let d=safeDec(p);d=d.startsWith("/")?d.slice(1):base+d;
+  const o=[];for(const s of d.split("/")){if(s==="..")o.pop();else if(s&&s!==".")o.push(s)}
+  return o.join("/")+(f?"#"+f:"");
+}
+const MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",svg:"image/svg+xml",avif:"image/avif"};
+
+/* ---------- Tải sách: bộ nhớ đệm IndexedDB → liên kết công khai → API Dropbox ---------- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open("reader",1);r.onupgradeneeded=()=>r.result.createObjectStore("books");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbGet(k){try{const d=await idb();return await new Promise(ok=>{const q=d.transaction("books").objectStore("books").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function idbPut(k,v){try{const d=await idb();await new Promise(ok=>{const t=d.transaction("books","readwrite");t.objectStore("books").put(v,k);t.oncomplete=t.onerror=t.onabort=ok})}catch(e){}}
+async function idbDel(k){try{const d=await idb();await new Promise(ok=>{const t=d.transaction("books","readwrite");t.objectStore("books").delete(k);t.oncomplete=t.onerror=t.onabort=ok})}catch(e){}}
+function progress(n,total){const m=$("lmsg"),b=$("lbar");if(total){b.style.width=Math.min(100,n/total*100)+"%";m.textContent="Đang tải sách… "+Math.round(n/total*100)+"%"}else{b.style.width="60%";m.textContent="Đang tải sách… "+(n/1048576).toFixed(1)+" MB"}}
+async function readBody(r){
+  const total=+r.headers.get("content-length")||0;if(!r.body)return r.arrayBuffer();
+  const rd=r.body.getReader(),ch=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;progress(n,total)}
+  const out=new Uint8Array(n);let o=0;ch.forEach(c=>{out.set(c,o);o+=c.length});return out.buffer;
+}
+async function dbxToken(){
+  const c=store.get("library:dbx",{});if(!c.refresh)throw new Error("Chưa đăng nhập Dropbox");if(c.access&&Date.now()<c.exp)return c.access;
+  const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({grant_type:"refresh_token",refresh_token:c.refresh,client_id:c.key})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Dropbox yêu cầu đăng nhập lại");
+  Object.assign(c,{access:j.access_token,exp:Date.now()+j.expires_in*1000-60000});store.set("library:dbx",c);return c.access;
+}
+async function dbxDl(id){
+  const t=await dbxToken(),r=await fetch("https://content.dropboxapi.com/2/files/download",{method:"POST",headers:{Authorization:"Bearer "+t,"Dropbox-API-Arg":JSON.stringify({path:id})}});
+  if(!r.ok)throw new Error("Dropbox HTTP "+r.status);return readBody(r);
+}
+function urlsOf(rec){
+  const u=rec.downloadUrl,a=[];if(!u)return a;
+  try{const x=new URL(u);if(/(^|\.)dropbox\.com$/.test(x.hostname)){x.hostname="dl.dropboxusercontent.com";a.push(x.href)}}catch(e){}
+  a.push(u);return a;
+}
+async function getBook(rec){
+  const c=await idbGet(ID);if(c&&c.buf&&c.hash===(rec.hash||""))return c.buf;
+  let buf=null,err=null;
+  for(const u of urlsOf(rec)){try{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);buf=await readBody(r);break}catch(e){err=e}}
+  if(!buf&&rec.dropboxId){try{buf=await dbxDl(rec.dropboxId)}catch(e){err=e}}
+  if(!buf) throw new Error("Không tải được sách"+(err?" ("+err.message+")":"")+". Có thể trình duyệt chặn tải trực tiếp từ Dropbox.");
+  idbPut(ID,{buf,hash:rec.hash||"",t:Date.now()});
+  const list=store.get("reader:cache",[]).filter(x=>x!==ID);list.push(ID);while(list.length>6)idbDel(list.shift());store.set("reader:cache",list);
+  return buf;
+}
+
+/* ---------- Phân tích EPUB ---------- */
+let Z=null,spine=[],man={},toc=[],cur=0,title="";
+const parseXml=(t,type)=>new DOMParser().parseFromString(t,type||"application/xml");
+async function parseEpub(buf){
+  Z=await openZip(buf);
+  const ct=await Z.text("META-INF/container.xml");if(!ct) throw new Error("File này không phải EPUB hợp lệ.");
+  const enc=await Z.text("META-INF/encryption.xml");
+  if(enc&&/EncryptedData/.test(enc)&&[...enc.matchAll(/Algorithm="([^"]+)"/g)].some(m=>!/idpf\.org\/2008\/embedding|ns\.adobe\.com\/pdf\/enc#RC/.test(m[1])))
+    throw new Error("Sách này được bảo vệ bản quyền (DRM) nên không đọc trực tiếp được.");
+  const opfPath=parseXml(ct).querySelector("rootfile")?.getAttribute("full-path");if(!opfPath) throw new Error("Không tìm thấy file mô tả sách (OPF).");
+  const opf=parseXml(await Z.text(opfPath)),base=dirOf(opfPath);
+  title=(opf.getElementsByTagNameNS("*","title")[0]||{}).textContent||"";
+  man={};opf.querySelectorAll("manifest > item").forEach(i=>{man[i.getAttribute("id")]={href:res(base,i.getAttribute("href")),type:i.getAttribute("media-type")||"",props:i.getAttribute("properties")||""}});
+  const isDoc=m=>m&&/x?html|xml/.test(m.type)&&!/ncx/.test(m.type);
+  const items=[...opf.querySelectorAll("spine > itemref")];
+  spine=items.filter(r=>r.getAttribute("linear")!=="no").map(r=>man[r.getAttribute("idref")]).filter(isDoc);
+  if(!spine.length)spine=items.map(r=>man[r.getAttribute("idref")]).filter(isDoc);
+  if(!spine.length) throw new Error("Sách không có nội dung để đọc.");
+  const idx=new Map(spine.map((m,i)=>[m.href,i]));
+  // Mục lục: nav.xhtml (EPUB 3) hoặc toc.ncx (EPUB 2)
+  toc=[];
+  try{
+    const navI=Object.values(man).find(m=>/\bnav\b/.test(m.props)),ncxId=opf.querySelector("spine")?.getAttribute("toc"),ncxI=man[ncxId]||Object.values(man).find(m=>/ncx/.test(m.type));
+    if(navI){
+      const nd=parseXml(await Z.text(navI.href)||"","text/html"),nb=dirOf(navI.href),nav=nd.querySelector('nav[epub\\:type~="toc"]')||nd.querySelector("nav");
+      const walk=(ol,lv)=>{for(const li of ol.children){if((li.localName||"").toLowerCase()!=="li")continue;const a=li.querySelector(":scope > a, :scope > span");
+        if(a){const h=a.getAttribute&&a.getAttribute("href");if(h)toc.push({t:a.textContent.trim().replace(/\s+/g," "),h:res(nb,h),lv})}
+        const sub=li.querySelector(":scope > ol");if(sub)walk(sub,lv+1)}};
+      const ol=nav&&nav.querySelector("ol");if(ol)walk(ol,0);
+    }
+    if(!toc.length&&ncxI){
+      const nd=parseXml(await Z.text(ncxI.href)||""),nb=dirOf(ncxI.href);
+      const walk=(el,lv)=>{for(const np of el.children){if(np.localName!=="navPoint")continue;const lab=np.querySelector("navLabel > text"),con=np.querySelector("content");
+        if(lab&&con)toc.push({t:lab.textContent.trim().replace(/\s+/g," "),h:res(nb,con.getAttribute("src")),lv});walk(np,lv+1)}};
+      const nm=nd.querySelector("navMap");if(nm)walk(nm,0);
+    }
+  }catch(e){toc=[]}
+  toc=toc.map(t=>({...t,i:idx.get(t.h.split("#")[0])})).filter(t=>t.i!=null);
+  if(!toc.length)toc=spine.map((m,i)=>({t:"Phần "+(i+1),h:m.href,lv:0,i}));
+}
+
+/* ---------- Hiển thị một chương (chỉ chương đang đọc nằm trong DOM) ---------- */
+const txtCache=new Map();let blobs=[],io=null;
+async function chapterText(i){if(txtCache.has(i))return txtCache.get(i);const t=await Z.text(spine[i].href)||"";txtCache.set(i,t);while(txtCache.size>4)txtCache.delete(txtCache.keys().next().value);return t}
+function clean(body,path){
+  body.querySelectorAll("script,style,link,iframe,object,embed,form,audio,video,meta,base,noscript,canvas,template").forEach(e=>e.remove());
+  body.querySelectorAll("svg").forEach(s=>{const im=s.querySelector("image"),h=im&&(im.getAttribute("xlink:href")||im.getAttribute("href"));
+    if(h){const img=document.createElement("img");img.setAttribute("data-src",h);img.alt="";s.replaceWith(img)}else s.remove()});
+  for(const e of body.getElementsByTagName("*")){
+    for(const a of [...e.attributes]){const n=a.name.toLowerCase();
+      if(n.startsWith("on")||n==="style")e.removeAttribute(a.name);
+      else if((n==="href"||n==="src"||n==="xlink:href")&&/^\s*(javascript|data):/i.test(a.value))e.removeAttribute(a.name)}
+    const tn=(e.localName||"").toLowerCase();
+    if(tn==="img"){const h=e.getAttribute("data-src")||e.getAttribute("src");e.removeAttribute("src");e.removeAttribute("srcset");if(h)e.setAttribute("data-src",h);e.setAttribute("decoding","async")}
+    else if(tn==="a"){const h=e.getAttribute("href");
+      if(h){if(/^(https?:|mailto:|tel:)/i.test(h)){e.setAttribute("target","_blank");e.setAttribute("rel","noopener noreferrer")}
+        else{e.setAttribute("data-go",h.startsWith("#")?path+h:res(dirOf(path),h));e.setAttribute("href","#")}}}
+  }
+}
+function lazyImages(path){
+  blobs.forEach(u=>URL.revokeObjectURL(u));blobs=[];if(io)io.disconnect();
+  io=new IntersectionObserver(async es=>{for(const en of es){if(!en.isIntersecting)continue;const img=en.target;io.unobserve(img);
+    try{const p=res(dirOf(path),img.getAttribute("data-src")).split("#")[0],b=await Z.read(p);
+      if(b){const ext=p.split(".").pop().toLowerCase(),u=URL.createObjectURL(new Blob([b],{type:MIME[ext]||"image/jpeg"}));blobs.push(u);img.src=u}}catch(e){}}},{rootMargin:"900px 0px"});
+  main.querySelectorAll("img[data-src]").forEach(i=>io.observe(i));
+}
+async function show(i,anchor,frac){
+  i=Math.max(0,Math.min(spine.length-1,i));cur=i;const m=spine[i];
+  const html=await chapterText(i);let doc=parseXml(html,/xhtml/.test(m.type)?"application/xhtml+xml":"text/html"),body=doc.getElementsByTagName("body")[0];
+  if(doc.querySelector("parsererror")||!body||body.namespaceURI!==XHTML){doc=parseXml(html,"text/html");body=doc.body}
+  clean(body,m.href);
+  const frag=document.createDocumentFragment();while(body.firstChild)frag.appendChild(document.adoptNode(body.firstChild));
+  main.replaceChildren(frag);
+  if(i<spine.length-1){const b=document.createElement("button");b.className="next";b.type="button";b.textContent="Chương tiếp ›";b.dataset.step="1";main.append(b)}
+  else{const d=document.createElement("div");d.className="end";d.textContent="— Hết sách —";main.append(d)}
+  lazyImages(m.href);
+  const el=anchor&&document.getElementById(anchor);
+  if(el)el.scrollIntoView();else window.scrollTo(0,frac?frac*Math.max(0,document.documentElement.scrollHeight-innerHeight):0);
+  $("prev").disabled=i===0;$("nxt").disabled=i===spine.length-1;
+  updPos();savePos();
+  if(i+1<spine.length)(window.requestIdleCallback||setTimeout)(()=>chapterText(i+1).catch(()=>{}));
+}
+const step=d=>{const n=cur+d;if(n>=0&&n<spine.length){show(n);document.body.classList.remove("hide")}};
+
+/* ---------- Tiến độ và vị trí đọc ---------- */
+const frac=()=>{const h=document.documentElement.scrollHeight-innerHeight;return h>0?Math.min(1,Math.max(0,scrollY/h)):0};
+function updPos(){const p=Math.round((cur+frac())/spine.length*100);$("pos").textContent="Chương "+(cur+1)+"/"+spine.length+" · "+p+"%"}
+let sv=0;function savePos(){store.set("reader:pos:"+ID,{c:cur,f:+frac().toFixed(4),t:Date.now()})}
+let lastY=0,tick=false;
+addEventListener("scroll",()=>{
+  if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;const y=scrollY;
+    if(y>lastY+10&&y>80)document.body.classList.add("hide");else if(y<lastY-10)document.body.classList.remove("hide");lastY=y;
+    updPos();clearTimeout(sv);sv=setTimeout(savePos,400)})},{passive:true});
+addEventListener("pagehide",savePos);document.addEventListener("visibilitychange",()=>{if(document.hidden)savePos()});
+
+/* ---------- Tương tác ---------- */
+function sheet(id){const s=$(id),open=s.style.display==="block";["toc","set"].forEach(x=>$(x).style.display="none");$("ov").style.display="none";if(!open){s.style.display="block";$("ov").style.display="block"}}
+$("ov").onclick=()=>{["toc","set"].forEach(x=>$(x).style.display="none");$("ov").style.display="none"};
+$("btoc").onclick=()=>{
+  const t=$("toc"),curIdx=toc.reduce((a,e,k)=>e.i<=cur?k:a,0);
+  t.innerHTML="<h2>Mục lục</h2>"+toc.map((e,k)=>`<button type="button" data-i="${e.i}" data-a="${(e.h.split("#")[1]||"").replace(/"/g,"&quot;")}" class="${k===curIdx?"cur":""}" style="padding-left:${18+e.lv*16}px"></button>`).join("");
+  [...t.querySelectorAll("button")].forEach((b,k)=>b.textContent=toc[k].t||"(không tên)");
+  sheet("toc");const c=t.querySelector(".cur");if(c)c.scrollIntoView({block:"center"});
+};
+$("toc").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;sheet("toc");show(+b.dataset.i,b.dataset.a?safeDec(b.dataset.a):"")};
+$("bset").onclick=()=>sheet("set");
+$("set").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.fs)prefs.fs=Math.max(14,Math.min(30,prefs.fs+ +d.fs));if(d.ff)prefs.ff=d.ff;if(d.lh)prefs.lh=+d.lh;if(d.theme)prefs.theme=d.theme;applyPrefs()};
+$("prev").onclick=()=>step(-1);$("nxt").onclick=()=>step(1);
+main.addEventListener("click",e=>{
+  const nb=e.target.closest("[data-step]");if(nb){step(1);return}
+  const a=e.target.closest("a[data-go]");
+  if(a){e.preventDefault();const [p,f]=a.getAttribute("data-go").split("#"),i=spine.findIndex(m=>m.href===p);
+    if(i===cur||i<0){const el=f&&document.getElementById(safeDec(f));if(el)el.scrollIntoView({block:"center"})}else show(i,f?safeDec(f):"");return}
+  if(!e.target.closest("a")&&!getSelection().toString())document.body.classList.toggle("hide");
+});
+addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1)});
+
+/* ---------- Khởi động ---------- */
+function fail(msg,rec){
+  $("load").innerHTML=`<div class="err">${msg.replace(/</g,"&lt;")}</div><div class="acts"><a class="p" href="index.html${ID?"#/book/"+encodeURIComponent(ID):""}">← Quay lại</a><button type="button" onclick="location.reload()">Thử lại</button>${rec&&rec.downloadUrl?`<a href="${rec.downloadUrl.replace(/"/g,"&quot;")}" rel="noopener">⬇ Tải sách về</a>`:""}</div>`;
+}
+(async()=>{
+  applyPrefs();$("back").href="index.html"+(ID?"#/book/"+encodeURIComponent(ID):"");
+  let rec=null;
+  try{
+    if(!ID)throw new Error("Thiếu mã sách. Hãy mở sách từ trang chi tiết.");
+    const r=await fetch("data/library.json",{cache:"no-cache"});if(!r.ok)throw new Error("Không đọc được danh sách thư viện (HTTP "+r.status+").");
+    rec=(await r.json()).find(b=>b.id===ID);if(!rec)throw new Error("Không tìm thấy sách này trong thư viện. Có thể file đã bị xóa khỏi Dropbox.");
+    if(rec.format!=="EPUB")throw new Error("Trình đọc trực tuyến hiện chỉ hỗ trợ EPUB. Định dạng "+rec.format+" bạn hãy tải về để đọc.");
+    $("lmsg").textContent="Đang mở "+rec.title+"…";
+    await parseEpub(await getBook(rec));
+    const t=title||rec.title;$("ttl").textContent=t;document.title=t+" — Đọc sách";
+    const pos=store.get("reader:pos:"+ID,null);
+    await show(pos&&pos.c<spine.length?pos.c:0,"",pos&&pos.c<spine.length?pos.f:0);
+    $("load").remove();
+  }catch(e){fail(e.message||String(e),rec)}
+})();
+})();
+</script>
+</body>
+</html>
