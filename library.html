@@ -190,6 +190,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .fl{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}.fl input{width:100%;font-size:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sug .chip{padding:6px 12px;font-size:13px;min-height:36px}
 .cvlink{flex:none;display:block;-webkit-tap-highlight-color:transparent}.tl{color:inherit;text-decoration:none}.tl:hover,.alink:hover{text-decoration:underline}.card .alink{color:var(--mute)}
+.drow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.drow:first-of-type{border-top:0}
+.drow .cv{width:48px;height:66px;font-size:8px;flex:none}.drow .cvlink{flex:none}.drow .dm{flex:1;min-width:0}.drow .dm small{color:var(--mute);display:block}
+.drow input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}
+.dtag{flex:none;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;background:#e3f3ea;color:#1a7f4b}.dtag.x{background:#f2f0ec;color:#6b6b6b}
+.dgrp h3{margin:0 0 4px;font-size:16px}.dgrp .meta{font-size:13px;color:var(--mute);margin-bottom:6px}
 .btn.danger{background:#fde8e8;border-color:#f3b4b4;color:#b3261e}.btn.danger[disabled]{opacity:.45}
 .dl-list{margin:0 0 10px;padding-left:20px;font-size:14px}.dl-list small{color:var(--mute)}
 .dl{margin-top:8px;padding:6px 14px;font-size:13px;min-height:36px;display:inline-flex;align-items:center}
@@ -204,7 +209,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <h1>Thư viện</h1>
   <a href="index.html">✍ Dịch truyện</a>
 </header>
-<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
 <main class="wrap" id="app"></main>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
@@ -489,9 +494,9 @@ function cats(){
   return ["Tất cả",...[...set].sort((x,y)=>x.localeCompare(y,"vi"))];
 }
 function filtered(){
-  const q=fold(state.q.trim());
+  const q=qnorm(state.q);
   let r=books.filter(b=>(state.cat==="Tất cả"||(b.genres||[]).includes(state.cat))&&
-    (!q||fold([b.title,b.original,b.author,...(b.genres||[])].join(" ")).includes(q))&&(!state.fav||favs.books.has(b.id)));
+    qhit(q,[b.title,b.original,b.author,...(b.genres||[])].join(" "))&&(!state.fav||favs.books.has(b.id)));
   const s={
     new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
     az:(a,b)=>a.title.localeCompare(b.title,"vi"),
@@ -500,6 +505,8 @@ function filtered(){
   return r.sort(s);
 }
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
+const qnorm=s=>fold(s).replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+/g," ").trim();
+const qhit=(q,text)=>{if(!q)return true;const h=" "+qnorm(text)+" ";return q.split(" ").every(t=>h.includes(t))};
 const authorsOf=b=>String(b.author||"Chưa rõ").split(/\s*(?:;|&)\s*/).map(x=>x.trim()).filter(Boolean);
 function akey(n){const k=fold(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(k)return k;let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return "a"+h}
 const FV=Object.assign({books:{},authors:{}},store.get("fav:v2")||{});
@@ -521,9 +528,9 @@ function toggleFav(k,id){const f=favs[k].has(id)?0:1,t=Date.now();FV[k][id]={f,t
   if(k==="authors")books.filter(b=>authorsOf(b).some(n=>akey(n)===id)).forEach(b=>{FV.books[b.id]={f,t}}); // tác giả → toàn bộ sách
   store.set("fav:v2",FV);rebuildFavs();FavSync.schedule()}
 function authorList(){
-  const q=fold(state.q.trim()),m=new Map();
+  const q=qnorm(state.q),m=new Map();
   books.filter(b=>state.cat==="Tất cả"||(b.genres||[]).includes(state.cat)).forEach(b=>authorsOf(b).forEach(n=>{const k=akey(n),a=m.get(k)||{key:k,name:n,n:0};a.n++;m.set(k,a)}));
-  const r=[...m.values()].filter(a=>(!q||fold(a.name).includes(q))&&(!state.fav||favs.authors.has(a.key)));
+  const r=[...m.values()].filter(a=>qhit(q,a.name)&&(!state.fav||favs.authors.has(a.key)));
   return r.sort(state.aSort==="az"?(x,y)=>x.name.localeCompare(y.name,"vi"):(x,y)=>y.n-x.n||x.name.localeCompare(y.name,"vi"));
 }
 function renderList(){
@@ -537,7 +544,7 @@ function renderList(){
   <div class="toolbar">
     <div class="catbox"><input type="search" id="catq" placeholder="Lọc thể loại…" value="${esc(state.catq||"")}" aria-label="Lọc nhanh thể loại" autocomplete="off"><select id="cat" class="pill" aria-label="Thể loại">${catOpts()}</select></div>
     <button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>
-    <input type="search" id="q" placeholder="${A?"Tìm tên tác giả":"Tìm tên sách, tác giả, từ khóa"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
+    <input type="search" id="q" placeholder="${A?"Tìm tên tác giả (gõ không dấu cũng được)":"Tìm tên sách, tác giả (gõ không dấu cũng được)"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
   </div>
   <div class="bar">
     <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào")}</span>
@@ -698,7 +705,7 @@ async function enrich(b,force){
 /* ================= ROUTER & SỰ KIỆN ================= */
 function rerender(){
   const h=location.hash,a=h.match(/^#\/author\/([\w-]+)/),m=h.match(/^#\/book\/([\w-]+)/);
-  if(a) renderAuthor(a[1]); else if(m) renderDetail(m[1]); else renderList();
+  if(a) renderAuthor(a[1]); else if(m) renderDetail(m[1]); else if(/^#\/dups/.test(h)) renderDups(); else renderList();
 }
 function route(){ window.scrollTo(0,0); rerender(); }
 app.addEventListener("click",e=>{
@@ -745,7 +752,7 @@ function setMode(admin){
   state.admin=admin;if(!admin)state.sel.clear();
   document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   document.getElementById("exportBtn").hidden=!admin;
-  document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;document.getElementById("dbxBtn").hidden=!admin;document.getElementById("dbxBtn").textContent=DBX.ok()?"☁ Dropbox ✓":"☁ Dropbox";
+  document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;document.getElementById("dbxBtn").hidden=!admin;document.getElementById("dupBtn").hidden=!admin;document.getElementById("dbxBtn").textContent=DBX.ok()?"☁ Dropbox ✓":"☁ Dropbox";
   document.getElementById("ghBtn").textContent=GH.cfg()?"🔗 GitHub ✓":"🔗 GitHub";
   rerender();
   if(admin){pushPending();FavSync.push()}
@@ -1037,6 +1044,58 @@ app.addEventListener("click",e=>{
   if(e.target.closest("#selDel")&&state.sel.size){openDelete([...state.sel].map(id=>books.find(x=>x.id===id)).filter(Boolean));return}
   if(e.target.closest("#delb")){const m=location.hash.match(/^#\/book\/([\w-]+)/),b=m&&books.find(v=>v.id===m[1]);if(b)openDelete([b],true)}
 });
+/* ===== Kiểm tra trùng lặp: gom sách có tên giống/gần giống nhau, cho quản trị chọn bản xóa ===== */
+const sizeMB=b=>parseFloat(String(b.size||"").replace(",","."))||0;
+const DSTOP=new Set(["ebook","epub","pdf","mobi","azw3","full","convert","prc","txt"]);
+function dkey(b){ // tên rút gọn: bỏ dấu, bỏ tên tác giả dính trong tên file, bỏ từ rác
+  let t=" "+qnorm(b.title)+" ";
+  authorsOf(b).forEach(n=>{const a=qnorm(n);if(a.length>3)t=t.replace(" "+a+" "," ")});
+  return t.split(" ").filter(w=>w&&!DSTOP.has(w)).join(" ")||qnorm(b.title)}
+const bigr=s=>{const x=s.replace(/ /g,""),r=new Set();for(let i=0;i<x.length-1;i++)r.add(x.slice(i,i+2));if(x.length===1)r.add(x);return r};
+const dice=(A,B)=>{if(!A.size||!B.size)return 0;let n=0;for(const x of A)if(B.has(x))n++;return 2*n/(A.size+B.size)};
+const numsOf=s=>(s.match(/\d+/g)||[]).join(",");
+function authorOk(a,b){const A=authorsOf(a).map(qnorm),B=authorsOf(b).map(qnorm),unk=x=>!x.length||x.every(n=>!n||/chua ro|unknown/.test(n));
+  return unk(A)||unk(B)||A.some(x=>B.some(y=>x===y||sim(x,y)>=.5||sim(y,x)>=.5))}
+function dsim(p,q){
+  if(!authorOk(p.b,q.b))return 0;                       // khác tác giả thì không coi là trùng
+  if([...p.os].some(x=>q.os.has(x)))return 1;           // cùng tên gốc
+  if(p.nm!==q.nm)return 0;                              // khác số tập/số thứ tự (Tập 1 ≠ Tập 2)
+  if(p.k===q.k)return 1;
+  const sh=p.k.length<=q.k.length?p:q,lg=sh===p?q:p;
+  if(sh.k.length>=8&&(" "+lg.k+" ").includes(" "+sh.k+" "))return .92; // tên này nằm trọn trong tên kia
+  if(Math.min(p.k.length,q.k.length)/Math.max(p.k.length,q.k.length)<.6)return 0;
+  return dice(p.bg,q.bg)}
+const dquality=b=>(b.chapters||0)*1000+sizeMB(b)*10+(b.cover?5:0)+(b.desc?2:0)+(new Date(b.uploaded).getTime()||0)/1e12;
+function dupGroups(th){
+  const it=books.map(b=>{const k=dkey(b),os=new Set(b.original?titlesOf(b).slice(0,-1).map(qnorm).filter(x=>x.length>=4):[]);return {b,k,bg:bigr(k),nm:numsOf(k),os}});
+  const par=it.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i])),edges=[];
+  for(let i=0;i<it.length;i++)for(let j=i+1;j<it.length;j++){const s=dsim(it[i],it[j]);if(s>=th){const a=find(i),c=find(j);if(a!==c)par[a]=c;edges.push([i,s])}}
+  const gs=new Map();it.forEach((x,i)=>{const r=find(i);(gs.get(r)||gs.set(r,{m:[],min:1}).get(r)).m.push(x.b)});
+  edges.forEach(([i,s])=>{const g=gs.get(find(i));g.min=Math.min(g.min,s)});
+  return [...gs.values()].filter(g=>g.m.length>1).map(g=>{g.m.sort((x,y)=>dquality(y)-dquality(x));return g})
+    .sort((x,y)=>qnorm(x.m[0].title).localeCompare(qnorm(y.m[0].title),"vi"));
+}
+/*DUP-PURE-END*/
+state.dsens=.8;state.dg=[];
+function renderDups(){
+  const G=state.dg=dupGroups(state.dsens),total=G.reduce((n,g)=>n+g.m.length,0),adm=state.admin;
+  const row=(b,i)=>`<div class="drow">${adm?`<input type="checkbox" data-sel="${b.id}" aria-label="Chọn để xóa" ${state.sel.has(b.id)?"checked":""}>`:""}
+    <a class="cvlink" href="#/book/${b.id}">${cover(b)}</a>
+    <div class="dm"><a class="tl" href="#/book/${b.id}"><b>${esc(b.title)}</b></a><small>${esc(b.author)}</small>
+    <small>${esc(b.format)} · ${esc(b.size||"?")} · ${b.chapters||0} chương${b.uploaded&&!isNaN(new Date(b.uploaded))?" · "+new Date(b.uploaded).toLocaleDateString("vi-VN"):""}</small></div>
+    <span class="dtag ${i?"x":""}">${i?"Có thể xóa":"Nên giữ"}</span></div>`;
+  app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a><h2 style="margin:0 0 6px">Kiểm tra trùng lặp</h2>
+  <p class="hint" style="color:var(--mute);font-size:14px;margin:0 0 12px">${G.length?`Tìm thấy <b>${G.length}</b> nhóm (<b>${total}</b> sách) có tên giống hoặc gần giống nhau, xếp theo tên. Bản đầu mỗi nhóm là bản nên giữ (nhiều chương, dung lượng lớn, đầy đủ bìa/mô tả). Hãy kiểm tra kỹ trước khi xóa.`:"Không tìm thấy sách nào trùng lặp ở mức độ giống này."}</p>
+  <div class="toolbar"><label style="font-size:14px">Độ giống <select id="dsens" class="pill" style="margin-left:6px"><option value=".92" ${state.dsens===.92?"selected":""}>Chặt (gần như trùng tên)</option><option value=".8" ${state.dsens===.8?"selected":""}>Vừa (khuyên dùng)</option><option value=".68" ${state.dsens===.68?"selected":""}>Rộng (nhiều kết quả hơn)</option></select></label></div>
+  ${adm&&G.length?`<div class="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="dupAuto">Chọn sẵn các bản nên xóa</button><button type="button" class="btn" id="dupNone">Bỏ chọn</button><button type="button" class="btn danger" id="selDel" ${state.sel.size?"":"disabled"}>🗑 Xóa</button></div>`:""}
+  ${G.map((g,k)=>`<section class="panel dgrp" style="margin-bottom:14px"><h3>Nhóm ${k+1} · ${g.m.length} bản</h3><div class="meta">${g.min>=1?"Trùng tên":"Gần giống (từ ~"+Math.round(g.min*100)+"%)"}</div>${g.m.map(row).join("")}</section>`).join("")}`;
+}
+app.addEventListener("click",e=>{
+  if(e.target.closest("#dupAuto")){state.sel.clear();state.dg.forEach(g=>g.m.slice(1).forEach(b=>state.sel.add(b.id)));renderDups()}
+  else if(e.target.closest("#dupNone")){state.sel.clear();renderDups()}
+});
+app.addEventListener("change",e=>{if(e.target.id==="dsens"){state.dsens=+e.target.value;renderDups()}});
+document.getElementById("dupBtn").onclick=()=>{state.sel.clear();location.hash="#/dups"};
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyDel();applyOv();await FavSync.pull();rebuildFavs();route()});
