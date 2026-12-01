@@ -55,8 +55,11 @@ input[type=search]{min-width:220px}
 .btn.dark{background:#222;border-color:#222;color:#fff}
 .btn.warm{background:#fff0e8;border-color:#f7c9b0;color:#c2410c}
 .btn:disabled{opacity:.6;cursor:wait}
-.pager{display:flex;justify-content:center;gap:8px;margin-top:32px}
-.pager .chip.on{background:#222}
+.pager{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:8px;margin-top:32px}
+.pager .chip{min-width:44px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap}
+.pager .chip[disabled]{opacity:.38;pointer-events:none}
+.pager select{min-height:44px;min-width:0;border:0;border-radius:999px;background:var(--chip);color:#222;padding:0 14px;font-size:15px;font-weight:600;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none}
+@media(max-width:380px){.pager{gap:6px}.pager .chip{padding:0 10px}.pager select{padding:0 8px}}
 .empty{text-align:center;color:var(--mute);padding:60px 0}
 
 .back{display:inline-flex;gap:8px;color:var(--mute);font-weight:500;text-decoration:none;font-size:14px;margin-bottom:20px}
@@ -175,8 +178,6 @@ h2,h3{overflow-wrap:anywhere}
   .ahead{gap:14px}.av{width:76px;height:76px;font-size:22px}.ameta h2{font-size:22px}
   .abio{padding:14px 16px;font-size:15px}.brow{gap:10px;padding:10px}.brow .btn{padding:8px 12px;min-height:40px}
   .alist{grid-template-columns:1fr}.toolbar .chip.fav{flex:none}
-  .pager{flex-wrap:wrap}
-  .pager .chip{min-width:40px;min-height:40px}
 }
 /* bổ sung: lọc thể loại, slide ngang, form sửa, vùng an toàn iPhone */
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
@@ -230,7 +231,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
    API_BASE rỗng  → chế độ DEMO (dữ liệu mẫu bên dưới, "Chi tiết hơn" trả dữ liệu giả, lưu vào localStorage).
    API_BASE có URL → gọi backend thật (xem hợp đồng API ở cuối file). */
 const API_BASE = "";   // ví dụ: "https://thuvien-api.ten-ban.workers.dev"
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 15;
 const ADMIN_CODE = "212011"; // TẠM THỜI: mã nằm trong mã nguồn trang, chưa phải bảo mật thật (sẽ cải tiến sau)
 
 const DEMO = [
@@ -543,7 +544,7 @@ function renderList(){
   ${!items.length?`<div class="empty">${state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
    :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
    :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid">${items.map(card).join("")}</div>`}
-  ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="chip ${i+1===state.page?"on":""}" data-page="${i+1}">${i+1}</button>`).join("")}</div>`:""}`;
+  ${pages>1?`<nav class="pager" aria-label="Chuyển trang"><button class="chip" data-page="1" aria-label="Trang đầu tiên" ${state.page===1?"disabled":""}>Đầu</button><button class="chip" data-page="${state.page-1}" aria-label="Trang trước" ${state.page===1?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><select id="pgsel" aria-label="Chọn trang">${Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===state.page?"selected":""}>${i+1} / ${pages}</option>`).join("")}</select><button class="chip" data-page="${state.page+1}" aria-label="Trang sau" ${state.page===pages?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="chip" data-page="${pages}" aria-label="Trang cuối" ${state.page===pages?"disabled":""}>Cuối</button></nav>`:""}`;
 }
 function card(b){
   const sc=score(b);
@@ -993,6 +994,7 @@ async function applyBulk(bs){
   const parts=[cnt.epub&&cnt.epub+" EPUB đã ghi vào Dropbox",cnt.gh&&cnt.gh+" sách lưu vào GitHub",cnt.local&&cnt.local+" sách chỉ lưu trong trình duyệt"].filter(Boolean);
   toast("Đã sửa "+(plan.length-fail.length)+"/"+plan.length+" sách"+(parts.length?": "+parts.join(", "):"")+"."+(fail.length?" Lỗi: "+fail.slice(0,3).join("; ")+(fail.length>3?"…":""):""),!fail.length);
 }
+app.addEventListener("change",e=>{if(e.target.id==="pgsel"){state.page=+e.target.value;renderList();window.scrollTo(0,0)}});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
