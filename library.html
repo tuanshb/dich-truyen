@@ -190,6 +190,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .fl{display:block;font-size:13px;color:var(--mute);margin-bottom:12px}.fl input{width:100%;font-size:16px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px}
 .sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sug .chip{padding:6px 12px;font-size:13px;min-height:36px}
 .cvlink{flex:none;display:block;-webkit-tap-highlight-color:transparent}.tl{color:inherit;text-decoration:none}.tl:hover,.alink:hover{text-decoration:underline}.card .alink{color:var(--mute)}
+.btn.danger{background:#fde8e8;border-color:#f3b4b4;color:#b3261e}.btn.danger[disabled]{opacity:.45}
+.dl-list{margin:0 0 10px;padding-left:20px;font-size:14px}.dl-list small{color:var(--mute)}
 .dl{margin-top:8px;padding:6px 14px;font-size:13px;min-height:36px;display:inline-flex;align-items:center}
 .sel{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;cursor:pointer;color:var(--ink)}.sel input{width:22px;height:22px;margin:0}
 .selbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -581,7 +583,7 @@ function renderDetail(id,busy){
       <div class="btns"><a class="btn dark" href="#/book/${b.id}/read">▷ Bắt đầu đọc</a>
         <button class="btn" id="favb" aria-pressed="${favs.books.has(b.id)}">${favs.books.has(b.id)?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
         ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Cập nhật thông tin mới nhất":"✨ Chi tiết hơn")}</button>
-        <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button>`:""}</div>
+        <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button><button class="btn danger" id="delb">🗑 Xóa sách</button>`:""}</div>
     </div></div></section>
   <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
   <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>${slider("Các sách cùng tác giả",sameAuthor(b))}${slider("Các sách cùng thể loại",sameGenre(b))}`;
@@ -948,8 +950,8 @@ document.getElementById("dbxBtn").onclick=()=>{
 };
 /* ===== Chọn nhiều sách và sửa hàng loạt (chế độ quản trị) ===== */
 state.sel=new Set();
-const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Chọn tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm" id="selEdit" ${state.sel.size?"":"disabled"}>✎ Sửa hàng loạt</button></div>`;
-function updSel(){const n=document.getElementById("selN");if(n)n.textContent=state.sel.size;const b=document.getElementById("selEdit");if(b)b.disabled=!state.sel.size}
+const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Chọn tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm" id="selEdit" ${state.sel.size?"":"disabled"}>✎ Sửa hàng loạt</button><button type="button" class="btn danger" id="selDel" ${state.sel.size?"":"disabled"}>🗑 Xóa</button></div>`;
+function updSel(){const n=document.getElementById("selN");if(n)n.textContent=state.sel.size;const b=document.getElementById("selEdit");if(b)b.disabled=!state.sel.size;const d=document.getElementById("selDel");if(d)d.disabled=!state.sel.size}
 app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);updSel()});
 app.addEventListener("click",e=>{
   if(e.target.closest("#selAll")){(state.vis||[]).forEach(id=>state.sel.add(id));rerender()}
@@ -995,9 +997,49 @@ async function applyBulk(bs){
   toast("Đã sửa "+(plan.length-fail.length)+"/"+plan.length+" sách"+(parts.length?": "+parts.join(", "):"")+"."+(fail.length?" Lỗi: "+fail.slice(0,3).join("; ")+(fail.length>3?"…":""):""),!fail.length);
 }
 app.addEventListener("change",e=>{if(e.target.id==="pgsel"){state.page=+e.target.value;renderList();window.scrollTo(0,0)}});
+/* ===== Xóa sách (chế độ quản trị): xóa file trên Dropbox, ẩn khỏi thư viện ngay, công khai cập nhật sau lần đồng bộ kế tiếp ===== */
+const DEL=store.get("del:local")||{};
+function applyDel(){const ids=new Set(books.map(b=>b.id));let ch=false;
+  for(const id in DEL)if(!ids.has(id)){delete DEL[id];ch=true} // thư viện đã đồng bộ kịp: bỏ ghi chú chờ
+  if(ch)store.set("del:local",DEL);
+  books=books.filter(b=>!DEL[b.id])}
+function dropBook(b){DEL[b.id]=Date.now();store.set("del:local",DEL);books=books.filter(x=>x.id!==b.id);state.sel.delete(b.id);
+  try{localStorage.removeItem("enrich:"+b.id)}catch(e){}}
+DBX.deleteFile=async function(b){
+  const t=await this.token();
+  const r=await fetch("https://api.dropboxapi.com/2/files/delete_v2",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({path:b.dropboxId})});
+  if(r.ok)return;const tx=await r.text().catch(()=>"");
+  if(r.status===409&&/not_found/.test(tx))return; // đã bị xóa trước đó
+  throw new Error(r.status===403||/scope|insufficient/.test(tx)?"App Dropbox chưa bật quyền files.content.write":r.status===401?"Dropbox yêu cầu đăng nhập lại":"Lỗi Dropbox "+r.status);
+};
+function openDelete(bs,goHome){
+  const ok=DBX.ok(),del=bs.filter(b=>b.dropboxId),skip=bs.length-del.length;
+  bm.innerHTML=`<div class="mbox" style="max-width:460px;max-height:90vh;overflow:auto"><h3>Xóa ${bs.length} sách?</h3>
+  <ul class="dl-list">${bs.slice(0,8).map(b=>`<li>${esc(b.title)} <small>${esc(b.author)}</small></li>`).join("")}${bs.length>8?`<li>…và ${bs.length-8} sách khác</li>`:""}</ul>
+  <p><b>File trên Dropbox cũng sẽ bị xóa.</b> Dropbox vẫn giữ file trong mục “Tệp đã xóa” để bạn khôi phục (thường 30 ngày, tùy gói). Thư viện công khai cập nhật sau lần đồng bộ kế tiếp.</p>
+  ${ok?"":`<p class="merr">Cần bấm “☁ Dropbox” để đăng nhập trước khi xóa.</p>`}${ok&&skip?`<p class="merr">${skip} sách không có liên kết Dropbox sẽ được bỏ qua.</p>`:""}
+  <div class="merr" id="bErr" role="alert"></div>
+  <div class="btns"><button type="button" class="btn" id="bCancel">Hủy</button><button type="button" class="btn danger" id="bGo" ${ok&&del.length?"":"disabled"}>Xóa ${del.length} sách</button></div></div>`;
+  bm.hidden=false;
+  document.getElementById("bCancel").onclick=()=>{bm.hidden=true};
+  document.getElementById("bGo").onclick=()=>applyDelete(del,goHome);
+}
+async function applyDelete(bs,goHome){
+  const $=id=>document.getElementById(id);bm.dataset.busy="1";$("bGo").disabled=true;$("bCancel").disabled=true;
+  const fail=[];let n=0;
+  for(let i=0;i<bs.length;i++){$("bErr").textContent="Đang xóa "+(i+1)+"/"+bs.length+": "+bs[i].title;
+    try{await DBX.deleteFile(bs[i]);dropBook(bs[i]);n++}catch(e){fail.push(bs[i].title+" ("+e.message+")")}}
+  delete bm.dataset.busy;bm.hidden=true;
+  if(goHome&&!fail.length)location.hash="#/";else rerender();
+  toast("Đã xóa "+n+"/"+bs.length+" sách khỏi Dropbox."+(n?" Thư viện công khai cập nhật sau lần đồng bộ kế tiếp.":"")+(fail.length?" Lỗi: "+fail.slice(0,3).join("; ")+(fail.length>3?"…":""):""),!fail.length);
+}
+app.addEventListener("click",e=>{
+  if(e.target.closest("#selDel")&&state.sel.size){openDelete([...state.sel].map(id=>books.find(x=>x.id===id)).filter(Boolean));return}
+  if(e.target.closest("#delb")){const m=location.hash.match(/^#\/book\/([\w-]+)/),b=m&&books.find(v=>v.id===m[1]);if(b)openDelete([b],true)}
+});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
-api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyOv();await FavSync.pull();rebuildFavs();route()});
+api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyDel();applyOv();await FavSync.pull();rebuildFavs();route()});
 
 /* ================= HỢP ĐỒNG API CHO BACKEND (khi đặt API_BASE) =================
 GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
