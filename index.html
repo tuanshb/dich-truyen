@@ -221,7 +221,7 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
   <h1>Thư viện</h1>
   <a href="dich-truyen.html">✍ Dịch truyện</a>
 </header>
-<div class="modebar"><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+<div class="modebar"><button type="button" class="btn" id="refBtn" title="Đồng bộ lại thư viện từ Dropbox">↻ Làm mới</button><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
 <main class="wrap" id="app"></main>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
@@ -1166,6 +1166,78 @@ function tagPicker(hostId,init){ // danh sách thẻ theo nhãn + thẻ đang g�
   paint();
   return {get:()=>sel.slice()};
 }
+/* ===== Làm mới: kích hoạt đồng bộ Dropbox ngay (workflow GitHub Actions), rồi nạp dữ liệu mới ===== */
+const GHA={
+  hd(c){return {Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}},
+  api(c,p){return "https://api.github.com/repos/"+c.repo+p},
+  async lastRunId(c,wf){const r=await fetch(this.api(c,"/actions/workflows/"+wf+"/runs?event=workflow_dispatch&per_page=1"),{headers:this.hd(c),cache:"no-store"});
+    if(r.status===404)throw Object.assign(new Error("Không thấy workflow “"+wf+"” trong repo."),{wf404:true});
+    if(r.status===401)throw new Error("Token GitHub không hợp lệ hoặc đã hết hạn.");
+    if(r.status===403)throw new Error("Token chưa có quyền Actions (cần Actions: Read and write). Vào GitHub → Settings → Developer settings → sửa token.");
+    if(!r.ok)throw new Error("Lỗi GitHub "+r.status);
+    return ((await r.json()).workflow_runs||[])[0]?.id||0},
+  async dispatch(c,wf){const r=await fetch(this.api(c,"/actions/workflows/"+wf+"/dispatches"),{method:"POST",headers:{...this.hd(c),"Content-Type":"application/json"},body:JSON.stringify({ref:c.branch})});
+    if(r.status===204)return;
+    const j=await r.json().catch(()=>({}));
+    throw new Error(r.status===403?"Token chưa có quyền Actions: Read and write.":r.status===422?"Không chạy được workflow: "+(j.message||"kiểm tra workflow có mục workflow_dispatch và đúng nhánh")+".":r.status===404?"Không thấy workflow hoặc token không có quyền với repo.":(j.message||"Lỗi GitHub "+r.status))},
+  async waitRun(c,wf,afterId,tick,sleepMs,maxMs){
+    const t0=Date.now();
+    for(;;){
+      const r=await fetch(this.api(c,"/actions/workflows/"+wf+"/runs?event=workflow_dispatch&per_page=5"),{headers:this.hd(c),cache:"no-store"});
+      if(r.ok){const run=((await r.json()).workflow_runs||[]).filter(x=>x.id>afterId).sort((a,b)=>a.id-b.id)[0];
+        if(run){tick(run.status==="queued"?"đang xếp hàng":"đang chạy",Math.round((Date.now()-t0)/1000));
+          if(run.status==="completed"){if(run.conclusion==="success")return run;throw new Error("Đồng bộ thất bại ("+run.conclusion+"). Xem chi tiết: "+run.html_url)}}
+        else tick("đang khởi động",Math.round((Date.now()-t0)/1000))}
+      if(Date.now()-t0>maxMs)throw new Error("Quá thời gian chờ đồng bộ. Workflow có thể vẫn đang chạy, hãy bấm Làm mới lại sau ít phút.");
+      await new Promise(ok=>setTimeout(ok,sleepMs));
+    }},
+  async readLibrary(c){ // đọc thẳng từ repo, không phải chờ GitHub Pages triển khai
+    const r=await fetch("https://api.github.com/repos/"+c.repo+"/contents/data/library.json?ref="+encodeURIComponent(c.branch),{headers:{...this.hd(c),Accept:"application/vnd.github.raw+json"},cache:"no-store"});
+    if(!r.ok)throw new Error("Không đọc được data/library.json từ repo (HTTP "+r.status+").");
+    return r.json()}
+};
+async function ghSyncRun(c,wf,tick,sleepMs=4000,maxMs=6*60*1000){
+  tick("đang gửi yêu cầu",0);
+  const afterId=await GHA.lastRunId(c,wf);
+  await GHA.dispatch(c,wf);
+  await GHA.waitRun(c,wf,afterId,tick,sleepMs,maxMs);
+  tick("đang tải dữ liệu mới",0);
+  return GHA.readLibrary(c);
+}
+function adoptBooks(d){
+  const before=new Map(books.map(b=>[b.id,b]));
+  books=d.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}));
+  applyDel();applyOv();rebuildFavs();
+  const add=books.filter(b=>!before.has(b.id)).length,rem=[...before.keys()].filter(id=>!books.some(b=>b.id===id)).length,upd=books.filter(b=>before.has(b.id)&&b.hash&&before.get(b.id).hash&&before.get(b.id).hash!==b.hash).length;
+  return {add,rem,upd};
+}
+async function refreshLibrary(){
+  const btn=document.getElementById("refBtn");if(btn.disabled)return;
+  const label="↻ Làm mới",busy=t=>{btn.disabled=true;btn.textContent="↻ "+t},done=()=>{btn.disabled=false;btn.textContent=label;const t=store.get("ref:last");if(t)btn.title="Lần làm mới gần nhất: "+new Date(t).toLocaleString("vi-VN")};
+  const c=GH.cfg(),useGH=state.admin&&c&&c.token&&c.repo&&!API_BASE;
+  try{
+    busy("Đang làm mới…");let d,how;
+    if(API_BASE){d=await api.list();books=d;applyDel();applyOv();rebuildFavs();how="Đã tải lại danh sách từ máy chủ."}
+    else if(useGH){
+      let wf=store.get("library:wf")||"sync-library.yml",raw;
+      const run=()=>ghSyncRun(c,wf,(st,sec)=>busy("Đồng bộ Dropbox: "+st+(sec?" · "+sec+"s":"")+"…"));
+      try{raw=await run()}catch(e){
+        if(!e.wf404)throw e;
+        const nm=prompt("Không thấy workflow “"+wf+"”. Nhập đúng tên file trong .github/workflows (ví dụ sync-library.yml):",wf);
+        if(!nm||!nm.trim())throw e;wf=nm.trim();store.set("library:wf",wf);raw=await run()}
+      const r=adoptBooks(raw);how="Đã đồng bộ từ Dropbox: "+r.add+" sách mới, "+r.upd+" cập nhật, "+r.rem+" đã bỏ.";
+    }else{
+      const res=await fetch("data/library.json",{cache:"reload"});
+      if(!res.ok)throw new Error("Không tải được data/library.json (HTTP "+res.status+").");
+      const r=adoptBooks(await res.json());
+      how="Đã tải lại dữ liệu thư viện ("+r.add+" mới, "+r.upd+" cập nhật, "+r.rem+" đã bỏ)."+(state.admin?" Muốn kích hoạt đồng bộ Dropbox ngay, hãy bấm “🔗 GitHub” để kết nối.":" Chế độ Quản trị mới kích hoạt được đồng bộ Dropbox.");
+    }
+    state.err=null;store.set("ref:last",Date.now());rerender();
+    toast(how+" Tổng: "+books.length+" sách.",true);
+  }catch(e){toast("Làm mới thất bại: "+e.message,false)}
+  finally{done()}
+}
+document.getElementById("refBtn").onclick=refreshLibrary;
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyDel();applyOv();await FavSync.pull();rebuildFavs();route()});
