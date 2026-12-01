@@ -156,7 +156,7 @@ async function readEpub(buf) {
     year,
     language: txt(arr(md.language)[0]),
     desc: stripHtml(txt(arr(md.description)[0])),
-    genres: arr(md.subject).map(txt).filter(Boolean).slice(0, 6),
+    genres: [...new Set(arr(md.subject).map(txt).filter(Boolean))].slice(0, 30), // thẻ
     chapters: arr(opf.spine?.itemref).length, // gần đúng: gồm cả trang bìa/mục lục
     cover,
   };
