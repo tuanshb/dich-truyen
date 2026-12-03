@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 20
       - name: Cài thư viện
-        run: npm install --no-save jszip@3 fast-xml-parser@4
+        run: npm install --no-save jszip@3 fast-xml-parser@4 sharp@0.33
       - name: Đồng bộ Dropbox
         run: node scripts/sync-dropbox.mjs
         env:
