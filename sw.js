@@ -1,6 +1,10 @@
-// Service worker: cho phép cài app và mở giao diện khi mất mạng.
+// Service worker: cài app, mở nhanh và dùng được khi mất mạng.
+// - Trang và dữ liệu: ưu tiên mạng (để bản mới hiện ngay), nhưng quá 3 giây thì mở bản đã lưu cho nhanh.
+// - Ảnh bìa (data/covers/): có trong bộ nhớ thì dùng luôn, không hỏi mạng (tên ảnh có ?v=<hash> nên bìa đổi sẽ tự tải lại).
 // Các lệnh gọi API và proxy là cross-origin nên không bao giờ bị cache ở đây.
-const CACHE = "dich-truyen-v7";
+const CACHE = "dich-truyen-v8";
+const COVERS = "covers-v1";
+const MAX_COVERS = 500;
 const SHELL = ["./", "index.html", "dich-truyen.html", "reader.html", "cao-truyen.html", "manifest.webmanifest", "icon.svg", "cover-template.jpg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -12,22 +16,44 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== COVERS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Mạng trước (để bản mới hiện ngay sau khi cập nhật), mất mạng thì dùng bản đã lưu.
+async function coverFirst(req) {
+  const c = await caches.open(COVERS);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  try {
+    const res = await fetch(req);
+    if (res.ok) {
+      c.put(req, res.clone());
+      c.keys().then((ks) => { if (ks.length > MAX_COVERS) ks.slice(0, ks.length - MAX_COVERS).forEach((k) => c.delete(k)); });
+    }
+    return res;
+  } catch (e) {
+    return Response.error();
+  }
+}
+
+function netFirst(req) {
+  const net = fetch(req, { cache: "no-cache" }).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  });
+  net.catch(() => {}); // tránh báo lỗi khi mạng hỏng sau khi đã trả bản đã lưu
+  const slow = new Promise((ok) => setTimeout(() => ok(null), 3000)).then(() => caches.match(req));
+  return Promise.race([net, slow])
+    .then((r) => r || net)
+    .catch(() => caches.match(req).then((hit) => hit || caches.match("./")));
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
-  if (new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(
-    fetch(req, { cache: "no-cache" }) // bỏ qua bộ nhớ đệm HTTP (GitHub Pages giữ ~10 phút)
-      .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("./")))
-  );
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes("/data/covers/")) { e.respondWith(coverFirst(req)); return; }
+  e.respondWith(netFirst(req));
 });

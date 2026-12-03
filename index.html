@@ -214,6 +214,7 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .selbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .selbar span{margin-right:auto;font-size:14px}.selbar .btn[disabled]{opacity:.45}
 .mbox select{width:100%;font-size:15px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.cv{position:relative}.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 </style>
 </head>
 <body>
@@ -491,9 +492,9 @@ api.enrichAuthor=async function(key,name){
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=d=>{const x=new Date(d);return isNaN(x)?"—":x.toLocaleDateString("vi-VN")};
 const stars=n=>{const f=Math.round(n*2)/2;let s="";for(let i=1;i<=5;i++)s+=f>=i?"★":(f>=i-.5?"⯨":"☆");return s};
-function cover(b,lg){
-  const bg=b.cover?`background-image:url('${esc(b.cover)}')`:`background:linear-gradient(160deg,${b.color||"#555"},#111)`;
-  return `<div class="cv ${lg?"lg":""}" style="${bg}" role="img" aria-label="Bìa sách ${esc(b.title)}">${b.cover?"":esc(b.title)}</div>`;
+function cover(b,lg){ // ảnh nhỏ cho danh sách, ảnh vừa cho trang chi tiết; tải lười, nền gradient làm chỗ giữ chỗ
+  const src=lg?(b.med||b.cover):(b.thumb||b.cover);
+  return `<div class="cv ${lg?"lg":""}" style="background:linear-gradient(160deg,${b.color||"#555"},#111)" role="img" aria-label="Bìa sách ${esc(b.title)}">${src?`<img src="${esc(src)}" alt="" width="${lg?268:72}" height="${lg?354:98}" loading="${lg?"eager":"lazy"}" decoding="async" onerror="this.parentNode.textContent=this.parentNode.getAttribute('aria-label').replace(/^Bìa sách /,'')">`:esc(b.title)}</div>`;
 }
 function score(b){return b.enrich?.rating||b.rating}
 
@@ -1069,7 +1070,7 @@ const numsOf=s=>(s.match(/\d+/g)||[]).join(",");
 function authorOk(a,b){const A=authorsOf(a).map(qnorm),B=authorsOf(b).map(qnorm),unk=x=>!x.length||x.every(n=>!n||/chua ro|unknown/.test(n));
   return unk(A)||unk(B)||A.some(x=>B.some(y=>x===y||sim(x,y)>=.5||sim(y,x)>=.5))}
 function dsim(p,q){
-  if(!authorOk(p.b,q.b))return 0;                       // khác tác giả thì không coi là trùng
+  if(!(p.unk||q.unk||p.anT.some(A=>q.anT.some(B=>{let n=0;for(const x of A)if(B.has(x))n++;return n>0&&(n/A.size>=.5||n/B.size>=.5)}))))return 0; // khác tác giả thì không coi là trùng
   if([...p.os].some(x=>q.os.has(x)))return 1;           // cùng tên gốc
   if(p.nm!==q.nm)return 0;                              // khác số tập/số thứ tự (Tập 1 ≠ Tập 2)
   if(p.k===q.k)return 1;
@@ -1079,17 +1080,30 @@ function dsim(p,q){
   return dice(p.bg,q.bg)}
 const dquality=b=>(b.chapters||0)*1000+sizeMB(b)*10+(b.cover?5:0)+(b.desc?2:0)+(new Date(b.uploaded).getTime()||0)/1e12;
 function dupGroups(th){
-  const it=books.map(b=>{const k=dkey(b),os=new Set(b.original?titlesOf(b).slice(0,-1).map(qnorm).filter(x=>x.length>=4):[]);return {b,k,bg:bigr(k),nm:numsOf(k),os}});
+  const it=books.map(b=>{const k=dkey(b),an=authorsOf(b).map(qnorm),os=new Set(b.original?titlesOf(b).slice(0,-1).map(qnorm).filter(x=>x.length>=4):[]);
+    const unk=!an.length||an.every(n=>!n||/chua ro|unknown/.test(n)),anT=an.map(n=>new Set(n.split(" ").filter(w=>w.length>1)));
+    return {b,k,bg:bigr(k),nm:numsOf(k),os,an,anT,unk,at:new Set(an.flatMap(n=>n.split(" ").filter(w=>w.length>1)))}});
+  // Chỉ so các cặp cùng tác giả (chung ít nhất một từ trong tên) hoặc có một bên chưa rõ tác giả: nhanh gần như tuyến tính
+  const idx=new Map(),unkL=[];
+  it.forEach((x,i)=>{if(x.unk)unkL.push(i);else x.at.forEach(t=>{(idx.get(t)||idx.set(t,[]).get(t)).push(i)})});
   const par=it.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i])),edges=[];
-  for(let i=0;i<it.length;i++)for(let j=i+1;j<it.length;j++){const s=dsim(it[i],it[j]);if(s>=th){const a=find(i),c=find(j);if(a!==c)par[a]=c;edges.push([i,s])}}
+  for(let i=0;i<it.length;i++){
+    const cand=new Set();
+    if(it[i].unk){for(let j=i+1;j<it.length;j++)cand.add(j)}
+    else{it[i].at.forEach(t=>idx.get(t).forEach(j=>{if(j>i)cand.add(j)}));unkL.forEach(j=>{if(j>i)cand.add(j)})}
+    for(const j of cand){const sc=dsim(it[i],it[j]);if(sc>=th){const x=find(i),y=find(j);if(x!==y)par[x]=y;edges.push([i,sc])}}
+  }
   const gs=new Map();it.forEach((x,i)=>{const r=find(i);(gs.get(r)||gs.set(r,{m:[],min:1}).get(r)).m.push(x.b)});
-  edges.forEach(([i,s])=>{const g=gs.get(find(i));g.min=Math.min(g.min,s)});
+  edges.forEach(([i,sc])=>{const g=gs.get(find(i));g.min=Math.min(g.min,sc)});
   return [...gs.values()].filter(g=>g.m.length>1).map(g=>{g.m.sort((x,y)=>dquality(y)-dquality(x));return g})
     .sort((x,y)=>qnorm(x.m[0].title).localeCompare(qnorm(y.m[0].title),"vi"));
 }
 /*DUP-PURE-END*/
 state.dsens=.8;state.dg=[];
 function renderDups(){
+  if(books.length>1200){app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a><p style="color:var(--mute)">Đang quét ${books.length} sách để tìm trùng lặp…</p>`;setTimeout(renderDupsNow,40)}else renderDupsNow()}
+function renderDupsNow(){
+  if(!/^#\/dups/.test(location.hash))return;
   const G=state.dg=dupGroups(state.dsens),total=G.reduce((n,g)=>n+g.m.length,0),adm=state.admin;
   const row=(b,i)=>`<div class="drow">${adm?`<input type="checkbox" data-sel="${b.id}" aria-label="Chọn để xóa" ${state.sel.has(b.id)?"checked":""}>`:""}
     <a class="cvlink" href="#/book/${b.id}">${cover(b)}</a>
@@ -1204,7 +1218,8 @@ async function ghSyncRun(c,wf,tick,sleepMs=4000,maxMs=6*60*1000){
   tick("đang tải dữ liệu mới",0);
   return GHA.readLibrary(c);
 }
-function adoptBooks(d){
+function adoptBooks(d,sig){
+  libCachePut(d,sig||"");
   const before=new Map(books.map(b=>[b.id,b]));
   books=d.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}));
   applyDel();applyOv();rebuildFavs();
@@ -1238,9 +1253,42 @@ async function refreshLibrary(){
   finally{done()}
 }
 document.getElementById("refBtn").onclick=refreshLibrary;
+/* ===== Mở ngay từ bộ nhớ đệm (IndexedDB), cập nhật ngầm phía sau ===== */
+const libDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("library",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function libCacheGet(){try{const d=await libDB();return await new Promise(ok=>{const q=d.transaction("kv").objectStore("kv").get("list");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function libCachePut(list,sig){try{const d=await libDB();await new Promise(ok=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put({t:Date.now(),sig,list},"list");t.oncomplete=t.onerror=t.onabort=ok})}catch(e){}}
+const hashStr=x=>{let h=2166136261;for(let i=0;i<x.length;i++){h^=x.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+":"+x.length};
+const mapBooks=d=>d.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}));
+async function fetchLibrary(){try{const r=await fetch("data/library.json",{cache:"no-cache"});if(!r.ok)return null;const txt=await r.text();return {list:JSON.parse(txt),sig:hashStr(txt)}}catch(e){return null}}
+const typing=()=>/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"");
+async function bgRefresh(cached){ // tải dữ liệu mới ngầm; chỉ vẽ lại khi có thay đổi và bạn không đang gõ
+  let msg="";
+  try{
+    const [lib]=await Promise.all([fetchLibrary(),loadShared(),FavSync.pull()]);
+    if(lib&&(!cached||cached.sig!==lib.sig)){
+      const r=adoptBooks(lib.list,lib.sig);
+      if(cached&&(r.add||r.rem||r.upd))msg="Thư viện vừa được cập nhật: "+r.add+" sách mới, "+r.upd+" cập nhật, "+r.rem+" đã bỏ."}
+    else books=books.map(b=>({...b,enrich:pickE(store.get("enrich:"+b.id),shared.books[b.id],b.enrich)}));
+  }catch(e){}
+  rebuildFavs();if(!typing())rerender();if(msg)toast(msg,true);
+}
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
-api.list().then(d=>{books=d}).catch(e=>{state.err=e.message;books=[]}).finally(async()=>{await DBX.handleRedirect();await loadOv();applyDel();applyOv();await FavSync.pull();rebuildFavs();route()});
+(async()=>{
+  await DBX.handleRedirect();
+  if(API_BASE){
+    try{books=await api.list()}catch(e){state.err=e.message;books=[]}
+    await loadOv();applyDel();applyOv();await FavSync.pull();rebuildFavs();route();return}
+  const cached=await libCacheGet();
+  if(cached&&Array.isArray(cached.list)&&cached.list.length){ // có bản đã lưu: vẽ ngay, cập nhật ngầm
+    books=mapBooks(cached.list);await loadOv();applyDel();applyOv();rebuildFavs();route();
+    bgRefresh(cached);return}
+  const [lib]=await Promise.all([fetchLibrary(),loadShared()]); // lần đầu: phải chờ mạng
+  if(lib){books=mapBooks(lib.list);libCachePut(lib.list,lib.sig)}
+  else{try{books=await api.list()}catch(e){state.err=e.message;books=[]}}
+  await loadOv();applyDel();applyOv();rebuildFavs();route();
+  FavSync.pull().then(()=>{rebuildFavs();if(!typing())rerender()});
+})();
 
 /* ================= HỢP ĐỒNG API CHO BACKEND (khi đặt API_BASE) =================
 GET  /api/books               → [{id,title,original,author,format,size,uploaded,chapters,status,genres[],desc,cover?,downloadUrl?,bilingual?,rating?{score,count},enrich?}]
