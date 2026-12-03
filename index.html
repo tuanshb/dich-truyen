@@ -215,6 +215,9 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .selbar span{margin-right:auto;font-size:14px}.selbar .btn[disabled]{opacity:.45}
 .mbox select{width:100%;font-size:15px;padding:10px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .cv{position:relative}.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.chip.rd small{font-weight:500;opacity:.8}
+.rp{margin:8px 0 0}.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;background:#1f6f6b;border-radius:3px}
+.rp.done .pbar i{background:#1a7f4b}.ptxt{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 </style>
 </head>
 <body>
@@ -499,7 +502,7 @@ function cover(b,lg){ // ảnh nhỏ cho danh sách, ảnh vừa cho trang chi t
 function score(b){return b.enrich?.rating||b.rating}
 
 /* ================= TRẠNG THÁI & RENDER ================= */
-let books=[],state={tags:new Set(),tmode:"all",tagsOpen:false,tagq:"",q:"",sort:"new",page:1,err:"",admin:false,view:"books",fav:false,aSort:"count"};
+let books=[],state={tags:new Set(),tmode:"all",tagsOpen:false,tagq:"",q:"",sort:"new",page:1,err:"",admin:false,view:"books",fav:false,rd:false,aSort:"count"};
 const app=document.getElementById("app");
 
 function cats(){
@@ -509,13 +512,14 @@ function cats(){
 function filtered(){
   const q=qnorm(state.q);
   let r=books.filter(b=>tagOk(b)&&
-    qhit(q,[b.title,b.original,b.author,...(b.genres||[])].join(" "))&&(!state.fav||favs.books.has(b.id)));
+    qhit(q,[b.title,b.original,b.author,...(b.genres||[])].join(" "))&&(!state.fav||favs.books.has(b.id))&&(!state.rd||isReading(b)));
   const s={
     new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
     az:(a,b)=>a.title.localeCompare(b.title,"vi"),
     au:(a,b)=>a.author.localeCompare(b.author,"vi"),
     rate:(a,b)=>(score(b)?.score||0)-(score(a)?.score||0)}[state.sort];
-  return r.sort(s);
+  r=r.sort(s);if(state.rd)r.sort((a,b)=>((rinfo(b)||{}).t||0)-((rinfo(a)||{}).t||0)); // đang đọc: sách đọc gần nhất lên đầu
+  return r;
 }
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
 const qnorm=s=>fold(s).replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+/g," ").trim();
@@ -547,7 +551,7 @@ function authorList(){
   return r.sort(state.aSort==="az"?(x,y)=>x.name.localeCompare(y.name,"vi"):(x,y)=>y.n-x.n||x.name.localeCompare(y.name,"vi"));
 }
 function renderList(){
-  pruneTags();
+  pruneTags();RM=readMap();
   const A=state.view==="authors",all=A?authorList():filtered(),size=A?30:PAGE_SIZE,pages=Math.max(1,Math.ceil(all.length/size));
   state.page=Math.min(state.page,pages);
   const from=(state.page-1)*size,items=all.slice(from,from+size),cur=A?state.aSort:state.sort;
@@ -558,13 +562,14 @@ function renderList(){
   ${tagBar()}
   <div class="toolbar">
     <button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>
+    ${A?"":`<button type="button" class="chip rd ${state.rd?"on":""}" data-rd aria-pressed="${state.rd}">📖 Đang đọc <small>(${books.filter(isReading).length})</small></button>`}
     <input type="search" id="q" placeholder="${A?"Tìm tên tác giả (gõ không dấu cũng được)":"Tìm tên sách, tác giả (gõ không dấu cũng được)"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
   </div>
   <div class="bar">
     <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào")}</span>
     <select id="sort" aria-label="Sắp xếp">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select>
   </div>
-  ${!items.length?`<div class="empty">${state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
+  ${!items.length?`<div class="empty">${state.rd?"Chưa có sách nào đang đọc khớp bộ lọc. Bấm “Bắt đầu đọc” ở trang chi tiết để bắt đầu.":state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
    :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
    :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid">${items.map(card).join("")}</div>`}
   ${pages>1?`<nav class="pager" aria-label="Chuyển trang"><button class="chip" data-page="1" aria-label="Trang đầu tiên" ${state.page===1?"disabled":""}>Đầu</button><button class="chip" data-page="${state.page-1}" aria-label="Trang trước" ${state.page===1?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><select id="pgsel" aria-label="Chọn trang">${Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===state.page?"selected":""}>${i+1} / ${pages}</option>`).join("")}</select><button class="chip" data-page="${state.page+1}" aria-label="Trang sau" ${state.page===pages?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="chip" data-page="${pages}" aria-label="Trang cuối" ${state.page===pages?"disabled":""}>Cuối</button></nav>`:""}`;
@@ -576,6 +581,7 @@ function card(b){
       <h3><a class="tl" href="#/book/${b.id}">${esc(b.title)}</a></h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)}</a>`).join(", ")}</div>
       ${state.admin?`<a class="btn dl" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải về</a>`:""}
       ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
+      ${progHtml(b)}
     </div></div>
     <div class="tags">${(b.genres||[]).map(g=>`<button type="button" class="tag" data-tag="${esc(fold(g).trim())}">${esc(g)}</button>`).join("")}
       ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}<span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
@@ -586,6 +592,7 @@ function card(b){
 }
 
 function renderDetail(id,busy){
+  RM=readMap();
   const b=books.find(x=>x.id===id);
   if(!b){app.innerHTML=`<a class="back" href="#/">← Quay lại Thư viện</a><div class="empty">Không tìm thấy sách này. Có thể file đã bị xóa khỏi Dropbox.</div>`;return}
   const e=b.enrich,sc=e?.rating||b.rating;
@@ -601,7 +608,7 @@ function renderDetail(id,busy){
         <div><small>ĐỊNH DẠNG</small>${esc(b.format)} · ${esc(b.size)}</div>
         <div><small>QUY MÔ</small>${b.chapters?b.chapters+" chương":"—"}</div>
         <div><small>NGÀY ĐĂNG TẢI</small>${fmtDate(b.uploaded)}</div></div>
-      <div class="btns">${b.format==="EPUB"?`<a class="btn dark" href="reader.html?id=${encodeURIComponent(b.id)}">▷ Bắt đầu đọc</a>`:`<a class="btn dark" aria-disabled="true" title="Đọc trực tuyến hiện chỉ hỗ trợ EPUB. Hãy tải sách về để đọc.">▷ Bắt đầu đọc</a>`}
+      ${progHtml(b)}<div class="btns">${b.format==="EPUB"?`<a class="btn dark" href="reader.html?id=${encodeURIComponent(b.id)}">${readLabel(b)}</a>`:`<a class="btn dark" aria-disabled="true" title="Đọc trực tuyến hiện chỉ hỗ trợ EPUB. Hãy tải sách về để đọc.">▷ Bắt đầu đọc</a>`}
         <button class="btn" id="favb" aria-pressed="${favs.books.has(b.id)}">${favs.books.has(b.id)?"♥ Đã yêu thích":"♡ Yêu thích"}</button>
         ${state.admin?`<button class="btn warm" id="more" ${busy?"disabled":""}>${busy?"Đang tra cứu…":(e?"↻ Cập nhật thông tin mới nhất":"✨ Chi tiết hơn")}</button>
         <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button><button class="btn danger" id="delb">🗑 Xóa sách</button>`:""}</div>
@@ -728,6 +735,7 @@ app.addEventListener("click",e=>{
 app.addEventListener("click",e=>{
   if(e.target.closest("[data-viewsw]")){state.view=state.view==="authors"?"books":"authors";state.page=1;renderList()}
   if(e.target.closest("[data-fav]")){state.fav=!state.fav;state.page=1;renderList()}
+  if(e.target.closest("[data-rd]")){state.rd=!state.rd;state.page=1;renderList()}
 });
 app.addEventListener("input",e=>{
   if(e.target.id==="q"){state.q=e.target.value;state.page=1;const pos=e.target.selectionStart;renderList();const q=document.getElementById("q");q.focus();q.setSelectionRange(pos,pos)}
@@ -1272,6 +1280,20 @@ async function bgRefresh(cached){ // tải dữ liệu mới ngầm; chỉ vẽ 
   }catch(e){}
   rebuildFavs();if(!typing())rerender();if(msg)toast(msg,true);
 }
+/* ===== Tiến trình đọc: trình đọc lưu vị trí trong trình duyệt, thư viện hiển thị nhãn "Đang đọc" và thanh tiến độ ===== */
+function readMap(){const m={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+  if(k&&k.startsWith("reader:pos:")){const v=JSON.parse(localStorage.getItem(k));if(v&&typeof v==="object")m[k.slice(11)]=v}}}catch(e){}return m}
+let RM=readMap();
+const rinfo=b=>RM[b.id]||null;
+const rpct=b=>{const v=rinfo(b);return v&&typeof v.p==="number"?Math.max(0,Math.min(100,v.p)):null};
+const isDone=b=>{const p=rpct(b);return p!==null&&p>=99};
+const isReading=b=>!!rinfo(b)&&!isDone(b);
+const pctTxt=p=>p>0&&p<1?"<1":String(Math.round(p));
+function progHtml(b){const v=rinfo(b);if(!v)return"";const p=rpct(b),done=isDone(b);
+  return `<div class="rp ${done?"done":""}"><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p||0)}" aria-label="Tiến độ đọc"><i style="width:${p||0}%"></i></div><span class="ptxt">${done?"Đã đọc xong":"Đang đọc"}${p!==null?" · "+pctTxt(p)+"%":""}</span></div>`}
+const readLabel=b=>{const v=rinfo(b),p=rpct(b);return !v?"▷ Bắt đầu đọc":isDone(b)?"▷ Mở lại (đã đọc xong)":"▷ Đọc tiếp"+(p!==null?" · "+pctTxt(p)+"%":"")};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){RM=readMap();if(books.length&&!typing())rerender()}});
+addEventListener("pageshow",e=>{if(e.persisted){RM=readMap();if(books.length)rerender()}});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 (async()=>{
