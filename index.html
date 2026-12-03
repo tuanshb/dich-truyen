@@ -218,11 +218,27 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .chip.rd small{font-weight:500;opacity:.8}
 .rp{margin:8px 0 0}.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;background:#1f6f6b;border-radius:3px}
 .rp.done .pbar i{background:#1a7f4b}.ptxt{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.vrow{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:6px;padding-right:20px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+.vrow::-webkit-scrollbar{display:none}.vrow>*{flex:none;white-space:nowrap}
+.chip.rd.on{background:#1f6f6b;color:#fff}
+.tb-head{display:flex;align-items:center;gap:8px;margin-bottom:0}
+.tb-toggle{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#222;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
+.tb-toggle em{font-style:normal;font-weight:500;color:#1f6f6b}.tagbar.has .tb-toggle{border-color:#1f6f6b}
+.tb-toggle .chev{flex:none;transition:transform .25s ease}.tagbar.open .tb-toggle .chev{transform:rotate(180deg)}
+.tb-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+.tagbar.open .tb-panel{grid-template-rows:1fr}
+.tb-in{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s linear .28s}
+.tagbar.open .tb-in{visibility:visible;transition-delay:0s}
+.tb-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:10px;margin-bottom:10px}
+.tb-tools input{flex:1 1 160px;min-width:0;font-size:16px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.tb-list{max-height:min(50vh,420px);overflow:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 6px}
+.site-header h1 a{border:0;padding:0;min-height:44px;gap:0;border-radius:0;background:none;color:#fff;font:inherit}.site-header h1 a:hover{background:none}
+@media (prefers-reduced-motion:reduce){.tb-panel,.tb-toggle .chev{transition:none}}
 </style>
 </head>
 <body>
 <header class="site-header">
-  <h1>Thư viện</h1>
+  <h1><a href="index.html#/" id="brand">Thư viện</a></h1>
   <a href="dich-truyen.html">✍ Dịch truyện</a>
 </header>
 <div class="modebar"><button type="button" class="btn" id="refBtn" title="Đồng bộ lại thư viện từ Dropbox">↻ Làm mới</button><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
@@ -558,11 +574,9 @@ function renderList(){
   const opts=A?[["count","Nhiều sách nhất"],["az","Tên A-Z"]]:[["new","Mới nhất"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao"]];
   app.innerHTML=`
   ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
-  <div class="vrow"><button type="button" class="sw" role="switch" aria-checked="${A}" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button></div>
+  <div class="vrow"><button type="button" class="sw" role="switch" aria-checked="${A}" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button><button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>${A?"":`<button type="button" class="chip rd ${state.rd?"on":""}" data-rd aria-pressed="${state.rd}">📖 Đang đọc <small>(${books.filter(isReading).length})</small></button>`}</div>
   ${tagBar()}
   <div class="toolbar">
-    <button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>
-    ${A?"":`<button type="button" class="chip rd ${state.rd?"on":""}" data-rd aria-pressed="${state.rd}">📖 Đang đọc <small>(${books.filter(isReading).length})</small></button>`}
     <input type="search" id="q" placeholder="${A?"Tìm tên tác giả (gõ không dấu cũng được)":"Tìm tên sách, tác giả (gõ không dấu cũng được)"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
   </div>
   <div class="bar">
@@ -1143,17 +1157,20 @@ function tagOk(b){if(!state.tags.size)return true;const ks=new Set((b.genres||[]
 function pruneTags(){const ks=new Set(tagStats().map(t=>t.k));[...state.tags].forEach(k=>ks.has(k)||state.tags.delete(k))}
 function tagListHtml(){
   const st=tagStats(),sel=state.tags,q=qnorm(state.tagq||"");
-  const list=state.tagsOpen?st.filter(t=>sel.has(t.k)||!q||qhit(q,t.label)):st.filter((t,i)=>i<12||sel.has(t.k));
+  const list=st.filter(t=>sel.has(t.k)||!q||qhit(q,t.label));
   return list.map(t=>`<button type="button" class="tchip ${sel.has(t.k)?"on":""}" data-tag="${esc(t.k)}" aria-pressed="${sel.has(t.k)}">${esc(t.label)} <small>(${t.n})</small></button>`).join("")
     ||`<span class="tp-none">Chưa có thẻ nào. Quản trị có thể gắn thẻ trong trang chi tiết sách.</span>`}
-function tagBar(){
-  const n=tagStats().length,sel=state.tags;
-  return `<section class="tagbar" aria-label="Thẻ"><div class="tb-head"><b>Thẻ</b>
-    ${sel.size?`<button type="button" class="tchip ghost" data-tclear>✕ Bỏ chọn (${sel.size})</button>`:""}
-    ${sel.size>1?`<button type="button" class="tchip ghost" data-tmode>${state.tmode==="all"?"Có đủ mọi thẻ":"Có một trong các thẻ"}</button>`:""}
-    ${state.tagsOpen?`<input type="search" id="tagq" placeholder="Lọc thẻ…" value="${esc(state.tagq||"")}" autocomplete="off" aria-label="Lọc thẻ">`:""}</div>
-    <div class="tb-list">${tagListHtml()}</div>
-    ${n>12?`<button type="button" class="tb-more" data-topen>${state.tagsOpen?"Thu gọn ▴":"Xem tất cả "+n+" thẻ ▾"}</button>`:""}</section>`;
+function tagBar(){ // mặc định thu gọn: chỉ có thanh "Thẻ (n) ⌄"; bấm để mở danh sách đầy đủ
+  const n=tagStats().length,sel=state.tags,open=!!state.tagsOpen;
+  return `<section class="tagbar ${open?"open":""} ${sel.size?"has":""}" aria-label="Thẻ">
+    <div class="tb-head">
+      <button type="button" class="tb-toggle" data-topen aria-expanded="${open}" aria-controls="tbPanel"><span>Thẻ (${n})${sel.size?` <em>· ${sel.size} đang chọn</em>`:""}</span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      ${sel.size?`<button type="button" class="tchip ghost" data-tclear>✕ Bỏ chọn</button>`:""}
+    </div>
+    <div class="tb-panel" id="tbPanel"><div class="tb-in">
+      <div class="tb-tools">${sel.size>1?`<button type="button" class="tchip ghost" data-tmode>${state.tmode==="all"?"Có đủ mọi thẻ":"Có một trong các thẻ"}</button>`:""}<input type="search" id="tagq" placeholder="Lọc thẻ…" value="${esc(state.tagq||"")}" autocomplete="off" aria-label="Lọc thẻ"></div>
+      <div class="tb-list">${open?tagListHtml():""}</div>
+    </div></div></section>`;
 }
 function tagClick(t){
   if(t.dataset.tag!=null){const k=t.dataset.tag,onList=!/^#\/(book|author|dups)/.test(location.hash);
@@ -1161,7 +1178,12 @@ function tagClick(t){
     state.tags.has(k)?state.tags.delete(k):state.tags.add(k);state.page=1;renderList();return}
   if("tclear" in t.dataset){state.tags.clear();state.page=1}
   else if("tmode" in t.dataset){state.tmode=state.tmode==="all"?"any":"all";state.page=1}
-  else if("topen" in t.dataset)state.tagsOpen=!state.tagsOpen;
+  else if("topen" in t.dataset){ // mở/đóng mượt, không vẽ lại cả trang
+    state.tagsOpen=!state.tagsOpen;
+    const bar=document.querySelector(".tagbar"),lst=bar&&bar.querySelector(".tb-list");
+    if(bar&&lst){if(state.tagsOpen&&!lst.childElementCount)lst.innerHTML=tagListHtml();bar.classList.toggle("open",state.tagsOpen);
+      const bt=bar.querySelector("[data-topen]");if(bt)bt.setAttribute("aria-expanded",String(state.tagsOpen));return}
+  }
   renderList();
 }
 function tagPicker(hostId,init){ // danh sách thẻ theo nhãn + thẻ đang gắn có dấu ✕ + ô nhập thẻ mới
@@ -1294,6 +1316,8 @@ function progHtml(b){const v=rinfo(b);if(!v)return"";const p=rpct(b),done=isDone
 const readLabel=b=>{const v=rinfo(b),p=rpct(b);return !v?"▷ Bắt đầu đọc":isDone(b)?"▷ Mở lại (đã đọc xong)":"▷ Đọc tiếp"+(p!==null?" · "+pctTxt(p)+"%":"")};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){RM=readMap();if(books.length&&!typing())rerender()}});
 addEventListener("pageshow",e=>{if(e.persisted){RM=readMap();if(books.length)rerender()}});
+document.getElementById("brand").addEventListener("click",e=>{e.preventDefault();state.view="books";state.page=1;
+  if(location.hash&&location.hash!=="#/")location.hash="#/";else{renderList();window.scrollTo(0,0)}});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 (async()=>{
