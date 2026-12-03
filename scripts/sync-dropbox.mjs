@@ -5,6 +5,11 @@ import path from "node:path";
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
 
+// Ảnh bìa thu nhỏ (WebP) giúp trang tải nhanh hơn nhiều. Thiếu thư viện sharp thì bỏ qua, website dùng ảnh gốc.
+let sharp = null;
+try { sharp = (await import("sharp")).default; }
+catch { console.warn("Chưa cài sharp: bỏ qua tạo ảnh bìa thu nhỏ (npm install sharp)."); }
+
 const { DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN, DROPBOX_FOLDER = "" } = process.env;
 for (const k of ["DROPBOX_APP_KEY", "DROPBOX_APP_SECRET", "DROPBOX_REFRESH_TOKEN"]) {
   if (!process.env[k]) { console.error(`Thiếu biến môi trường ${k}`); process.exit(1); }
@@ -169,6 +174,35 @@ const publicId = (id) => id.replace(/^id:/, "").replace(/[^\w-]/g, "");
 const titleFromName = (n) => path.basename(n, path.extname(n)).replace(/[_]+/g, " ").trim();
 
 await fs.mkdir(COVERS, { recursive: true });
+
+const stripQ = (p) => String(p || "").split("?")[0];
+const exists = async (p) => { try { await fs.access(p); return true; } catch { return false; } };
+// Tạo ảnh bìa nhỏ (240px, cho danh sách) và vừa (520px, cho trang chi tiết); thêm ?v=<hash> để trình duyệt tải lại khi bìa đổi.
+async function makeThumbs(list, fresh, sharpLib) {
+  for (const rec of list) {
+    const src = stripQ(rec.cover);
+    if (!src) continue;
+    const v = "?v=" + String(rec.hash || "").slice(0, 8);
+    if (sharpLib) {
+      const tp = path.join(COVERS, `${rec.id}-t.webp`), mp = path.join(COVERS, `${rec.id}-m.webp`);
+      try {
+        if (fresh.has(rec.id) || !(await exists(tp)) || !(await exists(mp))) {
+          const buf = await fs.readFile(src);
+          await fs.writeFile(tp, await sharpLib(buf).rotate().resize({ width: 240, withoutEnlargement: true }).webp({ quality: 76 }).toBuffer());
+          await fs.writeFile(mp, await sharpLib(buf).rotate().resize({ width: 520, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer());
+        }
+        rec.thumb = `data/covers/${rec.id}-t.webp` + v;
+        rec.med = `data/covers/${rec.id}-m.webp` + v;
+      } catch (e) {
+        console.warn("  Không tạo được ảnh bìa nhỏ cho", rec.title + ":", e.message);
+        delete rec.thumb; delete rec.med;
+      }
+    }
+    rec.cover = src + v;
+  }
+}
+const fresh = new Set(); // sách vừa được xử lý lại trong lần chạy này
+
 await refreshToken();
 const files = await listFiles();
 console.log(`Dropbox: ${files.length} file sách`);
@@ -185,6 +219,7 @@ for (const f of files) {
     rec = { ...old }; // file không đổi -> giữ nguyên, không tải lại (kể cả khi chỉ đổi tên/di chuyển)
   } else {
     console.log("Xử lý:", f.path_display);
+    fresh.add(id);
     rec = {
       id, dropboxId: f.id, hash: f.content_hash, title: titleFromName(f.name), original: "", author: "Chưa rõ",
       desc: "", genres: [], chapters: 0, status: "Hoàn thành", cover: "",
@@ -218,8 +253,11 @@ for (const f of files) {
   next.push(rec);
 }
 
+// Ảnh bìa nhỏ cho mọi sách (kể cả sách cũ chưa có)
+await makeThumbs(next, fresh, sharp);
+
 // Dọn ảnh bìa của sách đã bị xóa
-const keep = new Set(next.map((b) => path.basename(b.cover || "")));
+const keep = new Set(next.flatMap((b) => [b.cover, b.thumb, b.med]).map((p) => path.basename(stripQ(p))).filter(Boolean));
 for (const name of await fs.readdir(COVERS)) if (!keep.has(name)) await fs.unlink(path.join(COVERS, name));
 
 next.sort((a, b) => b.uploaded.localeCompare(a.uploaded));
