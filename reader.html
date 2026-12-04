@@ -10,7 +10,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#faf8f4;--ink:#222;--mute:#6b6b6b;--bar:#1f6f6b;--line:#e4dfd5;--link:#1f6f6b;--panel:#fff;--fs:19px;--lh:1.7;--ff:Georgia,"Times New Roman",serif}
+@font-face{font-family:"Noto Serif";src:url("fonts/NotoSerif-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("fonts/NotoSerif-Italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("fonts/NotoSerif-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/Inter-SemiBold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/Inter-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+:root{--ffh:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:#faf8f4;--ink:#222;--mute:#6b6b6b;--bar:#1f6f6b;--line:#e4dfd5;--link:#1f6f6b;--panel:#fff;--fs:19px;--lh:1.7;--ff:Georgia,"Times New Roman",serif}
 :root[data-theme=sepia]{--bg:#f4ecd8;--ink:#3b2f1e;--mute:#7a6a50;--line:#dccfae;--panel:#faf3e0}
 :root[data-theme=dark]{--bg:#121212;--ink:#d6d6d6;--mute:#8d8d8d;--line:#2b2b2b;--link:#6fc2bd;--panel:#1e1e1e;color-scheme:dark}
 *{box-sizing:border-box}
@@ -25,11 +30,56 @@ body.hide .top{transform:translateY(-100%)}body.hide .bot{transform:translateY(1
 .bar button:disabled{opacity:.4}
 .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
 #pos{font-size:13px;opacity:.95;text-align:center;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{max-width:720px;margin:0 auto;padding:calc(76px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom));font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);overflow-wrap:break-word}
-main.sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:calc(76px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom));font-size:var(--fs);line-height:var(--lh);overflow-wrap:break-word;min-height:100dvh}
+main.f-noto{font-family:"Noto Serif",Georgia,"Times New Roman",serif}
+main.f-sys{font-family:Georgia,"Times New Roman",serif}
+main.f-sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main.f-noto :is(h1,h2,h3,h4,h5){font-family:var(--ffh);font-weight:700}
 main :is(h1,h2,h3,h4,h5){line-height:1.3;margin:1.3em 0 .6em}
 main h1{font-size:1.5em}main h2{font-size:1.3em}main h3{font-size:1.15em}
 main p{margin:0 0 .9em;content-visibility:auto;contain-intrinsic-size:auto 90px}
+/* Căn đều hai bên; đoạn căn giữa/phải theo sách vẫn được giữ */
+main.just :is(p,li,dd,blockquote){text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+main [class*="center" i],main [align=center]{text-align:center}main [align=right]{text-align:right}
+/* Thụt đầu dòng kiểu sách */
+main.indent p{text-indent:1.5em;margin:0 0 .18em}
+main.indent :is(h1,h2,h3,h4,h5,hr,.chapter-header,blockquote,figure,img)+p{text-indent:0}
+/* ===== Kiểu trình bày của bộ Ebook Kit (áp dụng cho EPUB dựng bằng style.css đó) ===== */
+main p.first-para,main p.no-indent{text-indent:0}
+main p.scene-break{text-indent:0;margin-top:1.4em}
+main .chapter-header{margin:1.6em 0 1.4em;padding-bottom:.9em;border-bottom:1px solid var(--mute);text-align:center}
+main .chapter-num{display:block;font-family:var(--ffh);font-size:.82em;font-weight:600;letter-spacing:.22em;text-transform:uppercase;margin-bottom:.4em;opacity:.8}
+main h1.chapter-title{font-family:var(--ffh);font-size:1.45em;font-weight:700;line-height:1.3;margin:0;text-align:center}
+main p.center-ornament{text-indent:0;text-align:center;margin:1.1em 0;font-family:var(--ffh);font-size:.85em;letter-spacing:.35em;opacity:.7}
+main .lead-words,main p.lead-tagline{font-family:var(--ffh);font-weight:600;font-size:.92em;letter-spacing:.04em}
+main p.lead-tagline{text-indent:0;margin:.9em 0 .3em}
+main h2.time-stamp,main p.time-stamp{font-family:var(--ffh);font-size:.92em;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-indent:0;text-align:left;margin:1.5em 0 .5em}
+main .part-wrapper{margin:12vh 0 8vh;padding:2.2em 1.2em;border-top:2px solid var(--mute);border-bottom:2px solid var(--mute);text-align:center}
+main .part-label{display:block;font-family:var(--ffh);font-size:.85em;font-weight:600;letter-spacing:.28em;text-transform:uppercase;margin-bottom:.6em;opacity:.78}
+main h1.part-title{font-family:var(--ffh);font-size:2.1em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:.2em 0 .4em;line-height:1.2}
+main .part-ornament{display:block;letter-spacing:.3em;margin-top:.6em;opacity:.7}
+main .part-subtitle{margin-top:1.2em;text-indent:0;text-align:center;font-style:italic;font-size:.92em;line-height:1.55;opacity:.88}
+main .card-wrapper{margin:1.8em 0;padding:1.6em 1.2em;border:1px solid var(--mute);text-align:center}
+main .card-series{font-family:var(--ffh);font-size:.78em;font-weight:600;letter-spacing:.2em;text-transform:uppercase;text-indent:0;text-align:center;margin-bottom:.8em;opacity:.8}
+main h1.card-title{font-family:var(--ffh);font-size:2em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:.2em 0;line-height:1.2}
+main .card-orig-title{font-style:italic;font-size:.95em;text-indent:0;text-align:center;margin:.2em 0 1.2em;opacity:.85}
+main .card-author{font-family:var(--ffh);font-size:1.15em;font-weight:600;letter-spacing:.14em;text-transform:uppercase;text-indent:0;text-align:center;margin:1em 0}
+main .card-divider{width:45%;margin:1.1em auto;border:0;border-top:1px solid var(--mute)}
+main .card-meta{font-size:.86em;line-height:1.6;text-indent:0;text-align:center;margin:.35em 0}
+main .card-quote{margin-top:1.2em;padding-top:1em;border-top:1px solid var(--line);font-style:italic;font-size:.88em;line-height:1.55;text-indent:0;text-align:center}
+main h1.section-heading,main h2.section-heading{font-family:var(--ffh);font-size:1.25em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:center;margin:1.4em 0 1em;padding-bottom:.5em;border-bottom:1px solid var(--mute)}
+main ul.works-list{list-style:none;margin:.8em 0;padding:0;text-align:center}main ul.works-list li{margin:.35em 0;font-style:italic}
+main div.extract{margin:1.2em 0 1.2em 1em;padding-left:.9em;border-left:2px solid var(--mute)}
+main p.extract-flush{text-indent:0;font-size:.94em;line-height:1.6;margin-bottom:.35em}main p.extract-indent{text-indent:1.2em;font-size:.94em;line-height:1.6;margin-bottom:.35em}
+main p.poetry-line{text-indent:0;font-style:italic;font-size:.95em;line-height:1.55;margin-bottom:.2em;text-align:left}main p.poetry-line.stanza-start{margin-top:1em}
+main p.extract-source{text-indent:0;text-align:right;font-family:var(--ffh);font-size:.78em;font-weight:600;letter-spacing:.08em;margin:.5em 0 0;opacity:.8}
+main div.extract.epigraph{margin:1.6em 1.4em;padding-left:0;border-left:0;text-align:center}main div.extract.epigraph p{text-indent:0;text-align:center;font-style:italic}
+main .copyright-box{margin-top:1.5em;font-size:.86em;line-height:1.55}main p.copyright-line{text-indent:0;text-align:center;margin-bottom:.35em;font-size:.92em}
+main a.noteref{font-family:var(--ffh);font-size:.75em;font-weight:600;vertical-align:super;line-height:0;text-decoration:none;color:inherit;margin-left:.1em}
+main .footnotes-section{margin-top:2.2em;padding-top:.8em;border-top:1px solid var(--mute);font-size:.86em;line-height:1.5}
+main aside.footnote{margin:.45em 0}main aside.footnote p{text-indent:0;margin:0;font-size:.95em;line-height:1.5}
+main a.fn-back{font-family:var(--ffh);font-weight:600;text-decoration:none;color:inherit;margin-right:.35em}
+main .small-caps{font-variant:small-caps;font-size:.9em}
 main img{max-width:100%;height:auto;display:block;margin:1em auto}
 main a{color:var(--link)}
 main blockquote{margin:1em 0;padding-left:1em;border-left:3px solid var(--line);color:var(--mute)}
@@ -47,7 +97,9 @@ main hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
 #set{left:0;right:0;bottom:0;border-radius:18px 18px 0 0;padding:16px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.25)}
 #set .row{display:flex;align-items:center;gap:8px;margin:10px 0}
 #set .row>span{width:86px;font-size:14px;color:var(--mute)}
-#set .row button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;font-size:15px}
+#set .row button{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;font-size:14px;padding:0 4px}
+#set{max-height:82vh;overflow:auto;-webkit-overflow-scrolling:touch}
+#set .hint{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
 #set .row button.on{background:var(--bar);border-color:var(--bar);color:#fff}
 #load{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 #load .bar2{width:min(260px,70vw);height:6px;background:var(--line);border-radius:3px;overflow:hidden}
@@ -75,7 +127,11 @@ main hr{border:0;border-top:1px solid var(--line);margin:1.5em 0}
 <nav class="sheet" id="toc" aria-label="Mục lục"></nav>
 <section class="sheet" id="set" aria-label="Cài đặt đọc">
   <div class="row"><span>Cỡ chữ</span><button type="button" data-fs="-1">A −</button><button type="button" data-fs="1">A +</button></div>
-  <div class="row"><span>Phông chữ</span><button type="button" data-ff="serif">Có chân</button><button type="button" data-ff="sans">Không chân</button></div>
+  <div class="row"><span>Phông chữ</span><button type="button" data-ff="noto" style="font-family:'Noto Serif',Georgia,serif">Noto Serif</button><button type="button" data-ff="sys" style="font-family:Georgia,serif">Georgia</button><button type="button" data-ff="sans" style="font-family:system-ui,sans-serif">Không chân</button></div>
+  <div class="row"><span>Căn lề</span><button type="button" data-just="1">Đều 2 bên</button><button type="button" data-just="0">Căn trái</button></div>
+  <div class="row"><span>Đoạn văn</span><button type="button" data-para="indent">Thụt đầu dòng</button><button type="button" data-para="space">Cách dòng</button></div>
+  <div class="row" id="fsRow" hidden><span>Toàn màn hình</span><button type="button" id="bfs">Bật / tắt</button></div>
+  <p class="hint" id="fsHint" hidden>Để ẩn thanh địa chỉ trên iPhone: bấm Chia sẻ → Thêm vào Màn hình chính, rồi mở sách từ biểu tượng đó. Trong Safari, thanh địa chỉ cũng tự thu gọn khi bạn cuộn xuống.</p>
   <div class="row"><span>Giãn dòng</span><button type="button" data-lh="1.5">Gọn</button><button type="button" data-lh="1.7">Vừa</button><button type="button" data-lh="1.95">Rộng</button></div>
   <div class="row"><span>Nền</span><button type="button" data-theme="light">Sáng</button><button type="button" data-theme="sepia">Sepia</button><button type="button" data-theme="dark">Tối</button></div>
 </section>
@@ -89,12 +145,18 @@ const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==
 const main=$("main"),XHTML="http://www.w3.org/1999/xhtml";
 
 /* ---------- Tùy chọn đọc ---------- */
-const prefs=Object.assign({fs:19,ff:"serif",lh:1.7,theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},store.get("reader:prefs",{}));
+const prefs=Object.assign({fs:19,ff:"noto",lh:1.7,just:true,para:"indent",theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},store.get("reader:prefs",{}));
+if(prefs.ff==="serif")prefs.ff="noto"; // giá trị cũ "có chân" nay là Noto Serif
+const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches;
+const fsEl=document.documentElement,canFs=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen),fsActive=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 function applyPrefs(){
   const r=document.documentElement;r.dataset.theme=prefs.theme;r.style.setProperty("--fs",prefs.fs+"px");r.style.setProperty("--lh",prefs.lh);
-  main.classList.toggle("sans",prefs.ff==="sans");
+  main.className="f-"+prefs.ff+(prefs.just?" just":"")+(prefs.para==="indent"?" indent":"");
   document.querySelector('meta[name=theme-color]').content=prefs.theme==="dark"?"#0e4f4c":"#1f6f6b";
   document.querySelectorAll("#set [data-ff]").forEach(b=>b.classList.toggle("on",b.dataset.ff===prefs.ff));
+  document.querySelectorAll("#set [data-just]").forEach(b=>b.classList.toggle("on",(b.dataset.just==="1")===!!prefs.just));
+  document.querySelectorAll("#set [data-para]").forEach(b=>b.classList.toggle("on",b.dataset.para===prefs.para));
+  $("fsRow").hidden=standalone||!canFs;$("fsHint").hidden=standalone||canFs;
   document.querySelectorAll("#set [data-lh]").forEach(b=>b.classList.toggle("on",+b.dataset.lh===prefs.lh));
   document.querySelectorAll("#set [data-theme]").forEach(b=>b.classList.toggle("on",b.dataset.theme===prefs.theme));
   store.set("reader:prefs",prefs);
@@ -181,6 +243,7 @@ async function parseEpub(buf){
   const opfPath=parseXml(ct).querySelector("rootfile")?.getAttribute("full-path");if(!opfPath) throw new Error("Không tìm thấy file mô tả sách (OPF).");
   const opf=parseXml(await Z.text(opfPath)),base=dirOf(opfPath);
   title=(opf.getElementsByTagNameNS("*","title")[0]||{}).textContent||"";
+  main.lang=((opf.getElementsByTagNameNS("*","language")[0]||{}).textContent||"vi").trim()||"vi";
   man={};opf.querySelectorAll("manifest > item").forEach(i=>{man[i.getAttribute("id")]={href:res(base,i.getAttribute("href")),type:i.getAttribute("media-type")||"",props:i.getAttribute("properties")||""}});
   const isDoc=m=>m&&/x?html|xml/.test(m.type)&&!/ncx/.test(m.type);
   const items=[...opf.querySelectorAll("spine > itemref")];
@@ -290,7 +353,11 @@ $("btoc").onclick=()=>{
 $("toc").onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;sheet("toc");show(+b.dataset.i,b.dataset.a?safeDec(b.dataset.a):"")};
 $("bset").onclick=()=>sheet("set");
 $("set").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.fs)prefs.fs=Math.max(14,Math.min(30,prefs.fs+ +d.fs));if(d.ff)prefs.ff=d.ff;if(d.lh)prefs.lh=+d.lh;if(d.theme)prefs.theme=d.theme;applyPrefs()};
+  if(b.id==="bfs"){try{fsActive()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl)}catch(x){}return}
+  const a=spine.length?anchorNow():null; // đổi cỡ chữ/phông thì giữ nguyên đoạn đang đọc
+  if(d.fs)prefs.fs=Math.max(14,Math.min(30,prefs.fs+ +d.fs));if(d.ff)prefs.ff=d.ff;if(d.lh)prefs.lh=+d.lh;if(d.theme)prefs.theme=d.theme;
+  if(d.just!=null)prefs.just=d.just==="1";if(d.para)prefs.para=d.para;
+  applyPrefs();if(a&&(d.fs||d.ff||d.lh||d.just!=null||d.para)){alignTo(a);(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>alignTo(a))}};
 $("prev").onclick=()=>step(-1);$("nxt").onclick=()=>step(1);
 main.addEventListener("click",e=>{
   const nb=e.target.closest("[data-step]");if(nb){step(1);return}
@@ -319,6 +386,7 @@ function fail(msg,rec){
     const pos=store.get("reader:pos:"+ID,null);
     const ok=pos&&pos.c<spine.length;await show(ok?pos.c:0,"",ok?pos.f:0,ok&&typeof pos.b==="number"?{b:pos.b,o:pos.o||0}:null);
     $("load").remove();
+    setTimeout(()=>{if(!moved)document.body.classList.add("hide")},2800); // nếu bạn chưa chạm vào màn hình, ẩn thanh để rộng chỗ đọc
   }catch(e){fail(e.message||String(e),rec)}
 })();
 })();
