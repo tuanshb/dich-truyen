@@ -234,6 +234,10 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .tb-list{max-height:min(50vh,420px);overflow:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 6px}
 .site-header h1 a{border:0;padding:0;min-height:44px;gap:0;border-radius:0;background:none;color:#fff;font:inherit}.site-header h1 a:hover{background:none}
 @media (prefers-reduced-motion:reduce){.tb-panel,.tb-toggle .chev{transition:none}}
+.tag.rbtn{background:#1f6f6b;color:#fff;border:0;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;cursor:pointer}
+.tag.rbtn:hover{filter:brightness(1.1)}
+.tag.rbtn.done{background:none;color:#1f6f6b;box-shadow:inset 0 0 0 1.5px #1f6f6b}
+.tag.rbtn.off{background:var(--chip);color:var(--mute);font-weight:500}
 </style>
 </head>
 <body>
@@ -598,7 +602,7 @@ function card(b){
       ${progHtml(b)}
     </div></div>
     <div class="tags">${(b.genres||[]).map(g=>`<button type="button" class="tag" data-tag="${esc(fold(g).trim())}">${esc(g)}</button>`).join("")}
-      ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}<span class="tag ok">${esc(b.status)}</span>${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
+      ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}${readBtn(b)}${b.status&&b.status!=="Hoàn thành"?`<span class="tag ok">${esc(b.status)}</span>`:""}${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
     <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
     <div class="foot"><span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>
       ${state.admin?`<label class="sel"><input type="checkbox" data-sel="${b.id}" ${state.sel.has(b.id)?"checked":""}>Chọn</label>`:""}</div>
@@ -750,6 +754,7 @@ app.addEventListener("click",e=>{
   if(e.target.closest("[data-viewsw]")){state.view=state.view==="authors"?"books":"authors";state.page=1;renderList()}
   if(e.target.closest("[data-fav]")){state.fav=!state.fav;state.page=1;renderList()}
   if(e.target.closest("[data-rd]")){state.rd=!state.rd;state.page=1;renderList()}
+  if(e.target.closest("[data-noread]"))toast("Đọc trực tuyến hiện chỉ hỗ trợ EPUB. Hãy tải sách về để đọc.",false);
 });
 app.addEventListener("input",e=>{
   if(e.target.id==="q"){state.q=e.target.value;state.page=1;const pos=e.target.selectionStart;renderList();const q=document.getElementById("q");q.focus();q.setSelectionRange(pos,pos)}
@@ -1313,6 +1318,10 @@ const isReading=b=>!!rinfo(b)&&!isDone(b);
 const pctTxt=p=>p>0&&p<1?"<1":String(Math.round(p));
 function progHtml(b){const v=rinfo(b);if(!v)return"";const p=rpct(b),done=isDone(b);
   return `<div class="rp ${done?"done":""}"><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p||0)}" aria-label="Tiến độ đọc"><i style="width:${p||0}%"></i></div><span class="ptxt">${done?"Đã đọc xong":"Đang đọc"}${p!==null?" · "+pctTxt(p)+"%":""}</span></div>`}
+function readBtn(b){ // Đọc ngay (chưa mở) / Đọc tiếp (đang đọc dở) / Mở lại (đã đọc xong) → mở thẳng trình đọc
+  if(b.format!=="EPUB")return `<button type="button" class="tag rbtn off" data-noread aria-disabled="true" title="Đọc trực tuyến hiện chỉ hỗ trợ EPUB">▷ Đọc ngay</button>`;
+  const done=isDone(b),lab=!rinfo(b)?"▷ Đọc ngay":done?"↻ Mở lại":"▷ Đọc tiếp";
+  return `<a class="tag rbtn ${done?"done":""}" href="reader.html?id=${encodeURIComponent(b.id)}" aria-label="${esc(lab.slice(2))}: ${esc(b.title)}">${lab}</a>`}
 const readLabel=b=>{const v=rinfo(b),p=rpct(b);return !v?"▷ Bắt đầu đọc":isDone(b)?"▷ Mở lại (đã đọc xong)":"▷ Đọc tiếp"+(p!==null?" · "+pctTxt(p)+"%":"")};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){RM=readMap();if(books.length&&!typing())rerender()}});
 addEventListener("pageshow",e=>{if(e.persisted){RM=readMap();if(books.length)rerender()}});
