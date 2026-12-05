@@ -238,6 +238,25 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .tag.rbtn:hover{filter:brightness(1.1)}
 .tag.rbtn.done{background:none;color:#1f6f6b;box-shadow:inset 0 0 0 1.5px #1f6f6b}
 .tag.rbtn.off{background:var(--chip);color:var(--mute);font-weight:500}
+/* ===== Thẻ sách gọn: 5–6 sách mỗi màn hình điện thoại ===== */
+.grid.bk{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:8px}
+.card.c2{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:0 10px;padding:10px 12px;border-radius:14px}
+.card.c2.picked{border-color:#1f6f6b;box-shadow:inset 0 0 0 1px #1f6f6b}
+.card.c2 .cwrap{position:relative}
+.card.c2 .cv{width:58px;height:80px;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.22);font-size:8px;padding:4px}
+.card.c2 .cbody{min-width:0}
+.card.c2 .crow1{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card.c2 h3{margin:0;flex:1;min-width:0;font-size:15.5px;line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.card.c2 .tl{color:inherit;text-decoration:none}
+.card.c2 .rbtn{flex:none;white-space:nowrap;font-size:13px;min-height:32px;padding:0 11px;border-radius:8px}
+.card.c2 .cmeta{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:13px;color:var(--mute);white-space:nowrap;min-width:0}
+.card.c2 .cmeta>*{flex:none}.card.c2 .cmeta>.cauth{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.card.c2 .sep{opacity:.55}.card.c2 .cfv{color:#c0392b}
+.card.c2 .cdl{color:#1f6f6b;font-weight:600;text-decoration:none}
+.card.c2 .desc{margin:4px 0 0;font-size:13px;line-height:1.4;-webkit-line-clamp:2}
+.card.c2 .rp{display:flex;align-items:center;gap:8px;margin:6px 0 0}.card.c2 .rp .pbar{flex:1;height:4px}.card.c2 .rp .ptxt{margin:0;font-size:11.5px;flex:none}
+.card.c2 .csel{position:absolute;top:-7px;left:-7px;z-index:2;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,.3);margin:0}
+.card.c2 .csel input{width:19px;height:19px;margin:0}
 </style>
 </head>
 <body>
@@ -589,23 +608,26 @@ function renderList(){
   </div>
   ${!items.length?`<div class="empty">${state.rd?"Chưa có sách nào đang đọc khớp bộ lọc. Bấm “Bắt đầu đọc” ở trang chi tiết để bắt đầu.":state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
    :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
-   :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid">${items.map(card).join("")}</div>`}
+   :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid bk">${items.map(card).join("")}</div>`}
   ${pages>1?`<nav class="pager" aria-label="Chuyển trang"><button class="chip" data-page="1" aria-label="Trang đầu tiên" ${state.page===1?"disabled":""}>Đầu</button><button class="chip" data-page="${state.page-1}" aria-label="Trang trước" ${state.page===1?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><select id="pgsel" aria-label="Chọn trang">${Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===state.page?"selected":""}>${i+1} / ${pages}</option>`).join("")}</select><button class="chip" data-page="${state.page+1}" aria-label="Trang sau" ${state.page===pages?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="chip" data-page="${pages}" aria-label="Trang cuối" ${state.page===pages?"disabled":""}>Cuối</button></nav>`:""}`;
 }
-function card(b){
-  const sc=score(b);
-  return `<article class="card">
-    <div class="top"><a class="cvlink" href="#/book/${b.id}" aria-label="Mở chi tiết: ${esc(b.title)}">${cover(b)}</a><div>
-      <h3><a class="tl" href="#/book/${b.id}">${esc(b.title)}</a></h3>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)}</a>`).join(", ")}</div>
-      ${state.admin?`<a class="btn dl" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải về</a>`:""}
-      ${sc?`<div class="rate"><span class="stars">${stars(sc.score)}</span><b>${sc.score}</b><span class="au">(${esc(sc.count)})</span></div>`:""}
+function card(b){ // thẻ gọn: bìa nhỏ | [tên sách + nút đọc] / [tác giả • số chương] / [mô tả 2 dòng]
+  const meta=[
+    `<span class="cauth">${authorsOf(b).map(n=>`<a class="alink" href="#/author/${akey(n)}">${esc(n)}</a>`).join(", ")}</span>`,
+    `<span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>`,
+    favs.books.has(b.id)?`<span class="cfv" title="Yêu thích" aria-label="Yêu thích">♥</span>`:"",
+    b.bilingual?`<span>Song ngữ</span>`:"",
+    b.status&&b.status!=="Hoàn thành"?`<span>${esc(b.status)}</span>`:"",
+    state.admin?`<a class="cdl" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải về</a>`:""
+  ].filter(Boolean).join('<span class="sep">•</span>');
+  return `<article class="card c2 ${state.admin&&state.sel.has(b.id)?"picked":""}">
+    <div class="cwrap"><a class="cvlink" href="#/book/${b.id}" aria-label="Mở chi tiết: ${esc(b.title)}">${cover(b)}</a>${state.admin?`<label class="csel" aria-label="Chọn sách"><input type="checkbox" data-sel="${b.id}" ${state.sel.has(b.id)?"checked":""}></label>`:""}</div>
+    <div class="cbody">
+      <div class="crow1"><h3><a class="tl" href="#/book/${b.id}">${esc(b.title)}</a></h3>${readBtn(b)}</div>
+      <div class="cmeta">${meta}</div>
+      <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
       ${progHtml(b)}
-    </div></div>
-    <div class="tags">${(b.genres||[]).map(g=>`<button type="button" class="tag" data-tag="${esc(fold(g).trim())}">${esc(g)}</button>`).join("")}
-      ${favs.books.has(b.id)?`<span class="tag fv">♥</span>`:""}${readBtn(b)}${b.status&&b.status!=="Hoàn thành"?`<span class="tag ok">${esc(b.status)}</span>`:""}${b.bilingual?`<span class="tag ai">Song Ngữ</span>`:""}</div>
-    <p class="desc">${b.desc?`“${esc(b.desc)}”`:"Chưa có mô tả cho cuốn sách này."}</p>
-    <div class="foot"><span>📖 ${b.chapters?b.chapters+" chương":esc(b.format)}</span>
-      ${state.admin?`<label class="sel"><input type="checkbox" data-sel="${b.id}" ${state.sel.has(b.id)?"checked":""}>Chọn</label>`:""}</div>
+    </div>
   </article>`;
 }
 
@@ -997,7 +1019,7 @@ document.getElementById("dbxBtn").onclick=()=>{
 state.sel=new Set();
 const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Chọn tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm" id="selEdit" ${state.sel.size?"":"disabled"}>✎ Sửa hàng loạt</button><button type="button" class="btn danger" id="selDel" ${state.sel.size?"":"disabled"}>🗑 Xóa</button></div>`;
 function updSel(){const n=document.getElementById("selN");if(n)n.textContent=state.sel.size;const b=document.getElementById("selEdit");if(b)b.disabled=!state.sel.size;const d=document.getElementById("selDel");if(d)d.disabled=!state.sel.size}
-app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);updSel()});
+app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);const cd=e.target.closest(".card");if(cd)cd.classList.toggle("picked",e.target.checked);updSel()});
 app.addEventListener("click",e=>{
   if(e.target.closest("#selAll")){(state.vis||[]).forEach(id=>state.sel.add(id));rerender()}
   else if(e.target.closest("#selNone")){state.sel.clear();rerender()}
