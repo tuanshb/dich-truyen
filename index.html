@@ -257,6 +257,8 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .card.c2 .rp{display:flex;align-items:center;gap:8px;margin:6px 0 0}.card.c2 .rp .pbar{flex:1;height:4px}.card.c2 .rp .ptxt{margin:0;font-size:11.5px;flex:none}
 .card.c2 .csel{position:absolute;top:-7px;left:-7px;z-index:2;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,.3);margin:0}
 .card.c2 .csel input{width:19px;height:19px;margin:0}
+.lhead .more{font-size:14px;font-weight:600;color:#1f6f6b;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;min-height:36px;padding:0 0 0 12px}
+.lhead .more:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -654,7 +656,7 @@ function renderDetail(id,busy){
         <a class="btn" href="${esc(b.downloadUrl||"#")}" rel="noopener" ${b.downloadUrl?"":'aria-disabled="true"'}>⬇ Tải sách về</a><button class="btn" id="editb">✎ Sửa tác giả / thể loại</button><button class="btn danger" id="delb">🗑 Xóa sách</button>`:""}</div>
     </div></div></section>
   <section class="panel sec"><h3>📝 Giới thiệu &amp; Lời tựa</h3>${b.desc?`<blockquote class="quote">“${esc(b.desc)}”</blockquote>`:`<p>Chưa có mô tả. Bấm “Chi tiết hơn” để bổ sung.</p>`}</section>
-  <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>${slider("Các sách cùng tác giả",sameAuthor(b))}${slider("Các sách cùng thẻ",sameGenre(b))}`;
+  <div id="ai">${busy?`<section class="panel"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk"></div><div class="sk" style="width:70%"></div></section>`:aiSection(b)}</div>${slider("Các sách cùng tác giả",sameAuthor(b),authorMore(b))}${slider("Các sách cùng thẻ",sameGenre(b),tagMore(b))}`;
   document.getElementById("favb").onclick=()=>{toggleFav("books",b.id);rerender()};
   const mb=document.getElementById("more"); if(mb) mb.onclick=()=>{ if(b.enrich&&!confirm("Cập nhật thông tin mới nhất bằng AI?\nViệc này dùng 1 lượt gọi AI và ghi đè dữ liệu hiện có.")) return; enrich(b,true); };
 }
@@ -667,7 +669,13 @@ function applyOv(){let ch=false;const same=(x,y)=>fold((x||[]).slice().sort().jo
   if(ch)store.set("ov:local",OV)}
 const sameAuthor=b=>{const ks=new Set(authorsOf(b).map(akey));return books.filter(x=>x.id!==b.id&&authorsOf(x).some(n=>ks.has(akey(n))))};
 const sameGenre=b=>{const g=new Set((b.genres||[]).map(x=>fold(x).trim())),sh=x=>(x.genres||[]).filter(v=>g.has(fold(v).trim())).length;return books.filter(x=>x.id!==b.id&&sh(x)>0).sort((p,q)=>sh(q)-sh(p))};
-function slider(t,list){return list.length?`<section class="panel sec"><div class="lhead"><h3>${t}</h3><span>${list.length} cuốn</span></div><div class="hs">${list.map(x=>`<a class="hc" href="#/book/${x.id}">${cover(x)}<span>${esc(x.title)}</span></a>`).join("")}</div></section>`:""}
+function authorMore(b){ // → trang tác giả (danh sách dọc các sách của tác giả đó)
+  const n=authorsOf(b)[0];if(!n)return "";const k=akey(n),c=books.filter(x=>authorsOf(x).some(a=>akey(a)===k)).length;
+  return `<a class="more" href="#/author/${k}" aria-label="Xem tất cả ${c} sách của ${esc(n)}">${c} cuốn ›</a>`}
+function tagMore(b){ // → trang chủ, lọc theo các thẻ của sách này (sách có ít nhất một thẻ trùng)
+  const ks=[...new Set((b.genres||[]).map(g=>fold(g).trim()).filter(Boolean))];if(!ks.length)return "";const c=sameGenre(b).length+1;
+  return `<a class="more" href="#/" data-tagset="${esc(ks.join("|"))}" aria-label="Xem tất cả ${c} sách cùng thẻ">${c} cuốn ›</a>`}
+function slider(t,list,more){return list.length?`<section class="panel sec"><div class="lhead"><h3>${t}</h3>${more||`<span>${list.length} cuốn</span>`}</div><div class="hs">${list.map(x=>`<a class="hc" href="#/book/${x.id}">${cover(x)}<span>${esc(x.title)}</span></a>`).join("")}</div></section>`:""}
 function bindSug(id,sep,joiner,pool){const i=document.getElementById(id),box=document.querySelector('.sug[data-for="'+id+'"]');
   const upd=()=>{const parts=i.value.split(sep),cur=fold(parts[parts.length-1].trim()),have=new Set(parts.slice(0,-1).map(x=>fold(x.trim())));
     box.innerHTML=pool().filter(v=>!have.has(fold(v))&&fold(v)!==cur&&(!cur||fold(v).includes(cur))).slice(0,8).map(v=>`<button type="button" class="chip" data-v="${esc(v)}">${esc(v)}</button>`).join("")};
@@ -769,7 +777,7 @@ function rerender(){
 function route(){ window.scrollTo(0,0); rerender(); }
 app.addEventListener("click",e=>{
   const c=e.target.closest("[data-cat]"),p=e.target.closest("[data-page]");
-  const tg=e.target.closest("[data-tag],[data-tclear],[data-tmode],[data-topen]");if(tg)tagClick(tg);
+  const tg=e.target.closest("[data-tag],[data-tclear],[data-tmode],[data-topen],[data-tagset]");if(tg)tagClick(tg);
   if(p){state.page=+p.dataset.page;renderList();window.scrollTo(0,0)}
 });
 app.addEventListener("click",e=>{
@@ -1200,6 +1208,8 @@ function tagBar(){ // mặc định thu gọn: chỉ có thanh "Thẻ (n) ⌄"; 
     </div></div></section>`;
 }
 function tagClick(t){
+  if(t.dataset.tagset!=null){ // từ trang chi tiết sách: hiện danh sách dọc các sách có thẻ này (liên kết href="#/" sẽ chuyển trang)
+    state.tags=new Set(t.dataset.tagset.split("|").filter(Boolean));state.tmode="any";state.q="";state.fav=false;state.rd=false;state.page=1;state.view="books";return}
   if(t.dataset.tag!=null){const k=t.dataset.tag,onList=!/^#\/(book|author|dups)/.test(location.hash);
     if(!onList){state.tags=new Set([k]);state.page=1;state.view="books";location.hash="#/";return}
     state.tags.has(k)?state.tags.delete(k):state.tags.add(k);state.page=1;renderList();return}
