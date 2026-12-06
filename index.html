@@ -259,15 +259,111 @@ button.tag{border:0;font:inherit;font-size:inherit;cursor:pointer}
 .card.c2 .csel input{width:19px;height:19px;margin:0}
 .lhead .more{font-size:14px;font-weight:600;color:#1f6f6b;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;min-height:36px;padding:0 0 0 12px}
 .lhead .more:hover{text-decoration:underline}
+/* ===== Khung cố định: tiêu đề + bộ lọc (hiện ở mọi màn hình thư viện; trang đọc sách là trang riêng nên không có khung này) ===== */
+html{scroll-padding-top:var(--fh,0px)}
+.frame{position:-webkit-sticky;position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid transparent;transition:border-color .2s,box-shadow .2s}
+.frame.scrolled{border-bottom-color:var(--line);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.hact{display:flex;align-items:center;gap:8px;flex:none}
+.site-header h1{min-width:0;white-space:nowrap}
+.ibtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:none;color:#fff;padding:0;display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none;cursor:pointer}
+.ibtn:hover{background:rgba(255,255,255,.15)}.ibtn:disabled{cursor:progress}
+@keyframes rot{to{transform:rotate(360deg)}}
+.ibtn.spin svg{animation:rot 1s linear infinite}
+.ibtn.admin::after{content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;border-radius:50%;background:#7ee2b8;border:2px solid #1f6f6b}
+.ctl{display:flex;flex-direction:column;gap:4px;max-width:1120px;margin:0 auto;padding:6px 14px}
+body:not([data-view=list]) .ctl{display:none}
+.r2,.r4{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.r2 .sw{min-height:40px;padding-top:0;padding-bottom:0}
+.qf{display:flex;gap:8px;flex:none}
+.ib2{width:40px;height:40px;border-radius:50%;border:0;background:var(--chip);color:#444;font-size:19px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ib2[hidden]{display:none}
+.ib2.fav.on{background:#c0392b;color:#fff}.ib2.rd.on{background:#1f6f6b}
+.r3{display:flex;align-items:center;gap:8px}
+.r3 input[type=search]{flex:1 1 auto;min-width:0;width:auto;min-height:42px;border-radius:12px}
+.tagctl{flex:none;width:auto;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:6px;position:relative;white-space:nowrap;cursor:pointer}
+.tagctl .chev{transition:transform .2s}.tagctl[aria-expanded=true] .chev{transform:rotate(180deg)}
+.tagctl.has{border-color:#1f6f6b}
+.tagctl .bdg{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;border-radius:10px;background:#1f6f6b;color:#fff;font-size:12px;line-height:20px;text-align:center;padding:0 5px}
+.tagctl .bdg[hidden]{display:none}
+.r4{font-size:13px;color:var(--mute)}.r4 b{color:var(--ink)}.r4 #cnt{min-width:0}
+.r4 select{flex:none;min-height:36px;border-radius:10px;padding:4px 10px}
+.tagpanel{position:absolute;left:10px;right:10px;top:100%;max-width:720px;margin:4px auto 0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:10px 12px 12px;opacity:0;transform:translateY(-6px);transition:opacity .18s,transform .18s}
+.tagpanel.open{opacity:1;transform:none}
+.tagpanel[hidden]{display:none}
+.tagpanel .tb-tools{padding-top:0}
+.tchip[hidden]{display:none}
+.wrap{padding-top:10px}
+.brow.picked{border-color:#1f6f6b;box-shadow:inset 0 0 0 1px #1f6f6b}
+.brow .csel2{flex:none;display:flex;align-items:center}.brow .csel2 input{width:22px;height:22px;margin:0}
+.brow .rbtn{flex:none}
+/* thanh chọn nhiều: gọn trên một hàng, nằm ngay dưới khung cố định */
+.selbar{top:calc(var(--fh,0px) + 6px);flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 8px;scrollbar-width:none}
+.selbar::-webkit-scrollbar{display:none}
+.selbar span{white-space:nowrap}
+.selbar .btn{min-height:38px;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}
+.selbar .btn.ico{min-width:40px;padding:0;font-size:16px}
+/* bảng Cài đặt */
+.modal.sb{align-items:flex-end;padding:0}
+.modal.sb .mbox{max-width:480px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow:auto}
+.setHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.setHead h3{margin:0}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.setRow small{display:block;color:var(--mute);font-size:12.5px;line-height:1.35;margin-top:2px}
+#adminTools h4{margin:14px 0 8px;font-size:13px;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.tools2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tools2 .btn,.tools2 #exportBtn{width:100%;min-height:44px;padding:0 8px;font-size:14px}
+.tools2 .btn[hidden]{display:none}
+@media(min-width:700px){.modal.sb{align-items:center;padding:20px}.modal.sb .mbox{border-radius:16px}}
+@media(max-width:400px){.site-header{padding-left:12px;padding-right:12px}.hact{gap:6px}.hlink{padding:0 10px!important;font-size:14px!important}.ctl{padding-left:12px;padding-right:12px}}
+@media(prefers-reduced-motion:reduce){.ibtn.spin svg{animation:none}.tagpanel,.tagctl .chev,.frame{transition:none}}
 </style>
 </head>
-<body>
+<body data-view="list">
+<div class="frame" id="frame">
 <header class="site-header">
   <h1><a href="index.html#/" id="brand">Thư viện</a></h1>
-  <a href="dich-truyen.html">✍ Dịch truyện</a>
+  <div class="hact">
+    <a class="hlink" href="dich-truyen.html">✍ Dịch truyện</a>
+    <button type="button" class="ibtn" id="refBtn" aria-label="Làm mới" title="Làm mới: đồng bộ lại thư viện từ Dropbox"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><polyline points="20 4 20 8.5 15.5 8.5"/></svg></button>
+    <button type="button" class="ibtn" id="setBtn" aria-label="Cài đặt" title="Cài đặt"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19.08,9.84 21.65,10.30 21.65,13.70 19.08,14.16 18.53,15.47 20.03,17.62 17.62,20.03 15.47,18.53 14.16,19.08 13.70,21.65 10.30,21.65 9.84,19.08 8.53,18.53 6.38,20.03 3.97,17.62 5.47,15.47 4.92,14.16 2.35,13.70 2.35,10.30 4.92,9.84 5.47,8.53 3.97,6.38 6.38,3.97 8.53,5.47 9.84,4.92 10.30,2.35 13.70,2.35 14.16,4.92 15.47,5.47 17.62,3.97 20.03,6.38 18.53,8.53"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
 </header>
-<div class="modebar"><button type="button" class="btn" id="refBtn" title="Đồng bộ lại thư viện từ Dropbox">↻ Làm mới</button><button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button><button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button><button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button><button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button><button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button><button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+<div class="ctl" id="ctl">
+  <div class="r2">
+    <button type="button" class="sw" id="viewsw" role="switch" aria-checked="false" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button>
+    <div class="qf">
+      <button type="button" class="ib2 fav" id="favBtn" data-fav aria-pressed="false" aria-label="Yêu thích" title="Yêu thích"><span aria-hidden="true">♥</span></button>
+      <button type="button" class="ib2 rd" id="rdBtn" data-rd aria-pressed="false" aria-label="Đang đọc" title="Đang đọc"><span aria-hidden="true">📖</span></button>
+    </div>
+  </div>
+  <div class="r3">
+    <input type="search" id="q" placeholder="Tìm tên sách, tác giả…" aria-label="Tìm kiếm" autocomplete="off">
+    <button type="button" class="tagctl" id="tagBtn" data-topen aria-expanded="false" aria-controls="tagPanel" aria-label="Lọc theo thẻ"><span id="tagLab">Thẻ</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="bdg" id="tagBdg" hidden></span></button>
+  </div>
+  <div class="r4"><span id="cnt"></span><select id="sort" aria-label="Sắp xếp"></select></div>
+</div>
+<div class="tagpanel" id="tagPanel" hidden role="dialog" aria-label="Lọc theo thẻ">
+  <div class="tb-tools"><button type="button" class="tchip ghost" data-tclear hidden>✕ Bỏ chọn</button><button type="button" class="tchip ghost" data-tmode hidden>Có đủ mọi thẻ</button><input type="search" id="tagq" placeholder="Lọc thẻ…" autocomplete="off" aria-label="Lọc thẻ"></div>
+  <div class="tb-list"></div>
+</div>
+</div>
 <main class="wrap" id="app"></main>
+<div class="modal sb" id="setm" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="mbox">
+    <div class="setHead"><h3 id="setTitle">Cài đặt</h3><button type="button" class="ib2" id="setClose" aria-label="Đóng">✕</button></div>
+    <div class="setRow"><div><b>Chế độ</b><small>Quản trị cần nhập mã để mở khóa chỉnh sửa, xóa và đồng bộ.</small></div>
+      <button type="button" class="sw" id="adminSw" role="switch" aria-checked="false" aria-label="Chế độ Quản trị"><span class="l">Khách</span><span class="swb"><i></i></span><span class="r">Quản trị</span></button></div>
+    <div id="adminTools" hidden>
+      <h4>Công cụ quản trị</h4>
+      <div class="tools2">
+        <button type="button" class="btn" id="ghBtn" hidden title="Kết nối GitHub để lưu dữ liệu làm giàu vào repo">🔗 GitHub</button>
+        <button type="button" class="btn" id="dbxBtn" hidden title="Ghi thông tin trực tiếp vào metadata EPUB trên Dropbox">☁ Dropbox</button>
+        <button type="button" class="btn" id="aiBtn" hidden title="Model/key riêng cho Chi tiết hơn">⚙ AI</button>
+        <button type="button" class="btn" id="dupBtn" hidden>🔍 Kiểm tra trùng lặp</button>
+        <button type="button" class="btn" id="exportBtn" hidden title="Tải enrichment.json để đưa vào thư mục data/ của repo">⬇ Xuất dữ liệu làm giàu</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <form class="mbox" id="mform" autocomplete="off">
     <h3 id="mtitle">Chế độ quản trị</h3>
@@ -597,17 +693,9 @@ function renderList(){
   state.page=Math.min(state.page,pages);
   const from=(state.page-1)*size,items=all.slice(from,from+size),cur=A?state.aSort:state.sort;
   const opts=A?[["count","Nhiều sách nhất"],["az","Tên A-Z"]]:[["new","Mới nhất"],["az","Tên A-Z"],["au","Tác giả A-Z"],["rate","Đánh giá cao"]];
+  syncFrame({A,all,from,n:items.length,opts,cur});
   app.innerHTML=`
   ${state.err?`<div class="err">${esc(state.err)}</div>`:""}
-  <div class="vrow"><button type="button" class="sw" role="switch" aria-checked="${A}" data-viewsw aria-label="Chuyển giữa Sách và Tác giả"><span class="l">Sách</span><span class="swb"><i></i></span><span class="r">Tác giả</span></button><button type="button" class="chip fav ${state.fav?"on":""}" data-fav aria-pressed="${state.fav}">♥ Yêu thích</button>${A?"":`<button type="button" class="chip rd ${state.rd?"on":""}" data-rd aria-pressed="${state.rd}">📖 Đang đọc <small>(${books.filter(isReading).length})</small></button>`}</div>
-  ${tagBar()}
-  <div class="toolbar">
-    <input type="search" id="q" placeholder="${A?"Tìm tên tác giả (gõ không dấu cũng được)":"Tìm tên sách, tác giả (gõ không dấu cũng được)"}" value="${esc(state.q)}" aria-label="Tìm kiếm">
-  </div>
-  <div class="bar">
-    <span>${all.length?`Hiển thị <b>${from+1} - ${from+items.length}</b> trên tổng số <b>${all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào")}</span>
-    <select id="sort" aria-label="Sắp xếp">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select>
-  </div>
   ${!items.length?`<div class="empty">${state.rd?"Chưa có sách nào đang đọc khớp bộ lọc. Bấm “Bắt đầu đọc” ở trang chi tiết để bắt đầu.":state.fav?"Chưa có mục yêu thích nào khớp bộ lọc.":"Không có mục nào khớp bộ lọc."}</div>`
    :A?`<div class="alist">${items.map(a=>`<a class="arow" href="#/author/${a.key}"><span>${esc(a.name)}</span><span class="ac">(${a.n})</span>${favs.authors.has(a.key)?`<span class="hf">♥</span>`:""}<span class="chev">›</span></a>`).join("")}</div>`
    :`${(state.vis=all.map(b=>b.id),"")}${state.admin?selBar():""}<div class="grid bk">${items.map(card).join("")}</div>`}
@@ -748,7 +836,7 @@ function renderAuthor(key,busy){
     ${e?.sources?.length?`<p class="au" style="font-size:12px">Nguồn: ${e.sources.map(srcLink).filter(Boolean).join(", ")}${e.photo?" · Ảnh: Wikipedia":""}</p>`:""}
   </section>
   <section class="panel sec"><div class="lhead"><h3>TÁC PHẨM TRONG THƯ VIỆN</h3><span>${mine.length} cuốn sách</span></div>
-    ${mine.map(b=>`<div class="brow"><a href="#/book/${b.id}">${cover(b)}</a><div class="bi"><a class="bt" href="#/book/${b.id}">${esc(b.title)}</a>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${(b.genres||[]).map(esc).join(" • ")}</div></div><a class="btn dark" href="#/book/${b.id}/read">Đọc ngay</a></div>`).join("")}
+    ${(state.vis=mine.map(x=>x.id),"")}${state.admin?selBar():""}${mine.map(b=>`<div class="brow ${state.admin&&state.sel.has(b.id)?"picked":""}">${state.admin?`<label class="csel2" aria-label="Chọn sách"><input type="checkbox" data-sel="${b.id}" ${state.sel.has(b.id)?"checked":""}></label>`:""}<a href="#/book/${b.id}">${cover(b)}</a><div class="bi"><a class="bt" href="#/book/${b.id}">${esc(b.title)}</a>${b.original?`<div class="orig">${esc(b.original)}</div>`:""}<div class="au">${(b.genres||[]).map(esc).join(" • ")}</div></div>${readBtn(b)}</div>`).join("")}
   </section>`;
   document.getElementById("afav").onclick=()=>{toggleFav("authors",key);rerender()};
   const am=document.getElementById("amore"); if(am) am.onclick=()=>{ if(e&&!confirm("Cập nhật thông tin mới nhất bằng AI?\nViệc này dùng 1 lượt gọi AI và ghi đè dữ liệu hiện có.")) return; enrichAuthor(key,name,true); };
@@ -772,6 +860,8 @@ async function enrich(b,force){
 /* ================= ROUTER & SỰ KIỆN ================= */
 function rerender(){
   const h=location.hash,a=h.match(/^#\/author\/([\w-]+)/),m=h.match(/^#\/book\/([\w-]+)/);
+  document.body.dataset.view=a?"author":m?"detail":/^#\/dups/.test(h)?"dups":"list";
+  if(document.body.dataset.view!=="list")closeTagPanel();
   if(a) renderAuthor(a[1]); else if(m) renderDetail(m[1]); else if(/^#\/dups/.test(h)) renderDups(); else renderList();
 }
 function route(){ window.scrollTo(0,0); rerender(); }
@@ -818,6 +908,7 @@ const modal=document.getElementById("modal"),codeIn=document.getElementById("cod
 let fails=0,lockUntil=0;
 function setMode(admin){
   state.admin=admin;if(!admin)state.sel.clear();
+  document.getElementById("setBtn").classList.toggle("admin",admin);document.getElementById("adminTools").hidden=!admin;
   document.getElementById("adminSw").setAttribute("aria-checked",String(admin));
   document.getElementById("exportBtn").hidden=!admin;
   document.getElementById("ghBtn").hidden=!admin;document.getElementById("aiBtn").hidden=!admin;document.getElementById("dbxBtn").hidden=!admin;document.getElementById("dupBtn").hidden=!admin;document.getElementById("dbxBtn").textContent=DBX.ok()?"☁ Dropbox ✓":"☁ Dropbox";
@@ -1025,9 +1116,9 @@ document.getElementById("dbxBtn").onclick=()=>{
 };
 /* ===== Chọn nhiều sách và sửa hàng loạt (chế độ quản trị) ===== */
 state.sel=new Set();
-const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Chọn tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm" id="selEdit" ${state.sel.size?"":"disabled"}>✎ Sửa hàng loạt</button><button type="button" class="btn danger" id="selDel" ${state.sel.size?"":"disabled"}>🗑 Xóa</button></div>`;
+const selBar=()=>`<div class="selbar" id="selbar"><span>Đã chọn <b id="selN">${state.sel.size}</b></span><button type="button" class="btn" id="selAll">Tất cả (${(state.vis||[]).length})</button><button type="button" class="btn" id="selNone">Bỏ chọn</button><button type="button" class="btn warm ico" id="selEdit" aria-label="Sửa hàng loạt" title="Sửa hàng loạt" ${state.sel.size?"":"disabled"}>✎</button><button type="button" class="btn danger ico" id="selDel" aria-label="Xóa" title="Xóa" ${state.sel.size?"":"disabled"}>🗑</button></div>`;
 function updSel(){const n=document.getElementById("selN");if(n)n.textContent=state.sel.size;const b=document.getElementById("selEdit");if(b)b.disabled=!state.sel.size;const d=document.getElementById("selDel");if(d)d.disabled=!state.sel.size}
-app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);const cd=e.target.closest(".card");if(cd)cd.classList.toggle("picked",e.target.checked);updSel()});
+app.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.sel;if(!id)return;e.target.checked?state.sel.add(id):state.sel.delete(id);const cd=e.target.closest(".card,.brow");if(cd)cd.classList.toggle("picked",e.target.checked);updSel()});
 app.addEventListener("click",e=>{
   if(e.target.closest("#selAll")){(state.vis||[]).forEach(id=>state.sel.add(id));rerender()}
   else if(e.target.closest("#selNone")){state.sel.clear();rerender()}
@@ -1215,12 +1306,7 @@ function tagClick(t){
     state.tags.has(k)?state.tags.delete(k):state.tags.add(k);state.page=1;renderList();return}
   if("tclear" in t.dataset){state.tags.clear();state.page=1}
   else if("tmode" in t.dataset){state.tmode=state.tmode==="all"?"any":"all";state.page=1}
-  else if("topen" in t.dataset){ // mở/đóng mượt, không vẽ lại cả trang
-    state.tagsOpen=!state.tagsOpen;
-    const bar=document.querySelector(".tagbar"),lst=bar&&bar.querySelector(".tb-list");
-    if(bar&&lst){if(state.tagsOpen&&!lst.childElementCount)lst.innerHTML=tagListHtml();bar.classList.toggle("open",state.tagsOpen);
-      const bt=bar.querySelector("[data-topen]");if(bt)bt.setAttribute("aria-expanded",String(state.tagsOpen));return}
-  }
+  else if("topen" in t.dataset){toggleTagPanel();return}
   renderList();
 }
 function tagPicker(hostId,init){ // danh sách thẻ theo nhãn + thẻ đang gắn có dấu ✕ + ô nhập thẻ mới
@@ -1295,7 +1381,7 @@ function adoptBooks(d,sig){
 }
 async function refreshLibrary(){
   const btn=document.getElementById("refBtn");if(btn.disabled)return;
-  const label="↻ Làm mới",busy=t=>{btn.disabled=true;btn.textContent="↻ "+t},done=()=>{btn.disabled=false;btn.textContent=label;const t=store.get("ref:last");if(t)btn.title="Lần làm mới gần nhất: "+new Date(t).toLocaleString("vi-VN")};
+  const busy=t=>{btn.disabled=true;btn.classList.add("spin");btn.title=t;btn.setAttribute("aria-label",t)},done=()=>{btn.disabled=false;btn.classList.remove("spin");const t=store.get("ref:last");btn.title=t?"Làm mới (lần gần nhất: "+new Date(t).toLocaleString("vi-VN")+")":"Làm mới";btn.setAttribute("aria-label","Làm mới")};
   const c=GH.cfg(),useGH=state.admin&&c&&c.token&&c.repo&&!API_BASE;
   try{
     busy("Đang làm mới…");let d,how;
@@ -1359,6 +1445,62 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden){RM=readMa
 addEventListener("pageshow",e=>{if(e.persisted){RM=readMap();if(books.length)rerender()}});
 document.getElementById("brand").addEventListener("click",e=>{e.preventDefault();state.view="books";state.page=1;
   if(location.hash&&location.hash!=="#/")location.hash="#/";else{renderList();window.scrollTo(0,0)}});
+/* ===== Khung cố định: đồng bộ trạng thái điều khiển, bảng Thẻ, Cài đặt ===== */
+function syncFrame(o){
+  const $=id=>document.getElementById(id),A=o.A;
+  $("viewsw").setAttribute("aria-checked",String(A));
+  const fv=$("favBtn");fv.classList.toggle("on",!!state.fav);fv.setAttribute("aria-pressed",String(!!state.fav));
+  const rd=$("rdBtn"),nrd=books.filter(isReading).length;rd.hidden=A;rd.classList.toggle("on",!!state.rd);rd.setAttribute("aria-pressed",String(!!state.rd));
+  rd.setAttribute("aria-label","Đang đọc ("+nrd+")");rd.title="Đang đọc ("+nrd+")";
+  const q=$("q");if(document.activeElement!==q&&q.value!==state.q)q.value=state.q;
+  q.placeholder=A?"Tìm tên tác giả…":"Tìm tên sách, tác giả…";
+  $("tagLab").textContent="Thẻ ("+tagStats().length+")";
+  $("tagBtn").classList.toggle("has",state.tags.size>0);$("tagBdg").hidden=!state.tags.size;$("tagBdg").textContent=state.tags.size;
+  $("cnt").innerHTML=o.all.length?`Hiển thị <b>${o.from+1} - ${o.from+o.n}</b> trên tổng số <b>${o.all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào");
+  $("sort").innerHTML=o.opts.map(([v,t])=>`<option value="${v}" ${o.cur===v?"selected":""}>${t}</option>`).join("");
+  if(state.tagsOpen)refreshTagPanel();
+}
+function refreshTagPanel(full){
+  const p=document.getElementById("tagPanel"),sel=state.tags,list=p.querySelector(".tb-list");
+  p.querySelector("[data-tclear]").hidden=!sel.size;
+  const md=p.querySelector("[data-tmode]");md.hidden=sel.size<2;md.textContent=state.tmode==="all"?"Có đủ mọi thẻ":"Có một trong các thẻ";
+  if(full||!list.childElementCount)list.innerHTML=tagListHtml();
+  else list.querySelectorAll("[data-tag]").forEach(b=>{const on=sel.has(b.dataset.tag);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on))}); // giữ nguyên vị trí cuộn khi chọn nhiều thẻ
+}
+function openTagPanel(){
+  const p=document.getElementById("tagPanel");state.tagsOpen=true;p.hidden=false;refreshTagPanel(true);
+  document.getElementById("tagBtn").setAttribute("aria-expanded","true");requestAnimationFrame(()=>p.classList.add("open"));
+}
+function closeTagPanel(){
+  const p=document.getElementById("tagPanel");if(!state.tagsOpen&&p.hidden)return;
+  state.tagsOpen=false;p.classList.remove("open");document.getElementById("tagBtn").setAttribute("aria-expanded","false");
+  setTimeout(()=>{if(!state.tagsOpen)p.hidden=true},180);
+}
+const toggleTagPanel=()=>state.tagsOpen?closeTagPanel():openTagPanel();
+const frame=document.getElementById("frame");
+frame.addEventListener("click",e=>{
+  if(e.target.closest("[data-viewsw]")){state.view=state.view==="authors"?"books":"authors";state.page=1;renderList();return}
+  if(e.target.closest("[data-fav]")){state.fav=!state.fav;state.page=1;renderList();return}
+  if(e.target.closest("[data-rd]")){state.rd=!state.rd;state.page=1;renderList();return}
+  const tg=e.target.closest("[data-tag],[data-tclear],[data-tmode],[data-topen]");if(tg)tagClick(tg);
+});
+frame.addEventListener("input",e=>{
+  if(e.target.id==="q"){state.q=e.target.value;state.page=1;renderList()}
+  else if(e.target.id==="tagq"){state.tagq=e.target.value;const l=document.querySelector("#tagPanel .tb-list");if(l)l.innerHTML=tagListHtml()}
+});
+frame.addEventListener("change",e=>{if(e.target.id==="sort"){state[state.view==="authors"?"aSort":"sort"]=e.target.value;state.page=1;renderList()}});
+document.addEventListener("click",e=>{if(state.tagsOpen&&!e.target.closest("#tagPanel")&&!e.target.closest("#tagBtn"))closeTagPanel()},true);
+addEventListener("keydown",e=>{if(e.key==="Escape")closeTagPanel()});
+const setHFrame=()=>document.documentElement.style.setProperty("--fh",frame.offsetHeight+"px");
+if("ResizeObserver" in window)new ResizeObserver(setHFrame).observe(frame);setHFrame();
+addEventListener("resize",setHFrame);
+addEventListener("scroll",()=>frame.classList.toggle("scrolled",scrollY>4),{passive:true});
+const setm=document.getElementById("setm");
+document.getElementById("setBtn").onclick=()=>{setm.hidden=false};
+document.getElementById("setClose").onclick=()=>{setm.hidden=true};
+setm.addEventListener("click",e=>{if(e.target===setm)setm.hidden=true});
+setm.querySelector(".tools2").addEventListener("click",e=>{const b=e.target.closest(".btn");if(b&&(b.id==="dupBtn"||b.id==="exportBtn"))setm.hidden=true});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!setm.hidden&&document.getElementById("modal").hidden&&document.getElementById("gmodal").hidden)setm.hidden=true});
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 (async()=>{
