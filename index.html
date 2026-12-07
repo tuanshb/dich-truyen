@@ -315,6 +315,17 @@ body:not([data-view=list]) .ctl{display:none}
 @media(min-width:700px){.modal.sb{align-items:center;padding:20px}.modal.sb .mbox{border-radius:16px}}
 @media(max-width:400px){.site-header{padding-left:12px;padding-right:12px}.hact{gap:6px}.hlink{padding:0 10px!important;font-size:14px!important}.ctl{padding-left:12px;padding-right:12px}}
 @media(prefers-reduced-motion:reduce){.ibtn.spin svg{animation:none}.tagpanel,.tagctl .chev,.frame{transition:none}}
+/* ===== Chống iPhone tự phóng to khi chạm vào ô nhập, và chống tràn ngang ===== */
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
+button,a,select,label,[role=button]{touch-action:manipulation}
+html{overflow-x:hidden;-webkit-text-size-adjust:100%}
+.sbox{position:relative;flex:1 1 auto;min-width:0}
+.r3 .sbox input[type=search]{width:100%;min-width:0;min-height:42px;border-radius:12px;padding-right:40px;box-sizing:border-box}
+.qclr{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#777;font-size:16px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.qclr:active{background:var(--chip)}.qclr[hidden]{display:none}
+input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.card.c2 .cmeta{flex-wrap:wrap;row-gap:2px}.card.c2 .cmeta>.cauth{max-width:100%}
+.info{min-width:min(300px,100%)}
 </style>
 </head>
 <body data-view="list">
@@ -336,7 +347,7 @@ body:not([data-view=list]) .ctl{display:none}
     </div>
   </div>
   <div class="r3">
-    <input type="search" id="q" placeholder="Tìm tên sách, tác giả…" aria-label="Tìm kiếm" autocomplete="off">
+    <div class="sbox"><input type="search" id="q" placeholder="Tìm tên sách, tác giả…" aria-label="Tìm kiếm" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="qclr" id="qClear" aria-label="Xóa nội dung tìm kiếm" title="Xóa" hidden>✕</button></div>
     <button type="button" class="tagctl" id="tagBtn" data-topen aria-expanded="false" aria-controls="tagPanel" aria-label="Lọc theo thẻ"><span id="tagLab">Thẻ</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="bdg" id="tagBdg" hidden></span></button>
   </div>
   <div class="r4"><span id="cnt"></span><select id="sort" aria-label="Sắp xếp"></select></div>
@@ -646,18 +657,56 @@ function cats(){
   const set=new Set(); books.forEach(b=>(b.genres||[]).forEach(g=>set.add(g)));
   return ["Tất cả",...[...set].sort((x,y)=>x.localeCompare(y,"vi"))];
 }
+/* ===== Chỉ mục tìm kiếm/thẻ/tác giả: tính một lần, dùng lại cho mọi lần gõ phím ===== */
+const COL=new Intl.Collator("vi"),IX=new WeakMap();
+let IDXV=0,lastBooks=null,idxFresh=false,needWarm=true,TS={v:-1,val:null},AB={sig:"",list:[]},SORTC={k:"",list:[]};
+const bsig=b=>b.title+"\u0001"+(b.original||"")+"\u0001"+b.author+"\u0001"+((b.genres||[]).join("\u0002"))+"\u0001"+b.uploaded+"\u0001"+((score(b)||{}).score||0);
+function ensureIndex(force){ // phần nhẹ (ngày, điểm): kiểm tra chữ ký từng sách, chỉ làm lại sách nào đã đổi
+  if(!force&&idxFresh&&books===lastBooks)return;
+  let ch=books!==lastBooks;lastBooks=books;
+  for(const b of books){const sg=bsig(b),e=IX.get(b);
+    if(!e||e.sg!==sg){IX.set(b,{sg,ts:Date.parse(b.uploaded)||0,sc:(score(b)||{}).score||0,full:false});ch=true}}
+  if(ch){IDXV++;needWarm=true}
+  idxFresh=true;Promise.resolve().then(()=>{idxFresh=false});
+}
+function ixFull(b){ // phần nặng (chữ không dấu để tìm, tập thẻ, tác giả): tính khi cần, hoặc nạp dần lúc rảnh
+  let e=IX.get(b);if(!e){e={sg:"",ts:Date.parse(b.uploaded)||0,sc:(score(b)||{}).score||0,full:false};IX.set(b,e)}
+  if(!e.full){const g=b.genres||[],seen=new Set(),tl=[];
+    for(const x of g){const k=fold(x).trim();if(k&&!seen.has(k)){seen.add(k);tl.push([k,x])}}
+    e.tl=tl;e.tk=seen;e.sp=" "+qnorm(b.title+" "+(b.original||"")+" "+b.author+" "+g.join(" "))+" ";
+    e.au=authorsOf(b).map(n=>({k:akey(n),n}));e.full=true}
+  return e;
+}
+let warming=false;
+function warmIndex(){ // nạp dần chỉ mục lúc rảnh để lần gõ đầu tiên không bị khựng
+  if(warming)return;warming=true;needWarm=false;ensureIndex();const arr=books;let i=0;
+  (function step(){
+    if(arr!==books){warming=false;return warmIndex()}
+    const end=Math.min(arr.length,i+250);for(;i<end;i++)ixFull(arr[i]);
+    if(i<arr.length)setTimeout(step,0);
+    else{warming=false;const n=tagStats().length,l=document.getElementById("tagLab");if(l)l.textContent="Thẻ ("+n+")"}
+  })();
+}
+function tagPred(){const sel=[...state.tags];if(!sel.length)return null;const any=state.tmode==="any";
+  return b=>{const tk=ixFull(b).tk;return any?sel.some(k=>tk.has(k)):sel.every(k=>tk.has(k))}}
+function qTokens(q){const n=qnorm(q);return n?n.split(" "):[]}
+function sortedAll(){ // danh sách đã sắp xếp lưu sẵn: gõ phím chỉ cần lọc, không phải sắp xếp lại
+  ensureIndex();const k=state.sort+"|"+IDXV;if(SORTC.k===k)return SORTC.list;
+  const cmp={new:(a,b)=>IX.get(b).ts-IX.get(a).ts,az:(a,b)=>COL.compare(a.title,b.title),au:(a,b)=>COL.compare(a.author,b.author),rate:(a,b)=>IX.get(b).sc-IX.get(a).sc}[state.sort]||(()=>0);
+  SORTC={k,list:books.slice().sort(cmp)};return SORTC.list;
+}
 function filtered(){
-  const q=qnorm(state.q);
-  let r=books.filter(b=>tagOk(b)&&
-    qhit(q,[b.title,b.original,b.author,...(b.genres||[])].join(" "))&&(!state.fav||favs.books.has(b.id))&&(!state.rd||isReading(b)));
-  const s={
-    new:(a,b)=>new Date(b.uploaded)-new Date(a.uploaded),
-    az:(a,b)=>a.title.localeCompare(b.title,"vi"),
-    au:(a,b)=>a.author.localeCompare(b.author,"vi"),
-    rate:(a,b)=>(score(b)?.score||0)-(score(a)?.score||0)}[state.sort];
-  r=r.sort(s);if(state.rd)r.sort((a,b)=>((rinfo(b)||{}).t||0)-((rinfo(a)||{}).t||0)); // đang đọc: sách đọc gần nhất lên đầu
+  const qt=qTokens(state.q),tp=tagPred(),base=sortedAll();
+  const r=base.filter(b=>{
+    if(tp&&!tp(b))return false;
+    if(qt.length){const sp=ixFull(b).sp;for(let i=0;i<qt.length;i++)if(!sp.includes(qt[i]))return false}
+    if(state.fav&&!favs.books.has(b.id))return false;
+    if(state.rd&&!isReading(b))return false;
+    return true});
+  if(state.rd)r.sort((a,b)=>((rinfo(b)||{}).t||0)-((rinfo(a)||{}).t||0)); // đang đọc: sách đọc gần nhất lên đầu
   return r;
 }
+
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
 const qnorm=s=>fold(s).replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+/g," ").trim();
 const qhit=(q,text)=>{if(!q)return true;const h=" "+qnorm(text)+" ";return q.split(" ").every(t=>h.includes(t))};
@@ -682,13 +731,17 @@ function toggleFav(k,id){const f=favs[k].has(id)?0:1,t=Date.now();FV[k][id]={f,t
   if(k==="authors")books.filter(b=>authorsOf(b).some(n=>akey(n)===id)).forEach(b=>{FV.books[b.id]={f,t}}); // tác giả → toàn bộ sách
   store.set("fav:v2",FV);rebuildFavs();FavSync.schedule()}
 function authorList(){
-  const q=qnorm(state.q),m=new Map();
-  books.filter(tagOk).forEach(b=>authorsOf(b).forEach(n=>{const k=akey(n),a=m.get(k)||{key:k,name:n,n:0};a.n++;m.set(k,a)}));
-  const r=[...m.values()].filter(a=>qhit(q,a.name)&&(!state.fav||favs.authors.has(a.key)));
-  return r.sort(state.aSort==="az"?(x,y)=>x.name.localeCompare(y.name,"vi"):(x,y)=>y.n-x.n||x.name.localeCompare(y.name,"vi"));
+  ensureIndex();const sig=IDXV+"|"+[...state.tags].sort().join(",")+"|"+state.tmode;
+  if(AB.sig!==sig){const m=new Map(),tp=tagPred();
+    for(const b of books){if(tp&&!tp(b))continue;for(const x of ixFull(b).au){const e=m.get(x.k)||{key:x.k,name:x.n,n:0};e.n++;m.set(x.k,e)}}
+    const list=[...m.values()];list.forEach(a=>{a._n=" "+qnorm(a.name)+" "});AB={sig,list}}
+  const sk=state.aSort==="az"?"az":"cnt";
+  if(!AB[sk])AB[sk]=AB.list.slice().sort(sk==="az"?(x,y)=>COL.compare(x.name,y.name):(x,y)=>y.n-x.n||COL.compare(x.name,y.name));
+  const qt=qTokens(state.q);
+  return AB[sk].filter(a=>qt.every(t=>a._n.includes(t))&&(!state.fav||favs.authors.has(a.key)));
 }
 function renderList(){
-  pruneTags();RM=readMap();
+  ensureIndex(true);if(state.tags.size)pruneTags();refreshRM();
   const A=state.view==="authors",all=A?authorList():filtered(),size=A?30:PAGE_SIZE,pages=Math.max(1,Math.ceil(all.length/size));
   state.page=Math.min(state.page,pages);
   const from=(state.page-1)*size,items=all.slice(from,from+size),cur=A?state.aSort:state.sort;
@@ -785,7 +838,7 @@ function editMeta(b){
 }
 const mergeFlat=(d,e)=>{for(const k in e)d[k]=Object.assign(d[k]||{},e[k])};
 async function persistMeta(b,author,genres,pend){ // ghi vào EPUB (Dropbox) → data/overrides.json (GitHub) → chỉ trình duyệt
-  b.author=author;b.genres=genres;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);
+  b.author=author;b.genres=genres;idxFresh=false;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);
   if(b.format==="EPUB"&&b.dropboxId&&DBX.ok()){await DBX.writeEpub(b,{author,genres});return "epub"}
   if(GH.cfg()){if(pend)pend[b.id]={author,genres};else await GH.push({[b.id]:{author,genres}},"Sửa thông tin: "+b.title,"data/overrides.json",mergeFlat);return "gh"}
   return "local";
@@ -1171,7 +1224,7 @@ function applyDel(){const ids=new Set(books.map(b=>b.id));let ch=false;
   for(const id in DEL)if(!ids.has(id)){delete DEL[id];ch=true} // thư viện đã đồng bộ kịp: bỏ ghi chú chờ
   if(ch)store.set("del:local",DEL);
   books=books.filter(b=>!DEL[b.id])}
-function dropBook(b){DEL[b.id]=Date.now();store.set("del:local",DEL);books=books.filter(x=>x.id!==b.id);state.sel.delete(b.id);
+function dropBook(b){idxFresh=false;DEL[b.id]=Date.now();store.set("del:local",DEL);books=books.filter(x=>x.id!==b.id);state.sel.delete(b.id);
   try{localStorage.removeItem("enrich:"+b.id)}catch(e){}}
 DBX.deleteFile=async function(b){
   const t=await this.token();
@@ -1272,14 +1325,16 @@ app.addEventListener("change",e=>{if(e.target.id==="dsens"){state.dsens=+e.targe
 document.getElementById("dupBtn").onclick=()=>{state.sel.clear();location.hash="#/dups"};
 /* ===== Thẻ (thay cho Thể loại): lọc ở trang chủ + bộ chọn thẻ khi sửa ===== */
 const TAG_PRESET=["Trinh thám","Hình sự","Tâm lý","Kinh dị","Tiên hiệp","Võ hiệp","Lịch sử","Quan trường","Đô thị"];
-function tagStats(){ // gộp nhãn không phân biệt hoa/thường/dấu; sắp theo số sách giảm dần
+function tagStats(){ // gộp nhãn không phân biệt hoa/thường/dấu; sắp theo số sách giảm dần (lưu sẵn, chỉ tính lại khi dữ liệu đổi)
+  ensureIndex();if(TS.val&&TS.v===IDXV)return TS.val;
   const m=new Map();
-  books.forEach(b=>{const seen=new Set();(b.genres||[]).forEach(g=>{const k=fold(g).trim();if(!k||seen.has(k))return;seen.add(k);const e=m.get(k)||{k,n:0,v:{}};e.n++;e.v[g]=(e.v[g]||0)+1;m.set(k,e)})});
-  return [...m.values()].map(e=>{const p=TAG_PRESET.find(x=>fold(x)===e.k);return {k:e.k,n:e.n,label:p||Object.keys(e.v).sort((a,b)=>e.v[b]-e.v[a])[0]}})
-    .sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label,"vi"));
+  for(const b of books)for(const [k,g] of ixFull(b).tl){const e=m.get(k)||{k,n:0,v:{}};e.n++;e.v[g]=(e.v[g]||0)+1;m.set(k,e)}
+  const val=[...m.values()].map(e=>{const p=TAG_PRESET.find(x=>fold(x)===e.k);return {k:e.k,n:e.n,label:p||Object.keys(e.v).sort((a,b)=>e.v[b]-e.v[a])[0]}})
+    .sort((a,b)=>b.n-a.n||COL.compare(a.label,b.label));
+  TS={v:IDXV,val};return val;
 }
 function canonLabel(t){const k=fold(t).trim(),p=TAG_PRESET.find(x=>fold(x)===k);if(p)return p;const s=tagStats().find(x=>x.k===k);return s?s.label:String(t).trim()}
-function tagOk(b){if(!state.tags.size)return true;const ks=new Set((b.genres||[]).map(g=>fold(g).trim())),sel=[...state.tags];return state.tmode==="any"?sel.some(k=>ks.has(k)):sel.every(k=>ks.has(k))}
+function tagOk(b){const tp=tagPred();return tp?tp(b):true}
 function pruneTags(){const ks=new Set(tagStats().map(t=>t.k));[...state.tags].forEach(k=>ks.has(k)||state.tags.delete(k))}
 function tagListHtml(){
   const st=tagStats(),sel=state.tags,q=qnorm(state.tagq||"");
@@ -1428,7 +1483,8 @@ async function bgRefresh(cached){ // tải dữ liệu mới ngầm; chỉ vẽ 
 /* ===== Tiến trình đọc: trình đọc lưu vị trí trong trình duyệt, thư viện hiển thị nhãn "Đang đọc" và thanh tiến độ ===== */
 function readMap(){const m={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
   if(k&&k.startsWith("reader:pos:")){const v=JSON.parse(localStorage.getItem(k));if(v&&typeof v==="object")m[k.slice(11)]=v}}}catch(e){}return m}
-let RM=readMap();
+let RM=readMap(),rmT=Date.now();
+function refreshRM(){const t=Date.now();if(t-rmT>1500){RM=readMap();rmT=t}} // không quét localStorage mỗi lần gõ phím
 const rinfo=b=>RM[b.id]||null;
 const rpct=b=>{const v=rinfo(b);return v&&typeof v.p==="number"?Math.max(0,Math.min(100,v.p)):null};
 const isDone=b=>{const p=rpct(b);return p!==null&&p>=99};
@@ -1443,7 +1499,7 @@ function readBtn(b){ // Đọc ngay (chưa mở) / Đọc tiếp (đang đọc d
 const readLabel=b=>{const v=rinfo(b),p=rpct(b);return !v?"▷ Bắt đầu đọc":isDone(b)?"▷ Mở lại (đã đọc xong)":"▷ Đọc tiếp"+(p!==null?" · "+pctTxt(p)+"%":"")};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){RM=readMap();if(books.length&&!typing())rerender()}});
 addEventListener("pageshow",e=>{if(e.persisted){RM=readMap();if(books.length)rerender()}});
-document.getElementById("brand").addEventListener("click",e=>{e.preventDefault();state.view="books";state.page=1;
+document.getElementById("brand").addEventListener("click",e=>{e.preventDefault();clearTimeout(qT);state.q="";state.tags.clear();state.tagq="";closeTagPanel();state.view="books";state.page=1;
   if(location.hash&&location.hash!=="#/")location.hash="#/";else{renderList();window.scrollTo(0,0)}});
 /* ===== Khung cố định: đồng bộ trạng thái điều khiển, bảng Thẻ, Cài đặt ===== */
 function syncFrame(o){
@@ -1453,8 +1509,9 @@ function syncFrame(o){
   const rd=$("rdBtn"),nrd=books.filter(isReading).length;rd.hidden=A;rd.classList.toggle("on",!!state.rd);rd.setAttribute("aria-pressed",String(!!state.rd));
   rd.setAttribute("aria-label","Đang đọc ("+nrd+")");rd.title="Đang đọc ("+nrd+")";
   const q=$("q");if(document.activeElement!==q&&q.value!==state.q)q.value=state.q;
-  q.placeholder=A?"Tìm tên tác giả…":"Tìm tên sách, tác giả…";
-  $("tagLab").textContent="Thẻ ("+tagStats().length+")";
+  q.placeholder=A?"Tìm tên tác giả…":"Tìm tên sách, tác giả…";$("qClear").hidden=!state.q;
+  $("tagLab").textContent=(TS.val&&TS.v===IDXV)?"Thẻ ("+TS.val.length+")":"Thẻ";
+  if(needWarm&&!warming)setTimeout(warmIndex,200);
   $("tagBtn").classList.toggle("has",state.tags.size>0);$("tagBdg").hidden=!state.tags.size;$("tagBdg").textContent=state.tags.size;
   $("cnt").innerHTML=o.all.length?`Hiển thị <b>${o.from+1} - ${o.from+o.n}</b> trên tổng số <b>${o.all.length}</b> ${A?"tác giả":"cuốn"}`:(A?"Không có tác giả nào":"Không có cuốn nào");
   $("sort").innerHTML=o.opts.map(([v,t])=>`<option value="${v}" ${o.cur===v?"selected":""}>${t}</option>`).join("");
@@ -1478,14 +1535,16 @@ function closeTagPanel(){
 }
 const toggleTagPanel=()=>state.tagsOpen?closeTagPanel():openTagPanel();
 const frame=document.getElementById("frame");
+let qT=0;
 frame.addEventListener("click",e=>{
+  if(e.target.closest("#qClear")){clearTimeout(qT);state.q="";state.page=1;const q=document.getElementById("q");q.value="";document.getElementById("qClear").hidden=true;q.focus();renderList();return}
   if(e.target.closest("[data-viewsw]")){state.view=state.view==="authors"?"books":"authors";state.page=1;renderList();return}
   if(e.target.closest("[data-fav]")){state.fav=!state.fav;state.page=1;renderList();return}
   if(e.target.closest("[data-rd]")){state.rd=!state.rd;state.page=1;renderList();return}
   const tg=e.target.closest("[data-tag],[data-tclear],[data-tmode],[data-topen]");if(tg)tagClick(tg);
 });
 frame.addEventListener("input",e=>{
-  if(e.target.id==="q"){state.q=e.target.value;state.page=1;renderList()}
+  if(e.target.id==="q"){state.q=e.target.value;document.getElementById("qClear").hidden=!state.q;clearTimeout(qT);qT=setTimeout(()=>{state.page=1;renderList()},140)} // chờ ngừng gõ ~0,14 giây rồi mới lọc
   else if(e.target.id==="tagq"){state.tagq=e.target.value;const l=document.querySelector("#tagPanel .tb-list");if(l)l.innerHTML=tagListHtml()}
 });
 frame.addEventListener("change",e=>{if(e.target.id==="sort"){state[state.view==="authors"?"aSort":"sort"]=e.target.value;state.page=1;renderList()}});
