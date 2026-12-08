@@ -326,6 +326,7 @@ html{overflow-x:hidden;-webkit-text-size-adjust:100%}
 input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 .card.c2 .cmeta{flex-wrap:wrap;row-gap:2px}.card.c2 .cmeta>.cauth{max-width:100%}
 .info{min-width:min(300px,100%)}
+.fn{font-size:13px;color:var(--mute);margin:-6px 0 12px;word-break:break-word;line-height:1.4}.fn:empty{display:none}
 </style>
 </head>
 <body data-view="list">
@@ -805,8 +806,8 @@ const OV={}; // chỉnh sửa tác giả/thể loại: id → {author,genres,t}
 async function loadOv(){Object.assign(OV,store.get("ov:local")||{})}
 function applyOv(){let ch=false;const same=(x,y)=>fold((x||[]).slice().sort().join("|"))===fold((y||[]).slice().sort().join("|"));
   books.forEach(b=>{const o=OV[b.id];if(!o)return;
-    if(fold(b.author)===fold(o.author)&&same(b.genres,o.genres)){delete OV[b.id];ch=true;return} // thư viện đã đồng bộ kịp: bỏ bản chờ
-    if(o.author)b.author=o.author;if(Array.isArray(o.genres))b.genres=o.genres});
+    if(fold(b.author)===fold(o.author)&&same(b.genres,o.genres)&&(!o.title||fold(b.title)===fold(o.title))){delete OV[b.id];ch=true;return} // thư viện đã đồng bộ kịp: bỏ bản chờ
+    if(o.author)b.author=o.author;if(o.title)b.title=o.title;if(Array.isArray(o.genres))b.genres=o.genres});
   if(ch)store.set("ov:local",OV)}
 const sameAuthor=b=>{const ks=new Set(authorsOf(b).map(akey));return books.filter(x=>x.id!==b.id&&authorsOf(x).some(n=>ks.has(akey(n))))};
 const sameGenre=b=>{const g=new Set((b.genres||[]).map(x=>fold(x).trim())),sh=x=>(x.genres||[]).filter(v=>g.has(fold(v).trim())).length;return books.filter(x=>x.id!==b.id&&sh(x)>0).sort((p,q)=>sh(q)-sh(p))};
@@ -825,31 +826,56 @@ function bindSug(id,sep,joiner,pool){const i=document.getElementById(id),box=doc
 function editMeta(b){
   document.getElementById("editp")?.remove();
   document.querySelector(".panel").insertAdjacentHTML("afterend",`<section class="panel sec" id="editp"><h3>✎ Sửa thông tin sách</h3>
+  <label class="fl">Tên sách<input id="eT" value="${esc(b.title)}" autocomplete="off"></label>
+  <div class="fn" id="eFn" aria-live="polite"></div>
   <label class="fl">Tác giả (nhiều người ngăn cách bằng “;”)<input id="eA" value="${esc(b.author)}" autocomplete="off"><div class="sug" data-for="eA"></div></label>
   <div class="fl">Thẻ <small>— chạm vào thẻ bên dưới để gắn, chạm ✕ trên thẻ để bỏ</small><div id="eTags"></div></div>
   <div class="btns"><button type="button" class="btn dark" id="eSave">Lưu</button><button type="button" class="btn" id="eCancel">Hủy</button></div></section>`);
   bindSug("eA",/;/,"; ",()=>[...new Set(books.flatMap(authorsOf))].sort((x,y)=>x.localeCompare(y,"vi")));
   const tp=tagPicker("eTags",b.genres||[]);
+  const eT=document.getElementById("eT"),eA=document.getElementById("eA"),eFn=document.getElementById("eFn");
+  const cleanT=()=>eT.value.replace(/\s+/g," ").trim(),cleanA=()=>eA.value.split(";").map(x=>x.trim()).filter(Boolean).join("; ");
+  const prev=()=>{ // cho biết trước tên file sẽ đổi thành gì
+    const t=cleanT();if(!(t&&t!==b.title)&&!RN[b.id]){eFn.textContent="";return}
+    eFn.textContent=(b.dropboxId&&DBX.ok())?"Tên file sẽ đổi thành: «"+fileBase(t||b.title,cleanA()||b.author)+"."+String(b.format||"").toLowerCase()+"»":"Chỉ đổi được tên file khi đã kết nối Dropbox (Cài đặt → ☁ Dropbox). Tên sách vẫn được lưu."};
+  eT.addEventListener("input",prev);eA.addEventListener("input",prev);prev();
   document.getElementById("eCancel").onclick=()=>document.getElementById("editp").remove();
   document.getElementById("eSave").onclick=()=>{
-    const au=document.getElementById("eA").value.split(";").map(s=>s.trim()).filter(Boolean).join("; ");
+    const au=cleanA(),ti=cleanT();
+    if(!ti){toast("Tên sách không được để trống.",false);return}
     if(!au){toast("Tác giả không được để trống.",false);return}
-    saveMeta(b,au,tp.get())};
+    saveMeta(b,au,tp.get(),ti)};
 }
 const mergeFlat=(d,e)=>{for(const k in e)d[k]=Object.assign(d[k]||{},e[k])};
-async function persistMeta(b,author,genres,pend){ // ghi vào EPUB (Dropbox) → data/overrides.json (GitHub) → chỉ trình duyệt
-  b.author=author;b.genres=genres;idxFresh=false;OV[b.id]={author,genres,t:Date.now()};store.set("ov:local",OV);
-  if(b.format==="EPUB"&&b.dropboxId&&DBX.ok()){await DBX.writeEpub(b,{author,genres});return "epub"}
-  if(GH.cfg()){if(pend)pend[b.id]={author,genres};else await GH.push({[b.id]:{author,genres}},"Sửa thông tin: "+b.title,"data/overrides.json",mergeFlat);return "gh"}
+async function persistMeta(b,author,genres,pend,title){ // đổi tên file + ghi vào EPUB (Dropbox) → data/overrides.json (GitHub) → chỉ trình duyệt
+  const edited=title!=null&&title!==b.title,needRn=edited||!!RN[b.id]; // RN: lần trước đổi tên file chưa xong thì thử lại
+  const keepT=edited?title:(OV[b.id]&&OV[b.id].title);
+  if(edited)b.title=title;
+  b.author=author;b.genres=genres;idxFresh=false;OV[b.id]={author,genres,t:Date.now()};if(keepT)OV[b.id].title=keepT;store.set("ov:local",OV);
+  persistMeta.info={};
+  const tp=keepT?{title:b.title}:{};
+  if(needRn){RN[b.id]=1;store.set("rn:pend",RN)}
+  if(b.dropboxId&&DBX.ok()){
+    let renamed=null;
+    if(needRn){const rr=await DBX.renameFile(b,fileBase(b.title,author));renamed=rr.changed?rr.name:null;delete RN[b.id];store.set("rn:pend",RN)} // lỗi (ví dụ trùng tên) → dừng ở đây, chưa đụng tới nội dung file
+    persistMeta.info={renamed};
+    if(b.format==="EPUB"){
+      try{await DBX.writeEpub(b,{author,genres,...tp})}
+      catch(e){if(renamed)e.message="Đã đổi tên file thành «"+renamed+"» nhưng chưa ghi được metadata EPUB: "+e.message;throw e}
+      return "epub"}
+  }
+  if(GH.cfg()){const en={author,genres,...tp};if(pend)pend[b.id]=en;else await GH.push({[b.id]:en},"Sửa thông tin: "+b.title,"data/overrides.json",mergeFlat);return "gh"}
   return "local";
 }
-async function saveMeta(b,author,genres){
-  rebuildFavs();
+async function saveMeta(b,author,genres,title){
+  rebuildFavs();const edited=title!=null&&title!==b.title;
   try{
-    toast("Đang lưu…",true);const m=await persistMeta(b,author,genres);rerender();
-    toast(m==="epub"?"Đã ghi vào metadata EPUB trên Dropbox. Trình duyệt này hiển thị ngay; thư viện cập nhật sau lần đồng bộ kế tiếp."
-      :m==="gh"?(b.format==="EPUB"?"Chưa kết nối Dropbox: ":"Định dạng "+b.format+" không ghi được vào file: ")+"đã lưu vào data/overrides.json trên GitHub."
-      :b.format==="EPUB"?"Đã lưu trong trình duyệt. Bấm “☁ Dropbox” để ghi vào file EPUB.":"Định dạng "+b.format+" không ghi được vào file. Đã lưu trong trình duyệt; kết nối GitHub để lưu bền vững.",m!=="local");
+    toast("Đang lưu…",true);const m=await persistMeta(b,author,genres,null,title);const info=persistMeta.info||{};rerender();
+    const rn=info.renamed?" Tên file đã đổi thành «"+info.renamed+"».":"";
+    const noRn=edited&&!info.renamed&&!(b.dropboxId&&DBX.ok())?" Tên file chưa được đổi (cần kết nối Dropbox).":"";
+    toast(m==="epub"?"Đã ghi vào metadata EPUB trên Dropbox."+rn+" Trình duyệt này hiển thị ngay; thư viện cập nhật sau lần đồng bộ kế tiếp."
+      :m==="gh"?(b.format==="EPUB"?"Chưa kết nối Dropbox: ":"Định dạng "+b.format+" không ghi được vào file: ")+"đã lưu vào data/overrides.json trên GitHub."+rn+noRn
+      :(b.format==="EPUB"?"Đã lưu trong trình duyệt. Bấm “☁ Dropbox” để ghi vào file EPUB.":"Định dạng "+b.format+" không ghi được vào file. Đã lưu trong trình duyệt; kết nối GitHub để lưu bền vững.")+rn+noRn,m!=="local");
   }catch(e){rerender();toast("Chưa lưu được ("+e.message+"). Bản sửa vẫn nằm trong trình duyệt này.",false)}
 }
 function aiSection(b){
@@ -1111,6 +1137,7 @@ async function editEpub(buf,patch){
       mine.forEach(e=>e.remove());
     }
   }
+  if(patch.title!=null){const ts=els("title");if(ts.length)ts[0].textContent=patch.title;else{const e=doc.createElementNS(DC,"dc:title");e.textContent=patch.title;md.insertBefore(e,md.firstChild)}} // script đồng bộ đọc dc:title đầu tiên
   if(patch.genres){els("subject").forEach(e=>e.remove());patch.genres.forEach(g=>{const e=doc.createElementNS(DC,"dc:subject");e.textContent=g;md.appendChild(e)})}
   if(patch.enrich){
     [...md.getElementsByTagNameNS(OPF,"meta")].filter(e=>e.getAttribute("name")==="library:enrich").forEach(e=>e.remove());
@@ -1560,6 +1587,30 @@ document.getElementById("setClose").onclick=()=>{setm.hidden=true};
 setm.addEventListener("click",e=>{if(e.target===setm)setm.hidden=true});
 setm.querySelector(".tools2").addEventListener("click",e=>{const b=e.target.closest(".btn");if(b&&(b.id==="dupBtn"||b.id==="exportBtn"))setm.hidden=true});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!setm.hidden&&document.getElementById("modal").hidden&&document.getElementById("gmodal").hidden)setm.hidden=true});
+/* ===== Đổi tên sách → đổi tên file trên Dropbox theo dạng: Tên sách - Tên tác giả ===== */
+const RN=store.get("rn:pend")||{}; // sách đã đổi tên nhưng việc đổi tên file chưa xong
+function fileBase(title,author){ // tên file (không có phần mở rộng): bỏ ký tự cấm, gọn khoảng trắng, giới hạn độ dài
+  const clean=x=>String(x||"").normalize("NFC").replace(/[\u0000-\u001f\u007f]/g," ").replace(/:/g," -").replace(/[\\/]/g,"-").replace(/[*?"<>|]/g,"").replace(/(?:\s*-\s*){2,}/g," - ").replace(/\s+/g," ").trim();
+  const t=clean(title).replace(/[\s-]+$/,""),au=authorsOf({author}).map(clean).filter(a=>a&&!/^(chua ro|unknown)$/.test(fold(a))).join(", ");
+  let name=au?t+" - "+au:t;
+  if(name.length>180){name=au?t.slice(0,Math.max(20,180-au.length-3)).trim()+" - "+au:t.slice(0,180)}
+  name=name.replace(/[. ]+$/,"").trim();
+  return name||"Không tên";
+}
+DBX.getMeta=async function(id){
+  const t=await this.token(),r=await fetch("https://api.dropboxapi.com/2/files/get_metadata",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({path:id})});
+  if(!r.ok){const tx=await r.text().catch(()=>"");throw new Error(/not_found/.test(tx)?"Không thấy file trên Dropbox (đã xóa hoặc đổi chỗ?)":r.status===401?"Dropbox yêu cầu đăng nhập lại":"Lỗi Dropbox "+r.status)}
+  return r.json();
+};
+DBX.renameFile=async function(b,base){ // đổi tên tại chỗ (giữ nguyên mã file, thư mục và phần mở rộng)
+  const m=await this.getMeta(b.dropboxId),ext=(m.name.match(/\.[^.]+$/)||[""])[0],newName=base+ext;
+  if(m.name===newName)return {name:newName,changed:false};
+  const dir=m.path_display.slice(0,m.path_display.lastIndexOf("/")+1),t=await this.token();
+  const r=await fetch("https://api.dropboxapi.com/2/files/move_v2",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({from_path:b.dropboxId,to_path:dir+newName,autorename:false})});
+  if(!r.ok){const tx=await r.text().catch(()=>"");
+    throw new Error(/conflict/.test(tx)?"Trong thư mục Dropbox đã có file tên «"+newName+"». Hãy đổi tên sách khác đi hoặc xóa bản trùng":/not_found/.test(tx)?"Không thấy file trên Dropbox (đã xóa hoặc đổi chỗ?)":(r.status===403||/scope|insufficient/.test(tx))?"App Dropbox chưa bật quyền files.content.write":r.status===401?"Dropbox yêu cầu đăng nhập lại":"Lỗi Dropbox "+r.status)}
+  return {name:newName,changed:true};
+};
 window.addEventListener("hashchange",route);
 app.innerHTML=`<div class="empty">Đang tải thư viện…</div>`;
 (async()=>{
