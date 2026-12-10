@@ -53,6 +53,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .tr{font:17px/1.75 Georgia,"Noto Serif",serif;white-space:pre-wrap;max-width:68ch;margin:0 0 12px}
 .sr{background:var(--src);border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:14px;color:var(--mute);white-space:pre-wrap;display:none}
 body.bi .sr{display:block}
+.kt{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0;font-size:12px}.kt th{text-align:left;font-weight:600;color:var(--mute);padding:4px 3px;border-bottom:1px solid var(--line)}.kt td{padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}.kt input{padding:5px 6px;min-width:0}.kt code{display:block;color:var(--mute);font:11px ui-monospace,Menlo,monospace;margin-top:3px}.kt button{padding:6px 0;width:100%}
+.kt .st{font-weight:600;color:var(--mute)}.kt .st.ok{color:#1a7f4b}.kt .st.er{color:var(--err)}.kt .st.wr{color:#a45f00}@media (prefers-color-scheme:dark){.kt .st.ok{color:#5fd39a}.kt .st.wr{color:#f0b35a}}
 .it{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.it .bk{margin:0;flex:1 1 100%}.kc{display:flex;gap:6px;align-items:center;margin:4px 0}.kc span{flex:1;font-family:ui-monospace,monospace}
 [hidden]{display:none!important}
 .mt{display:flex;border-bottom:1px solid var(--line);background:var(--panel)}
@@ -96,7 +98,7 @@ body.bi .sr{display:block}
 <details><summary>Kết nối AI và hạn mức</summary>
 <label for="prov">Nhà cung cấp</label>
 <select id="prov"><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter (nhiều model)</option><option value="custom">Tương thích OpenAI (tự nhập)</option></select>
-<label for="keyIn">Thêm key (nhiều key cách nhau bằng dấu ;)</label><div class="row"><input id="keyIn" type="password" autocomplete="off"><button id="keyAdd" style="flex:0">Thêm</button></div><div id="keyList"></div><p class="hint">Key lưu trong trình duyệt và tự nạp mỗi lần mở. Khi một key bị giới hạn, app tự chuyển sang key kế tiếp.</p>
+<label for="keyName">Tên / nhãn cho key</label><input id="keyName" autocomplete="off" placeholder="Ví dụ: Gmail phụ 1"><label for="keyIn">Thêm key (nhiều key cách nhau bằng dấu ;)</label><div class="row"><input id="keyIn" type="password" autocomplete="off"><button id="keyAdd" style="flex:0">Thêm</button></div><div id="keyList" data-noctl></div><p class="hint" id="keyMsg" role="status"></p><p class="hint">Key lưu trong trình duyệt và tự nạp mỗi lần mở. Khi một key bị giới hạn, app tự chuyển sang key kế tiếp.</p>
 <label for="model">Model</label><input id="model"><p class="hint" id="mdHint"></p>
 <div id="baseW"><label for="base">Base URL</label><input id="base"></div>
 <div class="row"><div><label for="delay">Nghỉ giữa các lượt (giây)</label><input id="delay" type="number" min="0" step="1"></div><div><label for="cap">Tối đa lượt/ngày, tính tổng mọi key (0 = không giới hạn)</label><input id="cap" type="number" min="0" step="1"></div></div>
@@ -505,7 +507,7 @@ function glSection(){
 
 /* ---------- AI ---------- */
 const sleep=(ms,sig)=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);sig&&sig.addEventListener("abort",()=>{clearTimeout(t);no(new DOMException("x","AbortError"))},{once:true})});
-const fail=(r,j)=>{const e=new Error((j&&j.error&&j.error.message)||("Lỗi "+r.status));e.status=r.status;return e};
+const fail=(r,j)=>{const e=new Error((j&&j.error&&j.error.message)||("Lỗi "+r.status));e.status=r.status;try{e.detail=JSON.stringify((j&&j.error)||j).slice(0,4000)}catch(x){}return e};
 async function callAI(sys,user,sig,k,mdl){
   const m=(mdl||cfg.model).trim(),ms=m.split(",").map(x=>x.trim()).filter(Boolean);
   if(cfg.prov==="gemini"){
@@ -521,12 +523,94 @@ async function callAI(sys,user,sig,k,mdl){
 }
 const keys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
 const cool={};let ki=0;
-function pickKey(){const ks=keys(),now=Date.now();for(let i=0;i<ks.length;i++){const k=ks[(ki+i)%ks.length];if((cool[k]||0)<=now){ki=(ki+i+1)%ks.length;return k}}return null}
+/* ---------- Trạng thái từng key (lưu lại giữa các lần mở) ---------- */
+let kstat={};
+try{kstat=JSON.parse(localStorage.getItem("dichtruyen:keystat")||"{}")||{}}catch(e){}
+const saveStat=()=>{try{localStorage.setItem("dichtruyen:keystat",JSON.stringify(kstat))}catch(e){}};
+const ngay=t=>new Date(t).toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric"});
+const gio=t=>new Date(t).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",hour12:false});
+const keyName=k=>(cfg.names&&cfg.names[k])||"";
+/* Thời điểm hạn mức ngày được làm mới: Gemini lúc 0 giờ Thái Bình Dương, nơi khác tạm tính 0 giờ UTC */
+function dayReset(){
+  const now=Date.now();
+  if(cfg.prov!=="gemini")return(Math.floor(now/864e5)+1)*864e5;
+  const p={};new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(now).forEach(x=>p[x.type]=+x.value);
+  return now+(86400-(p.hour*3600+p.minute*60+p.second))*1000;
+}
+/* Hạn mức ngày tính riêng theo từng model, nên đổi model thì key được thử lại */
+const dayLock=(k,m)=>{const t=kstat[k];return t&&t.s==="day"&&t.prov===cfg.prov&&t.model===m&&t.until>Date.now()?t.until:0};
+const lockedTo=(k,m)=>Math.max(cool[k]||0,dayLock(k,m));
+function setStat(k,s,m,x){kstat[k]=Object.assign({s,at:Date.now(),prov:cfg.prov,model:m},x);saveStat();paintStat()}
+/* Phân loại lỗi của một lượt gọi */
+function errKind(e){
+  const t=String(e.message||"")+" "+String(e.detail||"");
+  if([401,402,403].includes(e.status)||(e.status===400&&/API[ _]?key[ _]?(not valid|invalid|expired)|API_KEY_INVALID|API key expired/i.test(t)))return"bad";
+  if(e.status===429){
+    if(/insufficient_quota|insufficient balance/i.test(t))return"bad";
+    return/per ?day|PerDay|per-day|daily/i.test(t)?"day":"rate";
+  }
+  return"other";
+}
+function noteErr(k,e,m){
+  const kind=errKind(e),why=String(e.message||e).replace(/\s+/g," ").slice(0,200);
+  if(kind==="day")setStat(k,"day",m,{until:dayReset(),why});
+  else if(kind==="rate")setStat(k,"rate",m,{until:Date.now()+65000,why});
+  else setStat(k,kind,m,{why:(e.status?"HTTP "+e.status+": ":"")+why,code:e.status||0});
+  return kind;
+}
+function statView(k){
+  const t=kstat[k],now=Date.now(),m=cfg.model.trim();
+  if(!t||t.prov!==cfg.prov)return{c:"",t:"Chưa kiểm tra"};
+  const other=t.model!==m?` (${t.model})`:"";
+  if(t.s==="ok")return{c:"ok",t:"✓ Thành công"+other};
+  if(t.s==="bad")return{c:"er",t:"✕ Bị từ chối"};
+  if(t.s==="day")return t.until>now?{c:"er",t:`Hết lượt ngày ${ngay(t.at)}${other}`,tip:"Làm mới khoảng "+gio(t.until)}:{c:"",t:`Hết lượt ngày ${ngay(t.at)}${other} · đã qua giờ làm mới`};
+  if(t.s==="rate")return t.until>now?{c:"er",t:"Tạm khoá (gọi quá nhanh)"+other}:{c:"",t:"Hết tạm khoá, chưa gọi lại"};
+  return{c:"wr",t:t.code===404?"Lỗi: không thấy model":t.code>=500?"Máy chủ lỗi, chưa rõ":t.code?"Lỗi HTTP "+t.code:"Lỗi mạng, chưa rõ"};
+}
+function paintStat(){
+  const ks=keys();
+  document.querySelectorAll("#keyList [data-ki]").forEach(td=>{
+    const k=ks[+td.getAttribute("data-ki")];if(!k)return;
+    const v=statView(k);td.className="st "+v.c;td.textContent=v.t;td.title=v.tip||(kstat[k]&&kstat[k].why)||"";
+  });
+}
+/* Gọi thử một lượt ngắn bằng model đang chọn. Không dùng callAI để không ảnh hưởng lượt dịch đang chạy */
+async function probe(k,m){
+  const sig=AbortSignal.timeout?AbortSignal.timeout(30000):undefined;let r;
+  if(cfg.prov==="gemini")r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents:[{role:"user",parts:[{text:"OK"}]}]})});
+  else{
+    const base=(cfg.base.trim()||PRESET[cfg.prov][0]).replace(/\/+$/,"");if(!base)throw new Error("Chưa nhập Base URL.");
+    r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:m.split(",")[0].trim(),messages:[{role:"user",content:"OK"}]})});
+  }
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);
+}
+let checking=false;
+async function checkKeys(){
+  const ks=keys(),m=cfg.model.trim();
+  if(checking||!ks.length)return;
+  if(!m){$("keyMsg").textContent="Hãy nhập model trước khi kiểm tra.";return}
+  checking=true;renderKeys();
+  let ok=0;
+  for(let i=0;i<ks.length;i++){
+    const k=ks[i];$("keyMsg").textContent=`Đang kiểm tra key ${i+1}/${ks.length}…`;
+    try{await probe(k,m);ok++;delete cool[k];setStat(k,"ok",m);noteKey(k,"ok",0)}
+    catch(e){
+      const kind=noteErr(k,e,m);
+      if(kind==="day"){const u=kstat[k].until;cool[k]=u;noteKey(k,"quota",u-Date.now())}
+      else if(kind==="rate"){cool[k]=kstat[k].until;noteKey(k,"rate",65000)}
+      else if(kind==="bad"){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5)}
+    }
+  }
+  checking=false;renderKeys();
+  $("keyMsg").textContent=`Đã kiểm tra ${ks.length} key với ${m}: ${ok} thành công, ${ks.length-ok} chưa dùng được.`;
+}
+function pickKey(m){const ks=keys(),now=Date.now();for(let i=0;i<ks.length;i++){const k=ks[(ki+i)%ks.length];if(lockedTo(k,m)<=now){ki=(ki+i+1)%ks.length;return k}}return null}
 /* ---------- Nhật ký dịch: ghi lại từng lượt gọi, key đang dùng, lỗi, thử lại ---------- */
 const LOG=[],LS={calls:0,ok:0,err:0,retry:0};
-const keyTag=k=>{const ks=keys(),i=ks.indexOf(k);return "key "+(i+1)+"/"+ks.length+" (…"+String(k).slice(-4)+")"};
+const keyTag=k=>{const ks=keys(),i=ks.indexOf(k);return "key "+(i+1)+"/"+ks.length+" ("+(keyName(k)?keyName(k)+" ":"")+"…"+String(k).slice(-4)+")"};
 const fmtS=s=>s>=7200?Math.round(s/3600)+" giờ":s>=120?Math.round(s/60)+" phút":s+" giây";
-function keysLine(){const now=Date.now();return keys().map((k,i)=>"#"+(i+1)+" …"+k.slice(-4)+" "+((cool[k]||0)>now?"🔒 khoá "+fmtS(Math.ceil((cool[k]-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
+function keysLine(){const now=Date.now();const m=cfg.model.trim();return keys().map((k,i)=>"#"+(i+1)+" "+(keyName(k)?keyName(k)+" ":"")+"…"+k.slice(-4)+" "+(lockedTo(k,m)>now?"🔒 khoá "+fmtS(Math.ceil((lockedTo(k,m)-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
 function logRow(r){const d=document.createElement("div");d.className="lr "+r.kind;const t=document.createElement("span");t.className="lt";t.textContent=r.t;d.append(t,r.msg);return d}
 function logUpd(){const s=$("logStat");if(s)s.textContent=`Gọi ${LS.calls} · thành công ${LS.ok} · lỗi ${LS.err} · thử lại ${LS.retry}`;const k=$("logKeys");if(k)k.textContent=keysLine()}
 function logw(kind,msg){ // kind: i = thông tin, ok = thành công, wr = cảnh báo/thử lại, er = lỗi
@@ -547,11 +631,11 @@ function logPanel(){
 async function ask(sys,user,sg,mdl){
   const sig=sg||abort.signal,ks=keys(),m=(mdl||cfg.model).trim();let tries=0,n429=0;
   while(tries++<ks.length*3+4){
-    const k=pickKey();
+    const k=pickKey(m);
     if(!k){
-      const w=Math.min(...ks.map(x=>cool[x]))-Date.now();
+      const w=Math.min(...ks.map(x=>lockedTo(x,m)))-Date.now();
       if(w>120000){
-        ks.forEach(x=>{const h=health[x];if(!h||h.until<Date.now())noteKey(x,"quota",cool[x]-Date.now())});
+        ks.forEach(x=>{const h=health[x];if(!h||h.until<Date.now())noteKey(x,"quota",lockedTo(x,m)-Date.now())});
         logw("er","Mọi key đều đang bị khoá (còn khoảng "+fmtS(Math.ceil(w/1000))+") → dừng, tiến độ đã lưu.");
         const er=new Error("Mọi key đều đang bị khoá hoặc đã hết lượt.");er.quota=true;throw er;
       }
@@ -561,15 +645,20 @@ async function ask(sys,user,sg,mdl){
     LS.calls++;if(tries>1)LS.retry++;
     logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
     const t0=performance.now();
-    try{const out=await callAI(sys,user,sig,k,mdl);noteKey(k,"ok",0);LS.ok++;
+    try{const out=await callAI(sys,user,sig,k,mdl);noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${lastTrunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
       if(e.name==="AbortError"){logw("wr","Đã dừng theo yêu cầu.");throw e}
       LS.err++;
       logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:"lỗi mạng hoặc phản hồi"}: ${String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
-      if(e.status===401||e.status===402||e.status===403){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5);
+      const kind=noteErr(k,e,m);
+      if(kind==="bad"){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5);
         if(ks.length>1){logw("wr","Key bị từ chối → khoá 24 giờ, chuyển sang key khác.");continue}
         logw("er","Chỉ có một key và bị từ chối → dừng.");throw e}
+      if(kind==="day"){const u=kstat[k].until;noteKey(k,"quota",u-Date.now());
+        logw("wr",`Key đã hết lượt ngày ${ngay(Date.now())} → bỏ qua đến ${gio(u)}.`);
+        if(ks.every(x=>lockedTo(x,m)>Date.now()+120000)){e.quota=true;logw("er","Không còn key nào dùng được → dừng, tiến độ đã lưu.");throw e}
+        tries--;continue}
       if(e.status===429){cool[k]=Date.now()+65000;noteKey(k,"rate",65000);
         if(++n429>=ks.length*2+1){ks.forEach(x=>noteKey(x,"quota",3600e3));e.quota=true;logw("er","Hết lượt (429) nhiều lần trên mọi key → dừng, tiến độ đã lưu.");throw e}
         logw("wr","Hết lượt (429) → tạm khoá key này 65 giây"+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
@@ -930,7 +1019,7 @@ $("stDel").onclick=async()=>{if(styles.length<2){return}const id=$("stSel").valu
 /* ---------- Config UI ---------- */
 const CF=["prov","model","base","delay","cap","max","extract"];
 function cfgToUI(){renderKeys();$("mdHint").textContent=cfg.prov==="openrouter"?"OpenRouter: có thể nhập nhiều model cách nhau dấu phẩy, hệ thống thử lần lượt khi model đầu lỗi hoặc hết lượt. Model miễn phí có đuôi :free, xem danh sách tại openrouter.ai/models.":"";CF.forEach(f=>{const e=$(f);if(f==="extract")e.checked=cfg[f];else e.value=cfg[f]});$("baseW").style.display=cfg.prov==="gemini"?"none":"";showUse()}
-CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=f==="extract"?e.checked:(["delay","cap","max"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner()}));
+CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=f==="extract"?e.checked:(["delay","cap","max"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
 $("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
@@ -951,19 +1040,37 @@ $("nGo").onclick=async()=>{
   say(`Đã tạo truyện: ${inf.kept} chương, ${cs.length} đoạn (tìm thấy ${inf.heads} tiêu đề).`+(bc.drop?` Đã bỏ qua ${bc.drop} ký tự trước Chương 1.`:"")+(w.length?" Lưu ý: "+w.join("; ")+".":" Tách đoạn khớp nguyên văn."));
 };
 /* ---------- Keys ---------- */
-const setKeys=a=>{cfg.key=[...new Set(a)].join(";");saveCfg();renderKeys();updateBanner()};
+const setKeys=a=>{cfg.key=[...new Set(a)].join(";");const ks=keys();for(const o of [cfg.names||{},kstat])for(const k in o)if(!ks.includes(k))delete o[k];saveCfg();saveStat();renderKeys();updateBanner()};
 function renderKeys(){
   const L=$("keyList");L.textContent="";const ks=keys();
   if(!ks.length){L.append(el("p",{cls:"hint",textContent:"Chưa có key nào."}));return}
-  ks.forEach(k=>L.append(el("div",{cls:"kc"},el("span",{textContent:k.length>10?k.slice(0,4)+"…"+k.slice(-4):"••••"}),el("button",{textContent:"Gỡ",on:{click:()=>setKeys(keys().filter(x=>x!==k))}}))));
-  if(ks.length>1)L.append(el("button",{textContent:"Gỡ tất cả",on:{click:()=>{if(confirm("Gỡ toàn bộ key?"))setKeys([])}}}));
+  const rows=ks.map((k,i)=>el("tr",{},
+    el("td",{},
+      el("input",{value:keyName(k),placeholder:"Key "+(i+1),"aria-label":"Tên của key "+(i+1),on:{change:e=>{cfg.names=cfg.names||{};const v=e.target.value.trim();if(v)cfg.names[k]=v;else delete cfg.names[k];saveCfg();logUpd()}}}),
+      el("code",{textContent:k.length>10?k.slice(0,4)+"…"+k.slice(-4):"••••"})),
+    el("td",{cls:"st","data-ki":String(i)}),
+    el("td",{},el("button",{textContent:"Gỡ",disabled:checking,on:{click:()=>{if(confirm(`Gỡ key "${keyName(k)||"…"+k.slice(-4)}"?`))setKeys(keys().filter(x=>x!==k))}}}))));
+  L.append(el("table",{cls:"kt"},
+    el("colgroup",{},el("col",{style:"width:48%"}),el("col",{style:"width:36%"}),el("col",{style:"width:16%"})),
+    el("thead",{},el("tr",{},el("th",{textContent:"Tên key"}),el("th",{textContent:"Trạng thái"}),el("th",{}))),
+    el("tbody",{},...rows)));
+  const bar=el("div",{cls:"row"},el("button",{cls:"p",textContent:checking?"Đang kiểm tra…":"Kiểm tra",disabled:checking,title:"Gọi thử mỗi key một lượt",on:{click:checkKeys}}));
+  if(ks.length>1)bar.append(el("button",{textContent:"Gỡ tất cả",disabled:checking,on:{click:()=>{if(confirm("Gỡ toàn bộ key?"))setKeys([])}}}));
+  L.append(bar);paintStat();
 }
-const addKeys=()=>{const v=$("keyIn").value;if(!v.trim())return;setKeys([...keys(),...v.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean)]);$("keyIn").value=""};
-$("keyAdd").onclick=addKeys;$("keyIn").addEventListener("keydown",e=>{if(e.key==="Enter")addKeys()});
+const addKeys=()=>{
+  const nw=$("keyIn").value.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean);if(!nw.length)return;
+  const nm=$("keyName").value.trim(),names=nm.split(";").map(x=>x.trim());
+  cfg.names=cfg.names||{};
+  nw.forEach((k,i)=>{const v=names.length>1?names[i]:(nm&&nw.length>1?nm+" "+(i+1):nm);if(v)cfg.names[k]=v});
+  setKeys([...keys(),...nw]);$("keyIn").value="";$("keyName").value="";
+};
+$("keyAdd").onclick=addKeys;for(const id of ["keyIn","keyName"])$(id).addEventListener("keydown",e=>{if(e.key==="Enter")addKeys()});
+setInterval(paintStat,5000);
 /* ---------- Backup ---------- */
 $("bk").onclick=async()=>{
   const d={v:1,at:new Date().toISOString(),books:await all("books"),chunks:await all("chunks"),styles:await all("styles"),eds:await all("eds"),edch:await all("edch")};
-  if($("bkKeys").checked)d.keys=keys();
+  if($("bkKeys").checked){d.keys=keys();d.keyNames=cfg.names||{}}
   save(new Blob([JSON.stringify(d)],{type:"application/json"}),"dich-truyen-sao-luu-"+today()+".json");
 };
 $("rs").onclick=()=>{if(running){alert("Hãy dừng lượt dịch trước.");return}$("rsFile").click()};
@@ -978,7 +1085,7 @@ $("rsFile").onchange=async e=>{
     if(Array.isArray(d.styles))await tx("styles","readwrite",s=>d.styles.forEach(v=>s.put(v)));
     if(Array.isArray(d.eds))await tx("eds","readwrite",s=>d.eds.forEach(v=>s.put(v)));
     if(Array.isArray(d.edch))await tx("edch","readwrite",s=>d.edch.forEach(v=>s.put(v)));
-    if(Array.isArray(d.keys))setKeys([...keys(),...d.keys]);
+    if(Array.isArray(d.keys)){cfg.names=Object.assign({},d.keyNames,cfg.names);setKeys([...keys(),...d.keys])}
     books=await all("books");styles=await all("styles");books.forEach(b=>b.pending=b.pending||[]);
     eds=await all("eds");ed=null;edRows=[];book=null;chunks=[];renderStyles();renderAll();renderEdLib();renderEd();alert("Đã khôi phục xong.");
   }catch(err){alert("Không khôi phục được: "+err.message)}
@@ -2044,7 +2151,7 @@ function updateBanner(){
   document.documentElement.style.setProperty("--bh",(b.offsetHeight||0)+"px");
 }
 $("kbAdd").onclick=()=>{showTab("tr");const k=$("keyIn"),d=k.closest("details");if(d)d.open=true;k.scrollIntoView({block:"center"});k.focus()};
-$("kbRetry").onclick=()=>{for(const k in health)delete health[k];bannerOff="";updateBanner()};
+$("kbRetry").onclick=()=>{for(const k in health)delete health[k];for(const k in cool)delete cool[k];for(const k in kstat)if(kstat[k].s==="day")delete kstat[k];saveStat();paintStat();bannerOff="";updateBanner()};
 $("kbX").onclick=()=>{const s=bannerState();bannerOff=s.show?s.kind+":"+s.text:"";updateBanner()};
 setInterval(updateBanner,30000);
 $("edGl").placeholder=GL_PH;$("edChars").placeholder=CH_PH;
