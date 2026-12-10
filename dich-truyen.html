@@ -104,6 +104,7 @@ body.bi .sr{display:block}
 <div id="baseW"><label for="base">Base URL</label><input id="base"></div>
 <div class="row"><div><label for="delay">Nghỉ giữa các lượt (giây)</label><input id="delay" type="number" min="0" step="1"></div><div><label for="cap">Tối đa lượt/ngày, tính tổng mọi key (0 = không giới hạn)</label><input id="cap" type="number" min="0" step="1"></div></div>
 <label for="max">Độ dài mỗi đoạn (ký tự)</label><input id="max" type="number" min="500" max="12000" step="100">
+<label><input id="rand" type="checkbox"> Độ dài ngẫu nhiên cho từng lượt (từ khoảng 70% đến tối đa, ngắt ở cuối câu)</label>
 <div class="row"><div><label for="threads">Số chương dịch song song (1 = tuần tự)</label><input id="threads" type="number" min="1" max="50" step="1"></div><div><label for="passes">Số lần quét đối chiếu</label><input id="passes" type="number" min="1" max="3" step="1"></div></div>
 <label><input id="prescan" type="checkbox"> Quét toàn truyện trước khi dịch để lập bảng nhân vật, thuật ngữ</label>
 <label><input id="auto" type="checkbox"> Tự đối chiếu và cập nhật bảng, không cần duyệt</label>
@@ -158,7 +159,7 @@ const put=(st,v)=>tx(st,"readwrite",s=>s.put(v));
 const all=st=>tx(st,"readonly",s=>s.getAll());
 /* ---------- State ---------- */
 const PRESET={gemini:["","gemini-2.5-flash"],openai:["https://api.openai.com/v1","gpt-4o-mini"],deepseek:["https://api.deepseek.com/v1","deepseek-chat"],openrouter:["https://openrouter.ai/api/v1","openai/gpt-oss-120b:free"],custom:["",""]};
-let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,threads:3,passes:2,prescan:true,auto:true};
+let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,threads:3,passes:2,prescan:true,auto:true,rand:true};
 let books=[],styles=[],book=null,chunks=[],curCh=0,running=false,abort=null;
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("dichtruyen:cfg")||"{}"))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem("dichtruyen:cfg",JSON.stringify(cfg))}catch(e){}};
@@ -796,14 +797,14 @@ async function exportEpub(b=book,cs=chunks,rg=null){
   const list=expList(cs),r=rg||{all:true,from:1,to:list.length},sel=list.slice(r.from-1,r.to),ds=sel.filter(x=>x.cs.every(isTr));
   if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
   const suf=r.all?"":` (chương ${r.from}-${r.to})`;
-  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:c.cs.map(x=>x.tr).join("\n")})),await coverBytes(b.title,b.author||""),suf);
+  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:joinCs(c.cs,"tr")})),await coverBytes(b.title,b.author||""),suf);
   say(`Đã xuất EPUB${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
 }
 function exportTxt(rg=null){
   const list=expList(),r=rg||{all:true,from:1,to:list.length},sel=list.slice(r.from-1,r.to),ds=sel.filter(x=>x.cs.every(isTr));
   if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
   const suf=r.all?"":` (chương ${r.from}-${r.to})`;
-  save(new Blob([ds.map(c=>c.title+"\n\n"+c.cs.map(x=>x.tr).join("\n")).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),book.title+suf+".txt");
+  save(new Blob([ds.map(c=>c.title+"\n\n"+joinCs(c.cs,"tr")).join("\n\n\n")],{type:"text/plain;charset=utf-8"}),book.title+suf+".txt");
   say(`Đã xuất TXT${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
 }
 function addTerms(ts){
@@ -1005,7 +1006,7 @@ function qaRho(){
   return qaCjk(src)/Math.max(1,src.length)>.3?1.1:1.3;
 }
 function qaChapter(ch,no,rho){
-  const src=ch.cs.map(c=>c.src).join("\n"),tr=ch.cs.map(c=>c.tr).join("\n"),low=src.toLowerCase(),trl=tr.toLowerCase();
+  const src=joinCs(ch.cs,"src"),tr=joinCs(ch.cs,"tr"),low=src.toLowerCase(),trl=tr.toLowerCase();
   const bad=[],warn=[];
   const su=qaUnits(src),tu=qaUnits(tr),ratio=su?tu/(su*rho):1,pct=Math.round(ratio*100);
   if(su>=40){
@@ -1105,6 +1106,73 @@ async function redoChapter(list){
   }
   running=false;unlock();renderAll();say(msg,err);
 }
+/* ---------- Chia đoạn có độ dài ngẫu nhiên, luôn ngắt ở cuối câu ---------- */
+const LOW=.7;
+/* Tách thành câu; p = câu mở đầu một đoạn văn mới */
+function sentUnits(text,max){
+  const out=[];
+  for(const para of text.split(/\n+/).map(x=>x.trim()).filter(Boolean)){
+    const raw=para.match(/[\s\S]*?(?:[。！？]+["'”’」』）)]*|…+["'”’」』）)]*(?=\s|[㐀-鿿]|$)|[.!?]+["'”’」』)]*(?=\s|$)|$)/g).filter(x=>x.trim());
+    const ss=[];
+    for(const x of raw){if(ss.length&&/(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|Prof)\.\s*$/.test(ss[ss.length-1]))ss[ss.length-1]+=x;else ss.push(x)}
+    let first=true;
+    for(let x of ss){
+      /* một câu dài hơn giới hạn thì buộc phải cắt, ưu tiên ở dấu phẩy rồi khoảng trắng */
+      while(x.trim().length>max){
+        const h=x.slice(0,max);let cut=Math.max(...["，","、","；",", ","; "].map(d=>h.lastIndexOf(d)));
+        if(cut<max*.5)cut=h.lastIndexOf(" ");if(cut<max*.5)cut=max-1;
+        out.push({t:x.slice(0,cut+1),p:first});first=false;x=x.slice(cut+1);
+      }
+      if(x.trim()){out.push({t:x,p:first});first=false}
+    }
+  }
+  return out;
+}
+/* recent: độ dài các lượt vừa chia, để lượt kế không trùng cỡ */
+function randSplit(text,max,recent){
+  const U=sentUnits(text,max),out=[];
+  const piece=(a,b)=>U.slice(a,b).reduce((s,u,i)=>s+(i&&u.p?"\n":"")+u.t,"").trim();
+  const rest=[];rest[U.length]=0;for(let i=U.length-1;i>=0;i--)rest[i]=rest[i+1]+U[i].t.length+(U[i].p?1:0);
+  const far=n=>recent.every((r,i)=>Math.abs(n-r)>=max*(i===recent.length-1?.06:.015));
+  let i=0;
+  while(i<U.length){
+    const cand=[];
+    for(let j=i+1;j<=U.length;j++){const n=piece(i,j).length;if(n>max)break;cand.push({j,n,left:rest[j]})}
+    if(!cand.length)cand.push({j:i+1,n:piece(i,i+1).length,left:rest[i+1]});
+    let ok=cand.filter(c=>c.n>=max*LOW&&(!c.left||c.left>=max*.25));
+    if(!ok.length)ok=[cand[cand.length-1]];
+    const diff=ok.filter(c=>far(c.n)),from=diff.length?diff:ok,c=from[Math.floor(Math.random()*from.length)];
+    out.push({src:piece(i,c.j),cont:!U[i].p});
+    recent.push(c.n);if(recent.length>5)recent.shift();
+    i=c.j;
+  }
+  return out;
+}
+/* Ghép các đoạn của một chương; đoạn bắt đầu giữa một đoạn văn thì nối liền, không xuống dòng */
+const joinCs=(cs,key)=>cs.reduce((a,c,i)=>a+(i?(c.cont?(key==="src"&&/[　-鿿＀-･]$/.test(a)?"":" "):"\n"):"")+(c[key]||""),"");
+/* Chia lại phần CHƯA dịch theo giới hạn hiện tại. Đoạn đã dịch giữ nguyên */
+async function rechunk(){
+  const max=Math.max(500,Math.round(cfg.max)||3000);
+  const todo=c=>!isTr(c)&&!isSkip(c);
+  if(!chunks.some(c=>todo(c)&&c.rm!==max))return;
+  const list=[],recent=[];
+  for(let i=0;i<chunks.length;){
+    const c=chunks[i];
+    if(!todo(c)){list.push(c);i++;continue}
+    let j=i;while(j<chunks.length&&chunks[j].ch===c.ch&&todo(chunks[j]))j++;
+    const run=chunks.slice(i,j);i=j;
+    if(run.every(x=>x.rm===max)){list.push(...run);continue}
+    const ttl=run.find(x=>x.titleTr);
+    randSplit(joinCs(run,"src"),max,recent).forEach((p,k)=>list.push({bookId:c.bookId,ch:c.ch,title:c.title,src:p.src,tr:"",cont:k?p.cont:!!c.cont,rm:max,...(!k&&ttl?{titleTr:ttl.titleTr}:{})}));
+  }
+  const old=chunks.map(x=>x.id);
+  list.forEach((c,n)=>{c.idx=n;c.id=book.id+":"+String(n).padStart(6,"0")});
+  await tx("chunks","readwrite",s=>{old.forEach(k=>s.delete(k));list.forEach(v=>s.put(v))});
+  chunks=list;sync();await put("books",book);
+  const lens=chunks.filter(todo).map(c=>c.src.length);
+  logw("i",`Chia lại phần chưa dịch: ${lens.length} đoạn, độ dài từ ${Math.min(...lens)} đến ${Math.max(...lens)} ký tự (giới hạn ${max}).`);
+  renderAll();
+}
 /* ---------- Run ---------- */
 const isSkip=c=>c.title==="Mở đầu"&&chunks.some(x=>x.title!=="Mở đầu");
 const active=()=>chunks.filter(c=>!isSkip(c));
@@ -1118,6 +1186,7 @@ async function run(){
   running=true;abort=new AbortController();lock();renderAll();
   LS.calls=LS.ok=LS.err=LS.retry=0;logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
   try{
+    if(cfg.rand)await rechunk();
     if(cfg.prescan&&cfg.auto&&chunks.some(c=>!isTr(c)&&!isSkip(c)))await preScan();
     await translateAll();
     if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.")}
@@ -1317,8 +1386,8 @@ $("stSave").onclick=async()=>{const x=styles.find(s=>s.id===$("stSel").value);if
 $("stNew").onclick=async()=>{const x={id:"s"+Date.now(),name:$("stName").value.trim()||"Văn phong mới",prompt:$("stPrompt").value};await put("styles",x);styles.push(x);renderStyles(x.id);renderWs()};
 $("stDel").onclick=async()=>{if(styles.length<2){return}const id=$("stSel").value;if(!confirm("Xoá văn phong này?"))return;await tx("styles","readwrite",s=>s.delete(id));styles=styles.filter(s=>s.id!==id);renderStyles();renderWs()};
 /* ---------- Config UI ---------- */
-const CF=["prov","model","base","delay","cap","max","extract","threads","passes","prescan","auto"];
-const CHK=["extract","prescan","auto"];
+const CF=["prov","model","base","delay","cap","max","extract","threads","passes","prescan","auto","rand"];
+const CHK=["extract","prescan","auto","rand"];
 function cfgToUI(){renderKeys();$("mdHint").textContent=cfg.prov==="openrouter"?"OpenRouter: có thể nhập nhiều model cách nhau dấu phẩy, hệ thống thử lần lượt khi model đầu lỗi hoặc hết lượt. Model miễn phí có đuôi :free, xem danh sách tại openrouter.ai/models.":"";CF.forEach(f=>{const e=$(f);if(CHK.includes(f))e.checked=cfg[f];else e.value=cfg[f]});$("baseW").style.display=cfg.prov==="gemini"?"none":"";showUse()}
 CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","max","threads","passes"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
 $("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
@@ -1632,10 +1701,10 @@ async function toEditor(b){
   for(const c of cs){
     if(!isTr(c)||(multi&&c.title==="Mở đầu"))continue;
     if(!m.has(c.ch))m.set(c.ch,{rawTitle:c.title,trTitle:c.title,raw:[],tr:[],segs:[]});
-    const g=m.get(c.ch);if(c.titleTr)g.trTitle=c.titleTr;g.raw.push(c.src);g.tr.push(c.tr);
+    const g=m.get(c.ch);if(c.titleTr)g.trTitle=c.titleTr;g.raw.push(c);g.tr.push(c);
     g.segs.push(...(c.tr.length>6500?makeSegs(c.src,c.tr,4500):[{raw:c.src,tr:c.tr}]));
   }
-  const rows=[...m.values()].map(g=>({rawTitle:g.rawTitle,trTitle:g.trTitle,raw:g.raw.join("\n"),tr:g.tr.join("\n"),segs:g.segs}));
+  const rows=[...m.values()].map(g=>({rawTitle:g.rawTitle,trTitle:g.trTitle,raw:joinCs(g.raw,"src"),tr:joinCs(g.tr,"tr"),segs:g.segs}));
   if(!rows.length){alert("Truyện này chưa có đoạn nào đã dịch.");return}
   const st=cleanRows(rows,[]),fixed=fixBoundaries(rows),off=flagOutliers(rows);
   showTab("ed");
