@@ -269,12 +269,96 @@ function pickContent(doc,sel){
   });
   return best||doc.body;
 }
+/* ---------- Làm sạch ký tự & dòng (dùng chung) ---------- */
+const RE_ZW=/[\u200B-\u200D\u2060\uFEFF\u00AD\u180E\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;          // zero-width, BOM giữa văn bản, soft-hyphen, ký tự điều hướng
+const RE_CTRL=/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F￾￿]/g;                     // ký tự điều khiển
+const RE_WS=/[   -   　\t]/g;                                         // các loại khoảng trắng lạ -> dấu cách
+const RE_NL=/\r\n|[\r\n\u2028\u2029\u0085\u000B\u000C]/;
+function cleanLine(s){return s.replace(RE_ZW,'').replace(RE_CTRL,'').replace(RE_WS,' ').replace(/ {2,}/g,' ').trim()}
+function splitClean(t){return String(t).split(RE_NL).map(cleanLine).filter(Boolean)}
+
+/* Số trang / header / footer (chỉ khi CẢ DÒNG là số trang, không đụng số trần "12") */
+const PAGENUM_RE=/^[\s\-—–~·•]*(?:第\s*\d{1,5}\s*[页頁]|(?:page|trang|p\.?)\s*\d{1,5}(?:\s*(?:\/|of|trên)\s*\d{1,5})?|\d{1,4}\s*\/\s*\d{1,4}|[-—–~]\s*\d{1,5}\s*[-—–~])[\s\-—–~·•]*$/i;
+/* Link: tường minh (http/www) và tên miền trần (chỉ chữ thường + TLD phổ biến, tránh nhầm "xong.Me") */
+const URL_EXPL=/(?:https?:\/\/|www\.)[^\s<>"“”‘’，。！？、；：（）【】《》]+/gi;
+const URL_DOM=/\b(?:[a-z0-9][a-z0-9-]*\.)+(?:com|net|org|cn|cc|vn|info|xyz|top|tv|vip|me|la|io|co|us|win|club|site|online|app)\b(?:\/[^\s<>"“”‘’，。！？、；：（）【】《》]*)?/g;
+/* Cụm quảng cáo điển hình (chỉ áp dụng cho dòng ngắn) */
+const AD_RE=new RegExp([
+  '请记住本书首发域名|请记住本站域名|手机用户请(?:浏览|访问)|(?:手机|移动)(?:版|端)?(?:阅读|閱讀).{0,6}(?:网址|網址|访问|訪問)',
+  '天才一秒记住|一秒记住|本章未完|请点击下一页|點擊下一頁|点击下一页|無彈窗|无弹窗',
+  '(?:最新|最快)(?:章节|章節|更新).{0,12}(?:请|請|访问|訪問|尽在|盡在|首发|首發)|(?:加入|收藏)(?:本站|书签|書簽)|转载请注明|轉載請註明',
+  '(?:喜欢|喜歡).{0,20}(?:请|請)(?:收藏|推荐|推薦)|本(?:书|書)(?:由|来自|來自).{0,20}(?:整理|上传|上傳|制作|製作|提供)|(?:txt|epub)(?:电子书|電子書)?(?:下载|下載)',
+  '(?:đọc|xem)\\s+truyện\\s+(?:tại|online|full)|truyện\\s+được\\s+đăng\\s+tải|bản\\s+dịch\\s+(?:thuộc|của)|nguồn\\s*:|ủng\\s+hộ\\s+(?:nhóm|bản\\s+dịch)',
+  '(?:read|get)\\s+(?:the\\s+)?(?:latest|more|full)\\s+(?:chapters?|novels?)|(?:latest|updated)\\s+(?:chapters?|novels?)\\s+(?:at|on|are)|please\\s+(?:visit|read at)'
+].join('|'),'i');
+const INLINE_AD=/[（(【\[]\s*(?:本章未完|点击下一页|请点击下一页|請點擊下一頁)[^）)】\]]{0,30}[）)】\]]/g;
+const LABEL_RE=/(?:nguồn|source|link|url|địa\s*chỉ|đọc\s*(?:truyện\s*)?tại|truy\s*cập|地址|网址|網址|域名|访问|訪問|请|請|更多|详情|詳情|最新章节|最新章節|首发|首發|提供|来自|來自|转载自|轉載自|from|at|on|visit|read|more|website|site|bởi|by)/gi;
+const keyOf=l=>l.replace(/[\s\p{P}\p{S}]/gu,'').toLowerCase();   // giữ nguyên chữ số: dòng chỉ khác số (“第12段”) không bị coi là lặp
+
+/* Trả về dòng đã làm sạch, hoặc null nếu cả dòng là rác (link/quảng cáo) */
+function scrubLine(l){
+  let s=l.replace(INLINE_AD,'').trim();
+  if(!s) return null;
+  if(s.search(URL_EXPL)>=0||s.search(URL_DOM)>=0){
+    const rest=s.replace(URL_EXPL,' ').replace(URL_DOM,' ');
+    const core=rest.replace(LABEL_RE,'').replace(/[\s\p{P}\p{S}]/gu,'');
+    if(!core) return null;                                   // dòng chỉ có link (+ nhãn “Nguồn:”, “访问”…)
+    if(s.length<=80&&AD_RE.test(s)) return null;             // dòng ngắn: link + câu quảng cáo
+    s=rest.replace(/ {2,}/g,' ').replace(/\s+([，。！？；：、,.!?;:])/g,'$1').trim();   // watermark dính cuối câu: chỉ cắt link
+    return s||null;
+  }
+  if(s.length<=60&&AD_RE.test(s)) return null;
+  return s;
+}
+/* Xóa link/quảng cáo/số trang theo mẫu, rồi xóa dòng lặp ở nhiều chương (đầu/cuối chương, hoặc rất dài) */
+function stripBoilerplate(secs,L){
+  const st={ad:0,page:0,rep:0}, ex=new Map();
+  const note=(k,l,w)=>{const e=ex.get(k)||{n:0,s:l};e.n++;ex.set(k,e);st[w]++};
+  for(const s of secs){
+    const out=[];
+    for(const l of s.lines){
+      if(PAGENUM_RE.test(l)){st.page++;continue}
+      const r=scrubLine(l);
+      if(r===null){note('a'+keyOf(l),l,'ad');continue}
+      out.push(r);
+    }
+    s.lines=out;
+  }
+  const N=secs.length;
+  if(N>=4){
+    const cnt=new Map();
+    secs.forEach((s,si)=>{const n=s.lines.length;
+      s.lines.forEach((l,li)=>{
+        const k=keyOf(l); if(k.length<10||!/\p{L}/u.test(k)) return;
+        let e=cnt.get(k); if(!e){e={n:0,last:-1,edge:0,lastE:-1};cnt.set(k,e)}
+        if(e.last!==si){e.n++;e.last=si}
+        if((li<3||li>=n-3)&&e.lastE!==si){e.edge++;e.lastE=si}
+      });
+    });
+    const tE=Math.max(4,Math.ceil(N*.08)), tA=Math.max(5,Math.ceil(N*.12));
+    for(const s of secs){
+      const n=s.lines.length, out=[];
+      s.lines.forEach((l,li)=>{
+        const k=keyOf(l), e=cnt.get(k);
+        if(e&&((e.edge>=tE&&(li<3||li>=n-3))||(k.length>=20&&e.n>=tA))){note('r'+k,l,'rep');return}
+        out.push(l);
+      });
+      s.lines=out;
+    }
+  }
+  const tot=st.ad+st.page+st.rep;
+  if(tot){
+    L(`🧹 Đã xóa ${tot} dòng thừa (link/quảng cáo ${st.ad}, số trang ${st.page}, dòng lặp nhiều chương ${st.rep}). Ví dụ:`);
+    [...ex.values()].sort((a,b)=>b.n-a.n).slice(0,5).forEach(e=>L(`   ×${e.n}  ${e.s.slice(0,60)}`));
+  }
+}
+
 function toLines(el){
   const c=el.cloneNode(true);
-  c.querySelectorAll('script,style,iframe,ins,noscript').forEach(x=>x.remove());
+  c.querySelectorAll('script,style,iframe,ins,noscript,rt,rp').forEach(x=>x.remove());
   c.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
-  c.querySelectorAll('p,div,li,h1,h2,h3,h4,tr').forEach(p=>p.append('\n'));
-  return c.textContent.replace(/[\u00a0\u3000]/g,' ').split('\n').map(s=>s.trim()).filter(Boolean);
+  c.querySelectorAll('p,div,li,dd,dt,blockquote,section,article,h1,h2,h3,h4,h5,h6,tr').forEach(p=>{p.prepend('\n');p.append('\n')});
+  return splitClean(c.textContent);
 }
 async function getChapter(url){
   const sel=$('#selBody').value.trim(), multi=$('#multi').checked;
@@ -295,7 +379,7 @@ async function getChapter(url){
 }
 
 /* ---------- Bỏ rác trước chương 1 ---------- */
-const CH1=/第\s*(?:0*1|一|壹)\s*[章回节節卷集话話]|(?:chương|chapter)\s*0*1(?!\d)|序章|序言|楔子|引子|前言|prologue|mở đầu|lời nói đầu/i;
+const CH1=/第\s*(?:0*1|一|壹)\s*[章回节節卷集话話]|(?:chương|chapter)\s*0*1(?!\d)|序章|序言|楔子|引子|前言|prologue|mở đầu|lời nói đầu|chapter\s*(?:one|i)\b|^\s*0*1\s*[.、:：)）]/i;
 function junkStart(titles){
   const kw=$('#startKw').value.trim();
   if(!kw&&!$('#skipJunk').checked) return 0;
@@ -351,7 +435,7 @@ $('#go').onclick=async()=>{
 
 /* ---------- Xuất file ---------- */
 const safe=s=>s.replace(/[\\/:*?"<>|]/g,'_').slice(0,80)||'truyen';
-const esc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/g,'').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g,'').replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'$1').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(blob,name){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),8000);
@@ -396,49 +480,303 @@ $('#dlEpub').onclick=async()=>{
 };
 
 /* ---------- EPUB → TXT ---------- */
-async function epubToTxt(file){
-  const z=await JSZip.loadAsync(file);
-  const rd=async p=>{const f=z.file(p); if(!f) throw new Error('Thiếu file '+p); return decode(await f.async('arraybuffer'),'auto')};
-  const xml=s=>new DOMParser().parseFromString(s,'application/xml');
-  const opfPath=xml(await rd('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
-  const opf=xml(await rd(opfPath));
-  const base='http://x/'+opfPath.replace(/[^/]*$/,'');
-  const man={}; opf.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]=i);
-  const title=opf.getElementsByTagName('dc:title')[0]?.textContent.trim()||file.name.replace(/\.epub$/i,'');
-  const author=opf.getElementsByTagName('dc:creator')[0]?.textContent.trim()||'';
-  const refs=[...opf.querySelectorAll('spine > itemref')];
-  const secs=[];
-  for(const r of refs){
-    const it=man[r.getAttribute('idref')]; if(!it) continue;
-    if((it.getAttribute('properties')||'').includes('nav')) continue;
-    const path=decodeURIComponent(new URL(it.getAttribute('href'),base).pathname.slice(1));
+const TITLE_JUNK=/^(?:封面|封底|版权|版權|版权页|版權頁|书名页|書名頁|扉页|扉頁|目录|目錄|简介|簡介|内容简介|內容簡介|作品简介|作品簡介|书籍信息|cover|front\s*cover|copyright|title\s*page|contents?|table\s*of\s*contents|mục\s*lục|giới\s*thiệu|bìa)$/i;
+const TITLEISH=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương|volume|vol\.?|quyển|tập|hồi|phần|part|book)\s+[\dIVXLC]+|序章|序言|楔子|引子|前言|后记|後記|尾声|尾聲|番外|终章|終章|prologue|epilogue)/i;
+const CHAPW=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回话話]|(?:chapter|chương)\s+[\dIVXLC]+\b)/i;
+const BARE=/^(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương)\s+[\dIVXLC]+)\s*[:：.、-]?$/i;
+
+const safeDec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+const byLocal=(root,name)=>{name=name.toLowerCase();return [...root.getElementsByTagName('*')].filter(e=>e.localName.toLowerCase()===name)};
+const nkey=s=>s.replace(/[\s\p{P}\p{S}]/gu,'').toLowerCase();
+/* Đường dẫn tương đối (href) -> đường dẫn trong file zip, đã giải mã %xx, bỏ #fragment */
+function resolvePath(base,href){
+  const h=String(href).split('#')[0].split('?')[0].replace(/\\/g,'/');
+  if(!h) return base;
+  try{
+    const b='http://x/'+base.split('/').map(encodeURIComponent).join('/');
+    return safeDec(new URL(h,b).pathname.slice(1));
+  }catch(e){return h}
+}
+function decodeBuf(buf){            // XML/XHTML: nhận BOM UTF-16, còn lại dùng decode() tự nhận diện
+  const u=new Uint8Array(buf);
+  if(u[0]===0xFF&&u[1]===0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if(u[0]===0xFE&&u[1]===0xFF) return new TextDecoder('utf-16be').decode(buf);
+  return decode(buf,'auto');
+}
+function parseXml(s){
+  const d=new DOMParser().parseFromString(s.replace(/^\uFEFF/,''),'application/xml');
+  return d.getElementsByTagName('parsererror').length?null:d;
+}
+function parseXhtml(s){             // thử XML (đúng cấu trúc, giữ được id/anchor), lỗi thì dùng bộ đọc HTML khoan dung
+  s=s.replace(/^\uFEFF/,'');
+  if(/^\s*<\?xml|<html[^>]+xmlns/i.test(s.slice(0,2000))){
+    const d=new DOMParser().parseFromString(s,'application/xhtml+xml');
+    if(!d.getElementsByTagName('parsererror').length) return d;
+  }
+  return new DOMParser().parseFromString(s,'text/html');
+}
+
+/* Duyệt body theo thứ tự tài liệu -> [{t:dòng, h:là tiêu đề?} | {m:id anchor}] */
+const W_SKIP=/^(?:script|style|noscript|iframe|svg|head|title|rt|rp|ins|object|audio|video|canvas|template|img|image|map|button|select|option)$/;
+const W_BLOCK=/^(?:address|article|aside|blockquote|body|caption|dd|details|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/;
+const HEADCLS=/(?:^|[\s_-])(?:title|heading|head|chaptitle)(?:$|[\s_\d-])/i;
+const CJKC='\\u2E80-\\u9FFF\\uF900-\\uFAFF\\uFF00-\\uFFEF';
+const NL_CJK=new RegExp('(['+CJKC+'])[ \\t\\r\\n\\f]*\\n[ \\t\\r\\n\\f]*(?=['+CJKC+'])','g');
+const ntext=v=>v.replace(NL_CJK,'$1').replace(/[ \t\r\n\f]+/g,' ');   // xuống dòng trong mã nguồn HTML chỉ là khoảng trắng
+function walkDoc(root,want){
+  const out=[], seen=new Set(); let buf='', hd=false;
+  const flush=()=>{
+    if(buf) for(const p of buf.split(RE_NL)){const t=cleanLine(p); if(t) out.push({t,h:hd})}
+    buf=''; hd=false;
+  };
+  (function rec(n,inH,inPre){
+    for(let c=n.firstChild;c;c=c.nextSibling){
+      if(c.nodeType===3){buf+=inPre?c.nodeValue:ntext(c.nodeValue); if(inH) hd=true; continue}
+      if(c.nodeType!==1) continue;
+      const nm=c.localName.toLowerCase();
+      if(want.size){
+        const id=c.getAttribute('id')||(nm==='a'?c.getAttribute('name'):null);
+        if(id&&want.has(id)&&!seen.has(id)){flush();seen.add(id);out.push({m:id})}
+      }
+      if(W_SKIP.test(nm)) continue;
+      if(/pagebreak/.test(c.getAttribute('epub:type')||'')) continue;
+      if(nm==='br'){flush();continue}
+      const blk=W_BLOCK.test(nm);
+      let h=inH||/^h[1-6]$/.test(nm);
+      if(!h&&/^(?:p|div|span)$/.test(nm)&&HEADCLS.test(c.getAttribute('class')||'')&&c.textContent.length<=100) h=true;
+      if(blk) flush();
+      rec(c,h,inPre||nm==='pre');
+      if(blk) flush();
+    }
+  })(root,false,false);
+  flush();
+  return out;
+}
+
+async function epubToTxt(file,alive){
+  const L=m=>{if(!alive||alive()) log2(m)};
+  let z;
+  try{z=await JSZip.loadAsync(file)}
+  catch(e){throw new Error('Không mở được file: đây không phải EPUB (ZIP) hợp lệ hoặc file bị hỏng.')}
+  const names=Object.keys(z.files).filter(n=>!z.files[n].dir);
+  const nidx=new Map(names.map(n=>[n.normalize('NFC').toLowerCase(),n]));
+  const getEntry=p=>{const k=nidx.get(String(p).normalize('NFC').toLowerCase());return k?z.files[k]:null};
+  const rd=async p=>{const f=getEntry(p); if(!f) throw new Error('Thiếu file '+p); return decodeBuf(await f.async('arraybuffer'))};
+  const collapse=s=>cleanLine(String(s||'').replace(/[\r\n]+/g,' '));
+
+  /* DRM: chỉ font được phép mã hóa */
+  const encE=getEntry('META-INF/encryption.xml');
+  if(encE){
+    const ed=parseXml(decodeBuf(await encE.async('arraybuffer')));
+    if(ed){
+      const bad=byLocal(ed,'EncryptedData').filter(d=>{
+        const al=(byLocal(d,'EncryptionMethod')[0]||z).getAttribute?.('Algorithm')||'';
+        const uri=(byLocal(d,'CipherReference')[0]||z).getAttribute?.('URI')||'';
+        return !/idpf\.org\/2008\/embedding|ns\.adobe\.com\/pdf\/enc#RC/.test(al)&&/\.(?:x?html?|xml|ncx)$/i.test(uri);
+      });
+      if(bad.length) throw new Error('EPUB này bị mã hóa DRM ('+bad.length+' file nội dung) nên không thể chuyển sang TXT.');
+    }
+  }
+
+  /* container.xml -> content.opf (có đường lùi nếu thiếu/lỗi) */
+  let opfPath='';
+  const ce=getEntry('META-INF/container.xml');
+  if(ce){const cx=parseXml(decodeBuf(await ce.async('arraybuffer'))); const rf=cx&&byLocal(cx,'rootfile')[0]; if(rf) opfPath=rf.getAttribute('full-path')||''}
+  if(!opfPath||!getEntry(opfPath)){
+    const alt=names.find(n=>/\.opf$/i.test(n));
+    if(!alt) throw new Error('Không tìm thấy file mô tả sách (.opf) — file này có thể không phải EPUB.');
+    L('⚠ Thiếu hoặc lỗi META-INF/container.xml, dùng '+alt); opfPath=alt;
+  }
+  const opfStr=await rd(opfPath);
+  const opf=parseXml(opfStr)||new DOMParser().parseFromString(opfStr,'text/html');
+
+  const man={}, mitems=[];
+  byLocal(opf,'item').forEach(e=>{
+    const href=e.getAttribute('href'); if(!href) return;
+    const it={id:e.getAttribute('id')||'',type:(e.getAttribute('media-type')||'').toLowerCase(),props:e.getAttribute('properties')||'',path:resolvePath(opfPath,href)};
+    mitems.push(it); if(it.id) man[it.id]=it;
+  });
+  const isDoc=it=>/html/.test(it.type)||(!it.type&&/\.x?html?$/i.test(it.path));
+  const isNav=it=>/(?:^|\s)nav(?:\s|$)/.test(it.props);
+  const title=collapse(byLocal(opf,'title')[0]?.textContent)||file.name.replace(/\.epub$/i,'');
+  const author=byLocal(opf,'creator').map(e=>collapse(e.textContent)).filter(Boolean).join(', ');
+
+  /* spine = thứ tự đọc */
+  const spEl=byLocal(opf,'spine')[0];
+  let spine=[];
+  byLocal(opf,'itemref').forEach(r=>{
+    const it=man[r.getAttribute('idref')];
+    if(it&&isDoc(it)&&!isNav(it)) spine.push({...it,linear:(r.getAttribute('linear')||'yes').toLowerCase()!=='no'});
+  });
+  if(!spine.length){
+    spine=mitems.filter(it=>isDoc(it)&&!isNav(it)).map(it=>({...it,linear:true}));
+    if(spine.length) L('⚠ Không có <spine>, đọc theo thứ tự manifest.');
+  }
+  if(!spine.length) throw new Error('EPUB không có file nội dung (XHTML/HTML).');
+  const pkey=p=>p.normalize('NFC').toLowerCase();
+  const sIdx=new Map(spine.map((s,i)=>[pkey(s.path),i]));
+
+  /* Mục lục: nav.xhtml (EPUB3) và/hoặc toc.ncx (EPUB2), lấy cái đầy đủ hơn */
+  const tocFromNav=async it=>{
+    const doc=parseXhtml(await rd(it.path));
+    const navs=byLocal(doc,'nav'), ty=n=>n.getAttribute('epub:type')||n.getAttribute('type')||'';
+    const nav=navs.find(n=>/(?:^|\s)toc(?:\s|$)/.test(ty(n)))||navs.find(n=>!/landmarks|page-list/.test(ty(n)));
+    if(!nav) return [];
+    return byLocal(nav,'a').filter(a=>a.getAttribute('href')).map(a=>{const h=a.getAttribute('href');return{title:collapse(a.textContent),path:resolvePath(it.path,h),frag:safeDec(h.split('#')[1]||'')}});
+  };
+  const tocFromNcx=async it=>{
+    const doc=parseXml(await rd(it.path)); if(!doc) return [];
+    const res=[];
+    byLocal(doc,'navPoint').forEach(np=>{
+      let lab='',src='';
+      for(const c of np.children){const n=c.localName.toLowerCase(); if(n==='navlabel'&&!lab) lab=c.textContent; else if(n==='content'&&!src) src=c.getAttribute('src')||''}
+      if(src) res.push({title:collapse(lab),path:resolvePath(it.path,src),frag:safeDec(src.split('#')[1]||'')});
+    });
+    return res;
+  };
+  const cands=[];
+  const navIt=mitems.find(isNav);
+  const ncxIt=(spEl&&man[spEl.getAttribute('toc')])||mitems.find(i=>i.type==='application/x-dtbncx+xml')||mitems.find(i=>/\.ncx$/i.test(i.path));
+  if(navIt) try{cands.push({src:'nav.xhtml',list:await tocFromNav(navIt)})}catch(e){L('⚠ Không đọc được nav: '+e.message)}
+  if(ncxIt) try{cands.push({src:'toc.ncx',list:await tocFromNcx(ncxIt)})}catch(e){L('⚠ Không đọc được toc.ncx: '+e.message)}
+  cands.sort((a,b)=>b.list.length-a.list.length);
+  const rawToc=cands[0]?cands[0].list:[];
+  const tocOK=[], seenT=new Set(); let miss=0, dup=0;
+  for(const e of rawToc){
+    const k=pkey(e.path);
+    if(!sIdx.has(k)){miss++;continue}
+    if(seenT.has(k+'#'+e.frag)){dup++;continue}
+    seenT.add(k+'#'+e.frag); tocOK.push({...e,k});
+  }
+  const tocByKey=new Map(); tocOK.forEach(e=>{if(!tocByKey.has(e.k)) tocByKey.set(e.k,[]); tocByKey.get(e.k).push(e)});
+  if(cands[0]) L(`Mục lục: ${cands[0].src}, ${rawToc.length} mục`+(miss||dup?` (bỏ ${miss} mục trỏ file không có trong spine, ${dup} mục trùng)`:'')+'.');
+
+  /* Đọc toàn bộ file nội dung */
+  const docs=[]; let bad=0;
+  for(let i=0;i<spine.length;i++){
+    const sp=spine[i], ents=tocByKey.get(pkey(sp.path))||[];
     try{
-      const d=new DOMParser().parseFromString(await rd(path),'text/html');
-      const lines=toLines(d.body);
-      const h=d.querySelector('h1,h2,h3')?.textContent.trim()||'';
-      if(h&&lines[0]===h) lines.shift();
-      if(!lines.length) continue;
-      secs.push({h,lines});
-    }catch(e){ log2('⚠ Bỏ qua '+path+': '+e.message) }
+      const doc=parseXhtml(await rd(sp.path));
+      const body=doc.getElementsByTagName('body')[0]||doc.documentElement;
+      docs.push({sp,ents,items:walkDoc(body,new Set(ents.filter(e=>e.frag).map(e=>e.frag)))});
+    }catch(e){bad++; if(bad<=3) L('⚠ Bỏ qua '+sp.path+': '+e.message); docs.push({sp,ents,items:[]})}
+    if(i%20===19) await sleep(0);
+    if((i+1)%100===0) L(`Đang đọc ${i+1}/${spine.length} file…`);
   }
-  let from=0;
+  if(bad>3) L(`⚠ Tổng cộng ${bad} file nội dung bị lỗi và đã bỏ qua.`);
+
+  /* Chọn cách chia chương: theo mục lục, hoặc theo tiêu đề trong nội dung */
+  let headCount=0;
+  docs.forEach(d=>d.items.forEach(x=>{if(x.h&&x.t.length<=100&&CHAPW.test(x.t)) headCount++}));
+  let useToc=tocOK.length>=2;
+  if(useToc&&headCount>=10&&headCount>tocOK.length*2){
+    useToc=false; L(`⚠ Mục lục chỉ có ${tocOK.length} mục nhưng nội dung có ${headCount} tiêu đề chương (mục lục có thể chỉ liệt kê tập/phần) → chia theo tiêu đề trong nội dung.`);
+  }else if(!useToc) L('⚠ EPUB không có mục lục dùng được → chia chương theo tiêu đề trong nội dung.');
+
+  let secs=[], cur=null;
+  const open=(t,front)=>{cur={title:t||'',lines:[],front:!!front};secs.push(cur);return cur};
+  if(useToc){
+    let lost=0;
+    docs.forEach((d,di)=>{
+      if(!d.sp.linear&&!d.ents.length) return;
+      const marks=new Set(); d.items.forEach(x=>{if(x.m!==undefined) marks.add(x.m)});
+      const un=d.ents.filter(e=>!e.frag||!marks.has(e.frag));
+      const byFrag=new Map(); d.ents.forEach(e=>{if(e.frag&&marks.has(e.frag)&&!byFrag.has(e.frag)) byFrag.set(e.frag,e)});
+      lost+=Math.max(0,un.length-1);
+      if(un.length) open(un[0].title,false);
+      else if(!cur||(cur.front&&!d.ents.length)) open('',true);
+      for(const x of d.items){
+        if(x.m!==undefined){const e=byFrag.get(x.m); if(e) open(e.title,false); continue}
+        cur.lines.push({t:x.t,h:x.h,d:di});
+      }
+    });
+    if(lost) L(`⚠ ${lost} mục lục trỏ tới vị trí (anchor) không tìm thấy trong file, đã gộp vào mục trước.`);
+  }else{
+    docs.forEach((d,di)=>{
+      const ls=d.items.filter(x=>x.m===undefined); let had=false;
+      for(let j=0;j<ls.length;j++){
+        const x=ls[j];
+        if(x.h&&x.t.length<=100&&((!had&&j<3)||HEAD.test(x.t))){
+          let t=x.t;
+          if(BARE.test(t)&&ls[j+1]&&ls[j+1].h&&ls[j+1].t.length<=60&&!HEAD.test(ls[j+1].t)){t+=' '+ls[j+1].t;j++}
+          open(t,false); had=true; continue;
+        }
+        if(!cur) open('',true);
+        cur.lines.push({t:x.t,h:x.h,d:di});
+      }
+    });
+    if(secs.filter(s=>s.title).length<=1&&spine.length>=3){
+      L('⚠ Không tìm thấy tiêu đề chương nào → mỗi file XHTML thành một phần.');
+      const g=new Map(); secs.forEach(s=>s.lines.forEach(x=>{if(!g.has(x.d)) g.set(x.d,[]); g.get(x.d).push(x)}));
+      secs=[...g.keys()].sort((a,b)=>a-b).map((d,n)=>({title:'Phần '+(n+1),lines:g.get(d),front:false}));
+    }
+  }
+
+  secs=secs.filter(s=>!(s.front&&!s.lines.length));   // phần mở đầu rỗng (tài liệu bắt đầu ngay bằng anchor)
+
+  /* Tên chương: ưu tiên mục lục; bỏ dòng tiêu đề bị lặp ở đầu nội dung */
+  for(const s of secs){
+    const L0=s.lines;
+    if(s.title&&useToc){
+      const nt=nkey(s.title); let acc='';
+      if(nt){
+        for(let k=0;k<Math.min(3,L0.length);k++){
+          acc+=nkey(L0[k].t);
+          if(acc===nt){L0.splice(0,k+1);acc=null;break}
+          if(!nt.startsWith(acc)) break;
+        }
+        if(acc!==null&&L0[0]&&L0[0].h&&L0[0].t.length<=80){
+          const f=nkey(L0[0].t);
+          if(f.startsWith(nt)){s.title=L0[0].t;L0.shift()}
+          else if(f.length>=2&&nt.endsWith(f)) L0.shift();
+        }
+      }
+    }else if(!s.title){
+      const f=L0.slice(0,3).findIndex(x=>x.t.length<=100&&(x.h||HEAD.test(x.t)));
+      if(f>=0){s.title=L0[f].t;L0.splice(f,1)}
+    }
+    s.lines=L0.map(x=>x.t);
+  }
+
+  /* Bỏ phần rác trước chương 1 */
   if($('#skip2').checked){
-    const i=secs.findIndex(x=>CH1.test(x.h||x.lines[0]));
-    if(i>0){from=i;log2(`Đã bỏ ${i} phần nằm trước chương 1.`)}
-    else if(i<0) log2('⚠ Không tìm thấy chương 1 để làm mốc, giữ nguyên toàn bộ.');
+    let i=secs.findIndex(s=>s.title?CH1.test(s.title):CH1.test(s.lines[0]||''));
+    if(i<0){
+      L('⚠ Không tìm thấy chương 1 để làm mốc, chỉ bỏ các phần đầu kiểu bìa/mục lục/bản quyền/không tên.');
+      i=0; while(i<secs.length-1&&(secs[i].front||!secs[i].title||TITLE_JUNK.test(secs[i].title))) i++;
+    }
+    if(i>0){L(`Đã bỏ ${i} phần nằm trước chương 1.`); secs=secs.slice(i)}
   }
-  let out=title+'\n'+(author?author+'\n':'');
-  secs.slice(from).forEach(x=>out+='\n\n'+(x.h?x.h+'\n\n':'')+x.lines.join('\n'));
-  log2(`✅ Đã chuyển ${secs.length-from} phần của “${title}”.`);
-  return {text:out+'\n',title};
+
+  stripBoilerplate(secs,L);
+  const before=secs.length;
+  secs=secs.filter(s=>s.lines.length||(s.title&&TITLEISH.test(s.title)));
+  if(before>secs.length) L(`Đã bỏ ${before-secs.length} mục không có nội dung (ảnh bìa, trang trống…).`);
+  secs.forEach((s,n)=>{if(!s.title) s.title=n?'Phần '+(n+1):'Phần mở đầu'});
+  if(!secs.length) throw new Error('Không trích được chữ nào từ EPUB này (có thể là sách ảnh/PDF chuyển đổi).');
+
+  /* Định dạng TXT: tên truyện, tác giả, rồi mỗi chương = 2 dòng trống + tiêu đề + 1 dòng trống + nội dung */
+  const out=[title+'\n'+(author?author+'\n':'')];
+  for(const s of secs) out.push('\n\n'+s.title+'\n\n'+s.lines.join('\n'));
+  const chars=secs.reduce((n,s)=>n+s.lines.reduce((m,l)=>m+l.length,0),0);
+  L(`✅ Đã chuyển ${secs.length} chương của “${title}” (${chars.toLocaleString('vi-VN')} ký tự).`);
+  return {text:out.join('')+'\n',title};
 }
+let epubFile=null, epubTok=0;
 async function handleFile(f){
-  if(!f) return; $('#log2').textContent=''; $('#dlTxt2').disabled=true; epubTxt=null;
+  if(!f) return;
+  epubFile=f; const tok=++epubTok;
+  $('#log2').textContent=''; $('#dlTxt2').disabled=true; epubTxt=null;
   log2('Đang đọc '+f.name+'…');
-  try{ const r=await epubToTxt(f); epubTxt=r.text; epubName=r.title; $('#dlTxt2').disabled=false }
-  catch(e){ log2('❌ '+e.message) }
+  try{
+    if(!/\.epub$/i.test(f.name)&&f.type!=='application/epub+zip') log2('⚠ File không có đuôi .epub, vẫn thử đọc…');
+    const r=await epubToTxt(f,()=>tok===epubTok);
+    if(tok!==epubTok) return;
+    epubTxt=r.text; epubName=r.title; $('#dlTxt2').disabled=false;
+  }catch(e){ if(tok===epubTok) log2('❌ '+e.message) }
 }
-$('#file').onchange=e=>handleFile(e.target.files[0]);
+$('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';handleFile(f)};
+$('#skip2').addEventListener('change',()=>{if(epubFile) handleFile(epubFile)});
 const dz=$('#drop');
 ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('on')}));
@@ -496,7 +834,7 @@ function parseT3(){
   const bad=$('#filter3').value.split('\n').map(s=>s.trim()).filter(Boolean);
   let re=HEAD; const cr=$('#re3').value.trim();
   if(cr){try{re=new RegExp(cr,'i')}catch(e){log3('❌ Mẫu regex không hợp lệ: '+e.message);return}}
-  const clean=t=>t.replace(/\r/g,'').replace(/[\u00a0\u3000]/g,' ').split('\n').map(s=>s.trim()).filter(l=>l&&!bad.some(k=>l.includes(k)));
+  const clean=t=>splitClean(t).filter(l=>!bad.some(k=>l.includes(k)));
   let chs=[];
   try{
     if(mode==='file'){
