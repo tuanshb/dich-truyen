@@ -379,7 +379,7 @@ async function getChapter(url){
 }
 
 /* ---------- Bỏ rác trước chương 1 ---------- */
-const CH1=/第\s*(?:0*1|一|壹)\s*[章回节節卷集话話]|(?:chương|chapter)\s*0*1(?!\d)|序章|序言|楔子|引子|前言|prologue|mở đầu|lời nói đầu|chapter\s*(?:one|i)\b|^\s*0*1\s*[.、:：)）]/i;
+const CH1=/第\s*(?:0*1|一|壹)\s*[章回节節卷集话話]|(?:chapter|chương|kapitel|capítulo|capitulo|chapitre|capitolo|hoofdstuk|rozdział|глава|bölüm)\s*0*1(?!\d)|序章|序言|楔子|引子|前言|prologue|prolog\b|mở đầu|lời nói đầu|chapter\s*(?:one|i)\b|^\s*0*1\s*[.、:：)）]/i;
 function junkStart(titles){
   const kw=$('#startKw').value.trim();
   if(!kw&&!$('#skipJunk').checked) return 0;
@@ -481,9 +481,9 @@ $('#dlEpub').onclick=async()=>{
 
 /* ---------- EPUB → TXT ---------- */
 const TITLE_JUNK=/^(?:封面|封底|版权|版權|版权页|版權頁|书名页|書名頁|扉页|扉頁|目录|目錄|简介|簡介|内容简介|內容簡介|作品简介|作品簡介|书籍信息|cover|front\s*cover|copyright|title\s*page|contents?|table\s*of\s*contents|mục\s*lục|giới\s*thiệu|bìa)$/i;
-const TITLEISH=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương|volume|vol\.?|quyển|tập|hồi|phần|part|book)\s+[\dIVXLC]+|序章|序言|楔子|引子|前言|后记|後記|尾声|尾聲|番外|终章|終章|prologue|epilogue)/i;
-const CHAPW=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回话話]|(?:chapter|chương)\s+[\dIVXLC]+\b)/i;
-const BARE=/^(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương)\s+[\dIVXLC]+)\s*[:：.、-]?$/i;
+const TITLEISH=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương|kapitel|capítulo|capitulo|chapitre|capitolo|hoofdstuk|rozdział|глава|bölüm|volume|vol\.?|quyển|tập|hồi|phần|part|book)\s+[\dIVXLC]+|序章|序言|楔子|引子|前言|后记|後記|尾声|尾聲|番外|终章|終章|prologue|epilogue)/i;
+const CHAPW=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回话話]|(?:chapter|chương|kapitel|capítulo|capitulo|chapitre|capitolo|hoofdstuk|rozdział|глава|bölüm)\s+[\dIVXLC]+\b)/i;
+const BARE=/^(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇]|(?:chapter|chương|kapitel|capítulo|capitulo|chapitre|capitolo|hoofdstuk|rozdział|глава|bölüm)\s+[\dIVXLC]+)\s*[:：.、-]?$/i;
 
 const safeDec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
 const byLocal=(root,name)=>{name=name.toLowerCase();return [...root.getElementsByTagName('*')].filter(e=>e.localName.toLowerCase()===name)};
@@ -656,10 +656,11 @@ async function epubToTxt(file,alive){
   for(let i=0;i<spine.length;i++){
     const sp=spine[i], ents=tocByKey.get(pkey(sp.path))||[];
     try{
-      const doc=parseXhtml(await rd(sp.path));
+      const raw=await rd(sp.path), ty=(raw.match(/(?:epub:type|data-type)\s*=\s*"[^"]*"/g)||[]).join(' ');
+      const doc=parseXhtml(raw);
       const body=doc.getElementsByTagName('body')[0]||doc.documentElement;
-      docs.push({sp,ents,items:walkDoc(body,new Set(ents.filter(e=>e.frag).map(e=>e.frag)))});
-    }catch(e){bad++; if(bad<=3) L('⚠ Bỏ qua '+sp.path+': '+e.message); docs.push({sp,ents,items:[]})}
+      docs.push({sp,ents,junk:/frontmatter|backmatter|cover|titlepage|copyright|colophon|halftitle/.test(ty)&&!/bodymatter|chapter/.test(ty),items:walkDoc(body,new Set(ents.filter(e=>e.frag).map(e=>e.frag)))});
+    }catch(e){bad++; if(bad<=3) L('⚠ Bỏ qua '+sp.path+': '+e.message); docs.push({sp,ents,junk:false,items:[]})}
     if(i%20===19) await sleep(0);
     if((i+1)%100===0) L(`Đang đọc ${i+1}/${spine.length} file…`);
   }
@@ -673,12 +674,13 @@ async function epubToTxt(file,alive){
     useToc=false; L(`⚠ Mục lục chỉ có ${tocOK.length} mục nhưng nội dung có ${headCount} tiêu đề chương (mục lục có thể chỉ liệt kê tập/phần) → chia theo tiêu đề trong nội dung.`);
   }else if(!useToc) L('⚠ EPUB không có mục lục dùng được → chia chương theo tiêu đề trong nội dung.');
 
-  let secs=[], cur=null;
-  const open=(t,front)=>{cur={title:t||'',lines:[],front:!!front};secs.push(cur);return cur};
+  let secs=[], cur=null, curJunk=false;
+  const open=(t,front)=>{cur={title:t||'',lines:[],front:!!front,junk:curJunk};secs.push(cur);return cur};
   if(useToc){
     let lost=0;
     docs.forEach((d,di)=>{
       if(!d.sp.linear&&!d.ents.length) return;
+      curJunk=d.junk;
       const marks=new Set(); d.items.forEach(x=>{if(x.m!==undefined) marks.add(x.m)});
       const un=d.ents.filter(e=>!e.frag||!marks.has(e.frag));
       const byFrag=new Map(); d.ents.forEach(e=>{if(e.frag&&marks.has(e.frag)&&!byFrag.has(e.frag)) byFrag.set(e.frag,e)});
@@ -693,6 +695,7 @@ async function epubToTxt(file,alive){
     if(lost) L(`⚠ ${lost} mục lục trỏ tới vị trí (anchor) không tìm thấy trong file, đã gộp vào mục trước.`);
   }else{
     docs.forEach((d,di)=>{
+      curJunk=d.junk;
       const ls=d.items.filter(x=>x.m===undefined); let had=false;
       for(let j=0;j<ls.length;j++){
         const x=ls[j];
@@ -741,11 +744,20 @@ async function epubToTxt(file,alive){
   /* Bỏ phần rác trước chương 1 */
   if($('#skip2').checked){
     let i=secs.findIndex(s=>s.title?CH1.test(s.title):CH1.test(s.lines[0]||''));
+    if(i<0){   // không có từ “chương 1”: tìm dãy tiêu đề đánh số liên tiếp (Kapitel 1,2,3… / Part 1,2,3…)
+      const ser=s=>{const m=/^(.*?)(\d+)\s*$/.exec(s.title||'');return m?{p:m[1].trim().toLowerCase(),n:+m[2]}:null};
+      for(let k=0;k+2<secs.length;k++){
+        const a=ser(secs[k]),b=ser(secs[k+1]),c=ser(secs[k+2]);
+        if(a&&b&&c&&a.p===b.p&&b.p===c.p&&b.n===a.n+1&&c.n===b.n+1){i=k;break}
+      }
+    }
     if(i<0){
       L('⚠ Không tìm thấy chương 1 để làm mốc, chỉ bỏ các phần đầu kiểu bìa/mục lục/bản quyền/không tên.');
-      i=0; while(i<secs.length-1&&(secs[i].front||!secs[i].title||TITLE_JUNK.test(secs[i].title))) i++;
+      i=0; while(i<secs.length-1&&(secs[i].junk||secs[i].front||!secs[i].title||TITLE_JUNK.test(secs[i].title))) i++;
     }
     if(i>0){L(`Đã bỏ ${i} phần nằm trước chương 1.`); secs=secs.slice(i)}
+    let e=secs.length; while(e>1&&secs[e-1].junk) e--;   // cuối sách: trang quảng cáo/nhà xuất bản (epub:type=backmatter)
+    if(e<secs.length){L(`Đã bỏ ${secs.length-e} phần cuối sách (quảng cáo/thông tin nhà xuất bản).`); secs=secs.slice(0,e)}
   }
 
   stripBoilerplate(secs,L);
@@ -800,7 +812,7 @@ $('#toTr1').onclick=()=>book&&toTranslator(book,log,$('#toTr1'));
 /* ---------- TXT → EPUB (một hoặc nhiều file txt, có biên tập) ---------- */
 const log3=logTo('#log3');
 const t3={files:[],chapters:[],show:100};
-const HEAD=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇].{0,60}|(?:chapter|chương)\s+(?:[\dIVXLC]+|one|two|three|four|five|six|seven|eight|nine|ten)\b.{0,80}|(?:序章|序言|楔子|引子|前言|后记|後記|尾声|尾聲|番外).{0,40}|(?:prologue|epilogue|lời nói đầu|mở đầu)\b.{0,60})\s*$/i;
+const HEAD=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩壹貳參叁肆伍陸柒捌玖拾]+\s*[章回节節卷集话話部篇].{0,60}|(?:chapter|chương|kapitel|capítulo|capitulo|chapitre|capitolo|hoofdstuk|rozdział|глава|bölüm)\s+(?:[\dIVXLC]+|one|two|three|four|five|six|seven|eight|nine|ten)\b.{0,80}|(?:序章|序言|楔子|引子|前言|后记|後記|尾声|尾聲|番外).{0,40}|(?:prologue|epilogue|lời nói đầu|mở đầu)\b.{0,60})\s*$/i;
 function decodeTxt(buf,enc){
   if(enc&&enc!=='auto') return new TextDecoder(enc).decode(buf);
   const u=new Uint8Array(buf);
