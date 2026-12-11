@@ -1,5 +1,1232 @@
 {
  "v": 1,
  "id": "chung",
- "entries": []
+ "entries": [
+  {
+   "s": [
+    "|                                | Na Uy Nådeskudd"
+   ],
+   "t": "phát súng ân huệ/kết liễu.",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Kriminaltechnik          | Kỹ thuật hình sự",
+    "Phòng Kỹ thuật hình sự | Có Kriminaltechniker"
+   ],
+   "t": "kỹ thuật viên hình sự.",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Call Sheet               | lịch quay | ready set neun Uhr"
+   ],
+   "t": "\"ready set 9 giờ\".",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Gage                     | cát-xê                         | Tagesgage"
+   ],
+   "t": "cát-xê ngày.",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "London"
+   ],
+   "t": "London",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Oleg"
+   ],
+   "t": "Oleg",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Luther"
+   ],
+   "t": "Luther",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Walter Hill"
+   ],
+   "t": "Walter Hill",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Amsterdam"
+   ],
+   "t": "Amsterdam",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Los Lobos"
+   ],
+   "t": "Los Lobos",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Julia"
+   ],
+   "t": "Julia",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Osloer Westen"
+   ],
+   "t": "phía tây Oslo",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Wulf"
+   ],
+   "t": "Wulf",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Fritzl"
+   ],
+   "t": "Fritzl",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Dezernat für Wirtschaftskriminalität"
+   ],
+   "t": "Đội Cảnh sát Kinh tế",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "NFI"
+   ],
+   "t": "NFI",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Schrøder"
+   ],
+   "t": "Schrøder",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Dachau"
+   ],
+   "t": "Dachau",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Holzschuh"
+   ],
+   "t": "Holzschuh",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "The House that Jack Built"
+   ],
+   "t": "The House that Jack Built",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Augen der Angst"
+   ],
+   "t": "Augen der Angst",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Michael Powell"
+   ],
+   "t": "Michael Powell",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Von Trier"
+   ],
+   "t": "Von Trier",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Nina"
+   ],
+   "t": "Nina",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "RAF"
+   ],
+   "t": "RAF",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Stabburet"
+   ],
+   "t": "Stabburet",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "USA"
+   ],
+   "t": "Mỹ",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Mark Twain"
+   ],
+   "t": "Mark Twain",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Carnage"
+   ],
+   "t": "Carnage",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Ellis und Cave"
+   ],
+   "t": "Ellis và Cave",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Filmparken"
+   ],
+   "t": "Filmparken",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Bollo-Sessel"
+   ],
+   "t": "ghế bành Bollo",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Lunskottveien"
+   ],
+   "t": "Lunskottveien",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Morten Rørvig"
+   ],
+   "t": "Morten Rørvig",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Kleshas"
+   ],
+   "t": "Klesha (phiền não che mờ tâm trí)",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Best Boy"
+   ],
+   "t": "Best Boy (phó kỹ thuật thiết bị/ánh sáng)",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "König Haakon"
+   ],
+   "t": "Quốc vương Haakon",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Aaron Carter"
+   ],
+   "t": "Aaron Carter",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Bollo"
+   ],
+   "t": "Bollo",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Sylvia"
+   ],
+   "t": "Sylvia",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Rikshospital"
+   ],
+   "t": "Rikshospital",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Aaton Minima"
+   ],
+   "t": "Aaton Minima",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Augen aus Angst"
+   ],
+   "t": "Augen aus Angst",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Haugen"
+   ],
+   "t": "Haugen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Jar"
+   ],
+   "t": "Jar",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Escort"
+   ],
+   "t": "Escort",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Die Nacht des Jägers"
+   ],
+   "t": "Die Nacht des Jägers",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Retinitis pigmentosa"
+   ],
+   "t": "Retinitis pigmentosa",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "The Big Picture"
+   ],
+   "t": "The Big Picture",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Franz Mesmer"
+   ],
+   "t": "Franz Mesmer",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Fagerliveien"
+   ],
+   "t": "Fagerliveien",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Disen"
+   ],
+   "t": "Disen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Geronimo"
+   ],
+   "t": "Geronimo",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Andrea"
+   ],
+   "t": "Andrea",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Tilt-Kopf"
+   ],
+   "t": "đầu gật máy quay",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Art Department"
+   ],
+   "t": "bộ phận mỹ thuật",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Pilotenbar"
+   ],
+   "t": "quán bar phi công",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Galgeberget"
+   ],
+   "t": "Galgeberget",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Botsgefängnis"
+   ],
+   "t": "Botsgefängnis",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Robert Mitchum"
+   ],
+   "t": "Robert Mitchum",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Studio A"
+   ],
+   "t": "Studio A",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Lundskottveien 43"
+   ],
+   "t": "Lundskottveien 43",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Skammesten"
+   ],
+   "t": "Skammesten",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Cure"
+   ],
+   "t": "Cure",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Vega"
+   ],
+   "t": "Vega",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "J-Horror"
+   ],
+   "t": "J-Horror",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "film.nb.no"
+   ],
+   "t": "film.nb.no",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "New-Oslo-Gang"
+   ],
+   "t": "hội New Oslo",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Andrea Hässelberg"
+   ],
+   "t": "Andrea Hässelberg",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Pinewood"
+   ],
+   "t": "Pinewood",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Filmfonds"
+   ],
+   "t": "Quỹ điện ảnh",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Mesmerismus"
+   ],
+   "t": "thuật Mesmer",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Knut Grip"
+   ],
+   "t": "Knut Grip",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Kida"
+   ],
+   "t": "Kida",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Munkedamsveien"
+   ],
+   "t": "Munkedamsveien",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Konzerthaus"
+   ],
+   "t": "Konzerthaus",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "27er-Club"
+   ],
+   "t": "Câu lạc bộ 27",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "BIC"
+   ],
+   "t": "BIC",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Cruising"
+   ],
+   "t": "Cruising",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Al Pacino"
+   ],
+   "t": "Al Pacino",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "William Friedkin"
+   ],
+   "t": "William Friedkin",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Cinemateket"
+   ],
+   "t": "Cinemateket",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "New Year’s Evil"
+   ],
+   "t": "New Year’s Evil",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Ozzy-Brille"
+   ],
+   "t": "kính Ozzy",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Katrine"
+   ],
+   "t": "Katrine",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "VG"
+   ],
+   "t": "VG",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "John von Neumann"
+   ],
+   "t": "John von Neumann",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Brandon Lee"
+   ],
+   "t": "Brandon Lee",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "The Mountain Goats"
+   ],
+   "t": "The Mountain Goats",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Goths"
+   ],
+   "t": "Goths",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Tryvann"
+   ],
+   "t": "Tryvann",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Sofie Gullstrand"
+   ],
+   "t": "Sofie Gullstrand",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Fjordland"
+   ],
+   "t": "Fjordland",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Solplassen Hundeheim"
+   ],
+   "t": "Trại chó Solplassen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Nigel Galt"
+   ],
+   "t": "Nigel Galt",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Richard Linklater"
+   ],
+   "t": "Richard Linklater",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Boyhood"
+   ],
+   "t": "Boyhood",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "James"
+   ],
+   "t": "James",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Grace"
+   ],
+   "t": "Grace",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Frogner Stadion"
+   ],
+   "t": "Frogner Stadion",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Blindernveien"
+   ],
+   "t": "Blindernveien",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Wedel-Jarlsberg vei"
+   ],
+   "t": "Wedel-Jarlsberg vei",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Leonard Lake"
+   ],
+   "t": "Leonard Lake",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Charles Ng"
+   ],
+   "t": "Charles Ng",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Webley"
+   ],
+   "t": "Webley",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "The Interpersonal Theory of Suicide"
+   ],
+   "t": "The Interpersonal Theory of Suicide",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Joiner"
+   ],
+   "t": "Joiner",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Finnmark"
+   ],
+   "t": "Finnmark",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Norwegische Bank"
+   ],
+   "t": "Ngân hàng Na Uy",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Fortschrittspartei"
+   ],
+   "t": "Đảng Tiến bộ",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Arbeiterpartei"
+   ],
+   "t": "Đảng Lao động",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Myrens Werkstatt"
+   ],
+   "t": "Myrens Werkstatt",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Grønland-Kirche"
+   ],
+   "t": "nhà thờ Grønland",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Delta"
+   ],
+   "t": "Delta",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Solli plass"
+   ],
+   "t": "Solli plass",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Robert"
+   ],
+   "t": "Robert",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Labskaus"
+   ],
+   "t": "Labskaus",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Retrieval Failure"
+   ],
+   "t": "Retrieval Failure",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Torleiv H. Bjørgum"
+   ],
+   "t": "Torleiv H. Bjørgum",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Kapellan Skule"
+   ],
+   "t": "Phó tế Skule",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Vereinigung elektrosensibler Menschen"
+   ],
+   "t": "Vereinigung elektrosensibler Menschen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Nothing But Thieves"
+   ],
+   "t": "Nothing But Thieves",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Welcome to the DCC"
+   ],
+   "t": "Welcome to the DCC",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Tone"
+   ],
+   "t": "Tone",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Jugendstil"
+   ],
+   "t": "Jugendstil",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Grefsen"
+   ],
+   "t": "Grefsen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Brioni"
+   ],
+   "t": "Brioni",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "George Clooney"
+   ],
+   "t": "George Clooney",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Springsteen"
+   ],
+   "t": "Springsteen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Highway Patrolman"
+   ],
+   "t": "Highway Patrolman",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "NRK"
+   ],
+   "t": "NRK",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Omega Seamaster"
+   ],
+   "t": "Omega Seamaster",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Platzpatronen"
+   ],
+   "t": "đạn mã tử",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Amokläufer"
+   ],
+   "t": "kẻ cuồng sát",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Gamlebyen"
+   ],
+   "t": "Gamlebyen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Oslo West"
+   ],
+   "t": "Oslo Tây",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Romsdalen"
+   ],
+   "t": "Romsdalen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Schuberts Achte"
+   ],
+   "t": "Bản Giao hưởng số 8 của Schubert",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Uelands gate"
+   ],
+   "t": "Uelands gate",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Brugata"
+   ],
+   "t": "Brugata",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Olafiagang"
+   ],
+   "t": "Olafiagang",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Rommel"
+   ],
+   "t": "Rommel",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Johnny Cash"
+   ],
+   "t": "Johnny Cash",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "God’s Gonna Cut You Down"
+   ],
+   "t": "God’s Gonna Cut You Down",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Walter Murch"
+   ],
+   "t": "Walter Murch",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Der Dialog"
+   ],
+   "t": "Der Dialog",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Wehrmacht"
+   ],
+   "t": "Wehrmacht",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Shining"
+   ],
+   "t": "Shining",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Nationalbibliothek"
+   ],
+   "t": "Thư viện Quốc gia",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "György Pálfi"
+   ],
+   "t": "György Pálfi",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Cannes"
+   ],
+   "t": "Cannes",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Brann"
+   ],
+   "t": "Brann",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  },
+  {
+   "s": [
+    "Holmenkollen"
+   ],
+   "t": "Holmenkollen",
+   "keep": false,
+   "from": "Kill Shot - Jo Nesbo"
+  }
+ ],
+ "updated": "2026-12-11"
 }
