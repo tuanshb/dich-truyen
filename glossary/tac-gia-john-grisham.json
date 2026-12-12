@@ -1,0 +1,1743 @@
+{
+ "v": 1,
+ "id": "tac-gia-john-grisham",
+ "entries": [
+  {
+   "s": [
+    "Dianne Sway"
+   ],
+   "t": "Dianne Sway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ricky"
+   ],
+   "t": "Ricky",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mark"
+   ],
+   "t": "Mark",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Hardy"
+   ],
+   "t": "Hardy",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jerome Clifford"
+   ],
+   "t": "Jerome Clifford",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "J. Roy Foltrigg"
+   ],
+   "t": "J. Roy Foltrigg",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Thomas Fink"
+   ],
+   "t": "Thomas Fink",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Larry Trumann"
+   ],
+   "t": "Larry Trumann",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Skipper Scherff"
+   ],
+   "t": "Skipper Scherff",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Wally Boxx"
+   ],
+   "t": "Wally Boxx",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Boyd Boyette"
+   ],
+   "t": "Boyd Boyette",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Clifford"
+   ],
+   "t": "Clifford",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "East Street"
+   ],
+   "t": "đường East",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Tucker Wheel Estates"
+   ],
+   "t": "Tucker Wheel Estates",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "North Street"
+   ],
+   "t": "đường North",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "South Street"
+   ],
+   "t": "đường South",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "West Street"
+   ],
+   "t": "đường West",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mr. Tucker"
+   ],
+   "t": "Mr. Tucker",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Kools"
+   ],
+   "t": "Kools",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Virginia Slims"
+   ],
+   "t": "Virginia Slims",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Marlboros"
+   ],
+   "t": "Marlboros",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Kevin"
+   ],
+   "t": "Kevin",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jason McThune"
+   ],
+   "t": "Jason McThune",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Barry the Blade Muldanno"
+   ],
+   "t": "Barry \"Lưỡi Dao\" Muldanno",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Capitol Hill"
+   ],
+   "t": "Đồi Capitol",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Romey"
+   ],
+   "t": "Romey",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "St. Peter’s"
+   ],
+   "t": "St. Peter",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Shelby Pediatric Group"
+   ],
+   "t": "Nhóm Bác sĩ Nhi khoa Shelby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mr. Romey"
+   ],
+   "t": "Mr. Romey",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "New Orleans"
+   ],
+   "t": "New Orleans",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Lincoln"
+   ],
+   "t": "Lincoln",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Louisiana"
+   ],
+   "t": "Louisiana",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Memphis"
+   ],
+   "t": "Memphis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Tulane"
+   ],
+   "t": "Tulane",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "CNN"
+   ],
+   "t": "CNN",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bic"
+   ],
+   "t": "Bic",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Fink"
+   ],
+   "t": "Fink",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Scherff"
+   ],
+   "t": "Scherff",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Trumann"
+   ],
+   "t": "Trumann",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "McThune"
+   ],
+   "t": "McThune",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Roy Foltrigg"
+   ],
+   "t": "Roy Foltrigg",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Whipple Road"
+   ],
+   "t": "đường Whipple",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Highway 17"
+   ],
+   "t": "Quốc lộ 17",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dr. Simon Greenway"
+   ],
+   "t": "Bác sĩ Simon Greenway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dr. Sage"
+   ],
+   "t": "Bác sĩ Sage",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "St. Peter’s Charity Hospital"
+   ],
+   "t": "Bệnh viện Từ thiện St. Peter",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Thomas"
+   ],
+   "t": "Thomas",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Roy"
+   ],
+   "t": "Roy",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Larry"
+   ],
+   "t": "Larry",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bogue Chitto"
+   ],
+   "t": "Bogue Chitto",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Hightower"
+   ],
+   "t": "Hightower",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Karen"
+   ],
+   "t": "Karen",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dr. Greenway"
+   ],
+   "t": "bác sĩ Greenway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Hill Street Blues"
+   ],
+   "t": "Hill Street Blues",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Gideon Bibles"
+   ],
+   "t": "Kinh Thánh Gideon",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Vegas"
+   ],
+   "t": "Vegas",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Main Street"
+   ],
+   "t": "phố Main",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Magazine"
+   ],
+   "t": "đường Magazine",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Canal"
+   ],
+   "t": "đường Canal",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Poydras"
+   ],
+   "t": "đường Poydras",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jerome"
+   ],
+   "t": "Jerome",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Boyette"
+   ],
+   "t": "Boyette",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Colorado"
+   ],
+   "t": "Colorado",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Miami"
+   ],
+   "t": "Miami",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dalmane"
+   ],
+   "t": "Dalmane",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "GI Joe"
+   ],
+   "t": "GI Joe",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Texaco"
+   ],
+   "t": "Texaco",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Vaiden"
+   ],
+   "t": "Vaiden",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mississippi"
+   ],
+   "t": "Mississippi",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Rice"
+   ],
+   "t": "Rice",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Memphis Press"
+   ],
+   "t": "Memphis Press",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Exxon"
+   ],
+   "t": "Exxon",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Hogan’s Heroes"
+   ],
+   "t": "Hogan’s Heroes",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Gill Teal"
+   ],
+   "t": "Gill Teal",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "The Godfather"
+   ],
+   "t": "Bố Già",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Madison Wing"
+   ],
+   "t": "Khu Madison",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Washington"
+   ],
+   "t": "Washington",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Voyles"
+   ],
+   "t": "Voyles",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Willis Upchurch"
+   ],
+   "t": "Willis Upchurch",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Johnny Sulari"
+   ],
+   "t": "Johnny Sulari",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Reggie"
+   ],
+   "t": "Reggie",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Monroe Avenue"
+   ],
+   "t": "Đại lộ Monroe",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sterick Building"
+   ],
+   "t": "Tòa nhà Sterick",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Third Street"
+   ],
+   "t": "Đường Third",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Donahue"
+   ],
+   "t": "Donahue",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Joe Farris"
+   ],
+   "t": "Joe Farris",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "McFay"
+   ],
+   "t": "McFay",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ragland"
+   ],
+   "t": "Ragland",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Snodgrass"
+   ],
+   "t": "Snodgrass",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Scottie Moss"
+   ],
+   "t": "Scottie Moss",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Rob LaMoke"
+   ],
+   "t": "Rob LaMoke",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Slick Moeller"
+   ],
+   "t": "Slick Moeller",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Alfred"
+   ],
+   "t": "Alfred",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ricky Sway"
+   ],
+   "t": "Ricky Sway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Fred"
+   ],
+   "t": "Fred",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Clint Van Hooser"
+   ],
+   "t": "Clint Van Hooser",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Reggie Love"
+   ],
+   "t": "Reggie Love",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Memphis State Tigers"
+   ],
+   "t": "Memphis State Tigers",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Cheers"
+   ],
+   "t": "Cheers",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "George Ord"
+   ],
+   "t": "George Ord",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "L.A. Law"
+   ],
+   "t": "L.A. Law",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sam"
+   ],
+   "t": "Sam",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "David Sharpinski"
+   ],
+   "t": "David Sharpinski",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Germantown"
+   ],
+   "t": "Germantown",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Regina Cardoni"
+   ],
+   "t": "Regina Cardoni",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dr. Cardoni"
+   ],
+   "t": "Bác sĩ Cardoni",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Boxx"
+   ],
+   "t": "Boxx",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "David"
+   ],
+   "t": "David",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ord"
+   ],
+   "t": "Ord",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sharpinski"
+   ],
+   "t": "Sharpinski",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Perry Mason"
+   ],
+   "t": "Perry Mason",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Reagan"
+   ],
+   "t": "Reagan",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Valium"
+   ],
+   "t": "Valium",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Yellow Pages"
+   ],
+   "t": "Trang Vàng",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Moonies"
+   ],
+   "t": "giáo phái Moon",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jack Nance"
+   ],
+   "t": "Jack Nance",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Cal Sisson"
+   ],
+   "t": "Cal Sisson",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "French Quarter"
+   ],
+   "t": "French Quarter",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Paul Gronke"
+   ],
+   "t": "Paul Gronke",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Amber"
+   ],
+   "t": "Amber",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "J. L. Grainger"
+   ],
+   "t": "J. L. Grainger",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Schwartz"
+   ],
+   "t": "Schwartz",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mark Sway"
+   ],
+   "t": "Mark Sway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dumaine"
+   ],
+   "t": "Dumaine",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bourbon"
+   ],
+   "t": "Bourbon",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Randy’s Oysters"
+   ],
+   "t": "Randy’s Oysters",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Decatur"
+   ],
+   "t": "Decatur",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Gronke"
+   ],
+   "t": "Gronke",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bono"
+   ],
+   "t": "Bono",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Pirini"
+   ],
+   "t": "Pirini",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "the Bull"
+   ],
+   "t": "Con Bò",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Alexis"
+   ],
+   "t": "Alexis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sabrina"
+   ],
+   "t": "Sabrina",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "AT&T"
+   ],
+   "t": "AT&T",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Foltrigg"
+   ],
+   "t": "Foltrigg",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "F. Denton Voyles"
+   ],
+   "t": "F. Denton Voyles",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Willow Road Elementary School"
+   ],
+   "t": "Trường Tiểu học Willow Road",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Judge Lamond"
+   ],
+   "t": "Thẩm phán Lamond",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Momma Love"
+   ],
+   "t": "Mẹ Love",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Slick"
+   ],
+   "t": "Slick",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Norma Thrash"
+   ],
+   "t": "Norma Thrash",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Robert Hackstraw"
+   ],
+   "t": "Robert Hackstraw",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Hack"
+   ],
+   "t": "Hack",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Federal Express"
+   ],
+   "t": "Federal Express",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Michael Moss"
+   ],
+   "t": "Michael Moss",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Frankie"
+   ],
+   "t": "Frankie",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Print Research"
+   ],
+   "t": "Print Research",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Dauvin"
+   ],
+   "t": "Dauvin",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Lafourche Parish"
+   ],
+   "t": "Giáo khu Lafourche",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Houma"
+   ],
+   "t": "Houma",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Washington Post"
+   ],
+   "t": "Washington Post",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sprite"
+   ],
+   "t": "Sprite",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Madison"
+   ],
+   "t": "Madison",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Times-Picayune"
+   ],
+   "t": "Times-Picayune",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Arnie Carpentier"
+   ],
+   "t": "Arnie Carpentier",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bobby"
+   ],
+   "t": "Bobby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Tennessee Youth Code"
+   ],
+   "t": "Bộ luật Thanh thiếu niên Tennessee",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Willow Road"
+   ],
+   "t": "Willow Road",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Reggie Jackson"
+   ],
+   "t": "Reggie Jackson",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Regina"
+   ],
+   "t": "Regina",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Penny Patoula"
+   ],
+   "t": "Penny Patoula",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Chester Tanfill"
+   ],
+   "t": "Chester Tanfill",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Louise Chenault"
+   ],
+   "t": "Louise Chenault",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ark-Lon Fixtures"
+   ],
+   "t": "Ark-Lon Fixtures",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Regina L. Cardoni"
+   ],
+   "t": "Regina L. Cardoni",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Findley and Baker"
+   ],
+   "t": "Findley và Baker",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "National Labor Relations Board"
+   ],
+   "t": "Hội đồng Quan hệ Lao động Quốc gia",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "IRS"
+   ],
+   "t": "IRS",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "OSHA"
+   ],
+   "t": "OSHA",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Louise"
+   ],
+   "t": "Louise",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "King Solomon"
+   ],
+   "t": "Vua Solomon",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Tank Mozingo"
+   ],
+   "t": "Tank Mozingo",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Thurston Alomar Mozingo"
+   ],
+   "t": "Thurston Alomar Mozingo",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Radisson Hotel"
+   ],
+   "t": "khách sạn Radisson",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Union Avenue"
+   ],
+   "t": "đại lộ Union",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Quarter"
+   ],
+   "t": "khu Phố Pháp",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Camel"
+   ],
+   "t": "Camel",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mack Bono"
+   ],
+   "t": "Mack Bono",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mazda RX-7"
+   ],
+   "t": "Mazda RX-7",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Sway"
+   ],
+   "t": "Sway",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jell-O"
+   ],
+   "t": "Jell-O",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Rubinstein Brothers"
+   ],
+   "t": "Rubinstein Brothers",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "the Mole"
+   ],
+   "t": "Chuột Chũi",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "St. Louis"
+   ],
+   "t": "St. Louis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "K. O. Lewis"
+   ],
+   "t": "K. O. Lewis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Axle"
+   ],
+   "t": "Axle",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Little Creek Baptist Church"
+   ],
+   "t": "Hội thánh Baptist Little Creek",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Wally"
+   ],
+   "t": "Wally",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Elvis"
+   ],
+   "t": "Elvis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "St. Luke’s"
+   ],
+   "t": "St. Luke’s",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Andrea"
+   ],
+   "t": "Andrea",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Mr. Love"
+   ],
+   "t": "ông Love",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Memphis PD"
+   ],
+   "t": "Đội Cảnh sát Memphis",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Starsky and Hutch"
+   ],
+   "t": "Starsky và Hutch",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Nike Air Jordans"
+   ],
+   "t": "Nike Air Jordan",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Nassar"
+   ],
+   "t": "Nassar",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Klickman"
+   ],
+   "t": "Klickman",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Judge Harry Roosevelt"
+   ],
+   "t": "Thẩm phán Harry Roosevelt",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Shelby County"
+   ],
+   "t": "hạt Shelby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Shelby County Juvenile Court"
+   ],
+   "t": "Tòa án Vị thành niên hạt Shelby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Shelby County Courthouse"
+   ],
+   "t": "Tòa án hạt Shelby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Shelby County Justice Center"
+   ],
+   "t": "Trung tâm Tư pháp hạt Shelby",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Federal Building"
+   ],
+   "t": "Tòa nhà Liên bang",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Harry Roosevelt"
+   ],
+   "t": "Harry Roosevelt",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Ross Scott"
+   ],
+   "t": "Ross Scott",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Joey"
+   ],
+   "t": "Joey",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Bennie"
+   ],
+   "t": "Bennie",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "California"
+   ],
+   "t": "California",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Jeff"
+   ],
+   "t": "Jeff",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Amanda"
+   ],
+   "t": "Amanda",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Joe"
+   ],
+   "t": "Joe",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Rufus Bibbs"
+   ],
+   "t": "Rufus Bibbs",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Walter Deeble"
+   ],
+   "t": "Walter Deeble",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Gary Pirini"
+   ],
+   "t": "Gary Pirini",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Harry"
+   ],
+   "t": "Harry",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Judge Roosevelt"
+   ],
+   "t": "Thẩm phán Roosevelt",
+   "keep": false,
+   "from": "The Client"
+  },
+  {
+   "s": [
+    "Chrysler"
+   ],
+   "t": "Chrysler",
+   "keep": false,
+   "from": "The Client"
+  }
+ ],
+ "updated": "2026-12-12"
+}
