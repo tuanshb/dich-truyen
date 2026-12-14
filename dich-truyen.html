@@ -106,11 +106,13 @@ body.bi .sr{display:block}
 <select id="prov"><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter (nhiều model)</option><option value="custom">Tương thích OpenAI (tự nhập)</option></select>
 <label for="keyName">Tên / nhãn cho key</label><input id="keyName" autocomplete="off" placeholder="Ví dụ: Gmail phụ 1"><label for="keyIn">Thêm key (nhiều key cách nhau bằng dấu ;)</label><div class="row"><input id="keyIn" type="password" autocomplete="off"><button id="keyAdd" style="flex:0">Thêm</button></div><div id="keyList" data-noctl></div><p class="hint" id="keyMsg" role="status"></p><p class="hint">Key lưu trong trình duyệt và tự nạp mỗi lần mở. Khi một key bị giới hạn, app tự chuyển sang key kế tiếp.</p>
 <label for="model">Model</label><input id="model"><p class="hint" id="mdHint"></p>
+<label for="model2">Model dự phòng (dùng khi model chính liên tục báo lỗi 503/500; có thể nhập nhiều model, cách nhau dấu phẩy)</label><input id="model2" placeholder="Ví dụ: gemini-2.5-flash" autocomplete="off">
+<label for="tmo">Hết giờ chờ mỗi lệnh gọi (giây, 0 = không giới hạn)</label><input id="tmo" type="number" min="0" step="10">
 <div id="baseW"><label for="base">Base URL</label><input id="base"></div>
 <div class="row"><div><label for="delay">Nghỉ giữa các lượt (giây)</label><input id="delay" type="number" min="0" step="1"></div><div><label for="cap">Tối đa lượt/ngày, tính tổng mọi key (0 = không giới hạn)</label><input id="cap" type="number" min="0" step="1"></div></div>
 <label for="rpm">Giới hạn lượt gọi mỗi phút trên mỗi key (0 = không giới hạn; gói Gemini miễn phí thường 5 đến 15)</label><input id="rpm" type="number" min="0" step="1">
 <label for="max">Độ dài mỗi đoạn (ký tự)</label><input id="max" type="number" min="500" max="12000" step="100">
-<label><input id="rand" type="checkbox"> Độ dài ngẫu nhiên cho từng lượt (từ khoảng 70% đến tối đa, ngắt ở cuối câu)</label>
+<label><input id="rand" type="checkbox"> Độ dài ngẫu nhiên cho từng lượt (từ 85% đến 100% độ dài mỗi đoạn, ngắt ở cuối câu)</label>
 <div class="row"><div><label for="threads">Số chương dịch song song (1 = tuần tự)</label><input id="threads" type="number" min="1" max="50" step="1"></div><div><label for="passes">Số lần quét đối chiếu</label><input id="passes" type="number" min="1" max="3" step="1"></div></div>
 <label><input id="prescan" type="checkbox"> Quét toàn truyện trước khi dịch để lập bảng nhân vật, thuật ngữ</label>
 <label><input id="auto" type="checkbox"> Tự đối chiếu và cập nhật bảng, không cần duyệt</label>
@@ -166,7 +168,7 @@ const put=(st,v)=>tx(st,"readwrite",s=>s.put(v));
 const all=st=>tx(st,"readonly",s=>s.getAll());
 /* ---------- State ---------- */
 const PRESET={gemini:["","gemini-2.5-flash"],openai:["https://api.openai.com/v1","gpt-4o-mini"],deepseek:["https://api.deepseek.com/v1","deepseek-chat"],openrouter:["https://openrouter.ai/api/v1","openai/gpt-oss-120b:free"],custom:["",""]};
-let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,sum:true,rpm:0,threads:3,passes:2,prescan:true,auto:true,rand:true};
+let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,sum:true,rpm:0,threads:3,passes:2,prescan:true,auto:true,rand:true,model2:"",tmo:100};
 let books=[],styles=[],book=null,chunks=[],curCh=0,running=false,abort=null;
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("dichtruyen:cfg")||"{}"))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem("dichtruyen:cfg",JSON.stringify(cfg))}catch(e){}};
@@ -577,11 +579,11 @@ function glSection(){
 
 /* ---------- AI ---------- */
 const sleep=(ms,sig)=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);sig&&sig.addEventListener("abort",()=>{clearTimeout(t);no(new DOMException("x","AbortError"))},{once:true})});
-const fail=(r,j)=>{const e=new Error((j&&j.error&&j.error.message)||("Lỗi "+r.status));e.status=r.status;try{e.detail=JSON.stringify((j&&j.error)||j).slice(0,4000)}catch(x){}return e};
+const fail=(r,j)=>{const e=new Error((j&&j.error&&j.error.message)||("Lỗi "+r.status));e.status=r.status;e.ra=+(r.headers&&r.headers.get("retry-after"))||0;try{e.detail=JSON.stringify((j&&j.error)||j).slice(0,4000)}catch(x){}return e};
 async function callAI(sys,user,sig,k,mdl,meta={}){
   const m=(mdl||cfg.model).trim(),ms=m.split(",").map(x=>x.trim()).filter(Boolean);
   if(cfg.prov==="gemini"){
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:user}]}],generationConfig:Object.assign({temperature:meta.temp||.4},/^gemini-2\.5-flash/.test(m)?{thinkingConfig:{thinkingBudget:0}}:{})})});
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:user}]}],generationConfig:Object.assign({temperature:meta.temp||.4},/^gemini-2\.5-flash/.test(m)?{thinkingConfig:{thinkingBudget:0}}:/^gemini-3[\w.-]*flash/.test(m)?{thinkingConfig:{thinkingLevel:"low"}}:{})})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);
     const p=(((j.candidates||[])[0]||{}).content||{}).parts;if(!p)throw new Error("Gemini không trả về nội dung (có thể bị bộ lọc chặn).");
     lastTrunc=meta.trunc=((j.candidates||[])[0]||{}).finishReason==="MAX_TOKENS";const um=j.usageMetadata;if(um)meta.u={i:um.promptTokenCount||0,o:um.candidatesTokenCount||0,c:um.cachedContentTokenCount||0};
@@ -710,11 +712,37 @@ async function rpmGate(k,sig){
   for(;;){const now=Date.now();while(a.length&&now-a[0]>=60000)a.shift();if(a.length<lim)break;await sleep(a[0]+60050-now,sig)}
   a.push(Date.now());
 }
+/* Tình trạng quá tải dùng chung cho mọi luồng: nghỉ chung, giảm luồng, chuyển model dự phòng */
+const OV={n:0,until:0,fb:0,fbUntil:0,thr:0,okc:0,lg:0,sl:0};
+const fbList=()=>(cfg.model2||"").split(",").map(x=>x.trim()).filter(Boolean);
+function pickModel(mdl){
+  const prim=(mdl||cfg.model).trim(),fb=fbList();
+  if(mdl&&mdl.trim()!==cfg.model.trim())return prim;
+  if(OV.fb&&Date.now()<OV.fbUntil&&fb[OV.fb-1])return fb[OV.fb-1];
+  OV.fb=0;return prim;
+}
+function ovFail(e,a){
+  const now=Date.now(),fb=fbList();OV.n++;OV.okc=0;
+  let w=Math.min(90000,10000*2**Math.min(a,3))*(.75+Math.random()*.5);
+  if(e&&e.ra>0)w=Math.max(w,Math.min(120000,e.ra*1000));
+  OV.until=Math.max(OV.until,now+w);
+  if(OV.n%3===0){
+    OV.thr=Math.max(1,Math.floor((OV.thr||Math.round(cfg.threads)||1)/2));
+    if(fb.length&&OV.fb<fb.length){OV.fb++;OV.fbUntil=now+600000;logw("wr",`Lỗi liên tiếp ${OV.n} lần → chuyển sang model dự phòng ${fb[OV.fb-1]} trong 10 phút.`)}
+    logw("wr",`Giảm số luồng dịch song song còn ${OV.thr} cho đến khi máy chủ ổn định.`);
+  }
+  return w;
+}
+function ovOk(){OV.n=0;if(OV.thr&&++OV.okc>=3){OV.okc=0;OV.thr++;if(OV.thr>=(Math.round(cfg.threads)||1))OV.thr=0}}
 async function ask(sys,user,sg,mdl,opt={}){
   const meta=opt.meta||{};
-  const sig=sg||abort.signal,ks=keys(),m=(mdl||cfg.model).trim();let tries=0,n429=0;
+  const sig=sg||abort.signal,ks=keys(),tmo=cfg.tmo===0?0:(+cfg.tmo||100)*1000;let tries=0,n429=0,ovT=0,ovC=0,keep=null;
   while(tries++<ks.length*3+4){
-    const k=pickKey(m,opt.avoid);
+    if(sig.aborted)throw new DOMException("x","AbortError");
+    const w0=OV.until-Date.now();
+    if(w0>500){if(OV.lg!==OV.until){OV.lg=OV.until;logw("wr","Máy chủ quá tải → mọi luồng nghỉ chung "+fmtS(Math.ceil(w0/1000))+" rồi thử lại…")}await sleep(w0,sig)}
+    const m=pickModel(mdl);
+    const k=(keep&&!busy.has(keep)&&lockedTo(keep,m)<=Date.now())?keep:pickKey(m,opt.avoid);
     if(!k){
       const w=Math.min(...ks.map(x=>lockedTo(x,m)))-Date.now();
       if(w>120000){
@@ -729,12 +757,24 @@ async function ask(sys,user,sg,mdl,opt={}){
     LS.calls++;if(tries>1)LS.retry++;
     logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
     let t0=performance.now();busy.add(k);opt.key=k;
-    try{await rpmGate(k,sig);t0=performance.now();meta.u=null;const out=await callAI(sys,user,sig,k,mdl,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;
+    try{await rpmGate(k,sig);t0=performance.now();meta.u=null;
+      const ts=tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig;
+      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${meta.trunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
-      if(e.name==="AbortError"){logw("wr","Đã dừng theo yêu cầu.");throw e}
-      LS.err++;
-      logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:"lỗi mạng hoặc phản hồi"}: ${String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
+      if(sig.aborted||e.name==="AbortError"){if(Date.now()-OV.sl>2000){OV.sl=Date.now();logw("wr","Đã dừng theo yêu cầu.")}throw e}
+      LS.err++;const to=e.name==="TimeoutError";
+      logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:(to?"quá thời gian chờ "+Math.round(tmo/1000)+" giây":"lỗi mạng hoặc phản hồi")}: ${String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
+      // Lỗi tạm thời theo máy chủ/model (5xx, hết giờ, mất mạng): đổi key không giúp, nên giữ key, chờ tăng dần và nghỉ chung
+      if(e.status>=500||e.status===408||to||(!e.status&&e instanceof TypeError)){
+        keep=k;const w=ovFail(e,ovT);tries--;
+        if(++ovT>=8){
+          if(++ovC>3){logw("er","Máy chủ quá tải kéo dài → dừng, tiến độ đã lưu.");const er=new Error("Máy chủ quá tải kéo dài.");throw er}
+          OV.until=Math.max(OV.until,Date.now()+300000);ovT=0;logw("wr","Máy chủ vẫn quá tải → nghỉ 5 phút rồi tự dịch tiếp ("+ovC+"/3).");
+        }else logw("wr","Lỗi máy chủ/mạng → chờ "+fmtS(Math.round(w/1000))+" (tăng dần) rồi thử lại, giữ nguyên key.");
+        continue;
+      }
+      keep=null;
       const kind=noteErr(k,e,m);
       if(kind==="bad"){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5);
         if(ks.length>1){logw("wr","Key bị từ chối → khoá 24 giờ, chuyển sang key khác.");continue}
@@ -746,7 +786,6 @@ async function ask(sys,user,sg,mdl,opt={}){
       if(e.status===429){const rm=retryMs(e);cool[k]=Date.now()+rm;noteKey(k,"rate",rm);
         if(++n429>=ks.length*2+1){ks.forEach(x=>noteKey(x,"quota",3600e3));e.quota=true;logw("er","Hết lượt (429) nhiều lần trên mọi key → dừng, tiến độ đã lưu.");throw e}
         logw("wr","Hết lượt (429) → tạm khoá key này "+fmtS(Math.ceil(rm/1000))+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
-      if(e.status>=500){logw("wr","Lỗi máy chủ → chờ 8 giây rồi thử lại.");await sleep(8000,sig);continue}
       logw("er","Lỗi không thể tự thử lại → dừng.");throw e;
     }finally{busy.delete(k)}
   }
@@ -1027,12 +1066,14 @@ async function arbitrate(){
 }
 /* Chạy nhiều luồng trên một hàng đợi. fn trả lỗi thì mọi luồng dừng sau việc đang làm */
 async function pool(queue,fn){
-  const n=Math.max(1,Math.min(Math.round(cfg.threads)||1,keys().length,queue.length));let stop=null;
+  const n=Math.max(1,Math.min(Math.round(cfg.threads)||1,keys().length,queue.length));let stop=null,act=0;
   await Promise.all(Array.from({length:n},async()=>{
-    while(!stop&&queue.length){
-      const job=queue.shift();
+    while(!stop&&queue.length&&!(running&&abort.signal.aborted)){
+      if(OV.thr&&act>=OV.thr){await sleep(1000,abort.signal);continue}
+      const job=queue.shift();act++;
       try{await fn(job,()=>!!stop);if(cfg.delay>0&&queue.length&&!stop)await sleep(cfg.delay*1000,abort.signal)}
       catch(e){stop=stop||e}
+      finally{act--}
     }
   }));
   if(stop)throw stop;
@@ -1225,7 +1266,7 @@ async function redoChapter(list){
   running=false;unlock();renderAll();say(msg,err);
 }
 /* ---------- Chia đoạn có độ dài ngẫu nhiên, luôn ngắt ở cuối câu ---------- */
-const LOW=.7;
+const LOW=.85;
 /* Tách thành câu; p = câu mở đầu một đoạn văn mới */
 function sentUnits(text,max){
   const out=[];
@@ -1270,18 +1311,18 @@ function randSplit(text,max,recent){
 const joinCs=(cs,key)=>cs.reduce((a,c,i)=>a+(i?(c.cont?(key==="src"&&/[　-鿿＀-･]$/.test(a)?"":" "):"\n"):"")+(c[key]||""),"");
 /* Chia lại phần CHƯA dịch theo giới hạn hiện tại. Đoạn đã dịch giữ nguyên */
 async function rechunk(){
-  const max=Math.max(500,Math.round(cfg.max)||3000);
+  const max=Math.max(500,Math.round(cfg.max)||3000),tag=max+"/"+LOW;
   const todo=c=>!isTr(c)&&!isSkip(c);
-  if(!chunks.some(c=>todo(c)&&c.rm!==max))return;
+  if(!chunks.some(c=>todo(c)&&c.rm!==tag))return;
   const list=[],recent=[];
   for(let i=0;i<chunks.length;){
     const c=chunks[i];
     if(!todo(c)){list.push(c);i++;continue}
     let j=i;while(j<chunks.length&&chunks[j].ch===c.ch&&todo(chunks[j]))j++;
     const run=chunks.slice(i,j);i=j;
-    if(run.every(x=>x.rm===max)){list.push(...run);continue}
+    if(run.every(x=>x.rm===tag)){list.push(...run);continue}
     const ttl=run.find(x=>x.titleTr);
-    randSplit(joinCs(run,"src"),max,recent).forEach((p,k)=>list.push({bookId:c.bookId,ch:c.ch,title:c.title,src:p.src,tr:"",cont:k?p.cont:!!c.cont,rm:max,...(!k&&ttl?{titleTr:ttl.titleTr}:{})}));
+    randSplit(joinCs(run,"src"),max,recent).forEach((p,k)=>list.push({bookId:c.bookId,ch:c.ch,title:c.title,src:p.src,tr:"",cont:k?p.cont:!!c.cont,rm:tag,...(!k&&ttl?{titleTr:ttl.titleTr}:{})}));
   }
   const old=chunks.map(x=>x.id);
   list.forEach((c,n)=>{c.idx=n;c.id=book.id+":"+String(n).padStart(6,"0")});
@@ -1302,7 +1343,7 @@ async function run(){
   if(running||!book)return;
   if(!keys().length||!cfg.model.trim()){say("Hãy nhập API key và model ở mục Kết nối AI.",1);return}
   running=true;abort=new AbortController();lock();renderAll();
-  LS.calls=LS.ok=LS.err=LS.retry=LS.bad=0;const t0run=Date.now(),done0=chunks.filter(isTr).length,tk0={i:TK.i,o:TK.o,c:TK.c};logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
+  OV.n=OV.until=OV.fb=OV.thr=OV.okc=0;LS.calls=LS.ok=LS.err=LS.retry=LS.bad=0;const t0run=Date.now(),done0=chunks.filter(isTr).length,tk0={i:TK.i,o:TK.o,c:TK.c};logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
   try{
     if(cfg.rand)await rechunk();
     if(cfg.prescan&&cfg.auto&&chunks.some(c=>!isTr(c)&&!isSkip(c)))await preScan();
@@ -1610,10 +1651,10 @@ $("stSave").onclick=async()=>{const x=styles.find(s=>s.id===$("stSel").value);if
 $("stNew").onclick=async()=>{const x={id:"s"+Date.now(),name:$("stName").value.trim()||"Văn phong mới",prompt:$("stPrompt").value};await put("styles",x);styles.push(x);renderStyles(x.id);renderWs()};
 $("stDel").onclick=async()=>{if(styles.length<2){return}const id=$("stSel").value;if(!confirm("Xoá văn phong này?"))return;await tx("styles","readwrite",s=>s.delete(id));styles=styles.filter(s=>s.id!==id);renderStyles();renderWs()};
 /* ---------- Config UI ---------- */
-const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threads","passes","prescan","auto","rand"];
+const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threads","passes","prescan","auto","rand","model2","tmo"];
 const CHK=["extract","sum","prescan","auto","rand"];
 function cfgToUI(){renderKeys();$("mdHint").textContent=cfg.prov==="openrouter"?"OpenRouter: có thể nhập nhiều model cách nhau dấu phẩy, hệ thống thử lần lượt khi model đầu lỗi hoặc hết lượt. Model miễn phí có đuôi :free, xem danh sách tại openrouter.ai/models.":"";CF.forEach(f=>{const e=$(f);if(CHK.includes(f))e.checked=cfg[f];else e.value=cfg[f]});$("baseW").style.display=cfg.prov==="gemini"?"none":"";showUse()}
-CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","rpm","max","threads","passes"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
+CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","rpm","max","threads","passes","tmo"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
 $("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
