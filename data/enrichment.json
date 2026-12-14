@@ -300,6 +300,46 @@
    "updatedAt": "2026-12-14T14:17:38.879Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://upload.wikimedia.org/wikipedia/commons/0/0f/John_Grisham_2009.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
+  },
+  "joel-dicker": {
+   "bio": "Joël Dicker là một tiểu thuyết gia người Thụy Sĩ. Ông đã xuất sắc cho ra mắt nhiều tác phẩm nổi tiếng như La vérité sur l'affaire Harry Quebert và Enigma of Room 622. Các sáng tác của ông thường thu hút đông đảo độc giả quốc tế.",
+   "birth": "Sinh năm 1985",
+   "genres": [
+    "Tiểu thuyết"
+   ],
+   "notable": [
+    {
+     "title": "La vérité sur l'affaire Harry Quebert",
+     "note": "2012"
+    },
+    {
+     "title": "Le livre des Baltimore",
+     "note": "2013"
+    },
+    {
+     "title": "La disparition de Stephanie Mailer",
+     "note": "2018"
+    },
+    {
+     "title": "Enigma of Room 622",
+     "note": "2022"
+    }
+   ],
+   "wikipedia": "Joël Dicker",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Jo%C3%ABl_Dicker"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Jo%C3%ABl%20Dicker"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-14T14:58:58.122Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Joel_Dicker_2016.jpg/330px-Joel_Dicker_2016.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
