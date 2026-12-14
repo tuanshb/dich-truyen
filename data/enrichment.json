@@ -129,18 +129,55 @@
    "photo": ""
   },
   "stephen-king": {
-   "bio": "[DEMO] Tiểu sử tóm tắt của Stephen King. Khi cấu hình API_BASE, đoạn này do AI tra cứu web.",
-   "birth": "",
-   "photo": "",
-   "genres": [],
+   "bio": "Stephen Edwin King là một tác gia người Mỹ nổi tiếng với danh xưng \"Ông hoàng kinh dị\". Ông đã viết nhiều tiểu thuyết kinh dị, giật gân, tội phạm, khoa học viễn tưởng, kỳ ảo và bí ẩn. Cuốn tiểu thuyết đầu tay của ông là Carrie (1974). Ngoài tiểu thuyết, ông còn sáng tác khoảng 200 truyện ngắn.",
+   "birth": "Sinh năm 1947",
+   "genres": [
+    "Kinh dị",
+    "Giật gân",
+    "Tội phạm",
+    "Khoa học viễn tưởng"
+   ],
    "notable": [
     {
-     "title": "Tác phẩm nổi bật (demo)",
-     "note": "Stephen King"
+     "title": "Carrie",
+     "note": "1974"
+    },
+    {
+     "title": "'Salem’s Lot",
+     "note": "1959"
+    },
+    {
+     "title": "Misery",
+     "note": "1978"
+    },
+    {
+     "title": "The Shining",
+     "note": "1977"
+    },
+    {
+     "title": "It",
+     "note": "1986"
+    },
+    {
+     "title": "The Gunslinger",
+     "note": "1976"
     }
    ],
-   "updatedAt": "2026-11-30T00:17:59.528Z",
-   "demo": true
+   "wikipedia": "Stephen King",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://vi.wikipedia.org/wiki/Stephen_King"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Stephen%20King"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-14T14:55:53.477Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Stephen_King_at_the_2024_Toronto_International_Film_Festival_2_%28cropped%29.jpg/330px-Stephen_King_at_the_2024_Toronto_International_Film_Festival_2_%28cropped%29.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   },
   "lars-kepler": {
    "bio": "Lars Kepler là bút danh của cặp vợ chồng người Thụy Điển Alexander Ahndoril và Alexandra Coelho Ahndoril, nổi tiếng với series truyện Joona Linna. Cả hai từng là những nhà văn có tiếng trước khi sử dụng chung bút danh này. Các tác phẩm của họ đã đạt lượng tiêu thụ lớn và được dịch ra nhiều ngôn ngữ trên thế giới.",
