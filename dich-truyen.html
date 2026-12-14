@@ -93,6 +93,11 @@ body.bi .sr{display:block}
 <div class="row"><div><label for="nSl">Ngôn ngữ gốc</label><input id="nSl" value="Tự nhận diện"></div><div><label for="nTl">Dịch sang</label><input id="nTl" value="Tiếng Việt"></div></div>
 <label for="nRe">Mẫu tiêu đề chương tự đặt (regex, tùy chọn)</label><input id="nRe" placeholder="Để trống = tự nhận diện. Ví dụ: ^\d+\.\s+">
 <label for="nText">Văn bản (dán vào hoặc mở file .txt)</label><textarea id="nText" placeholder="Cần có dòng tiêu đề chương như 'Chapter 1', 'Chương 1', '第1章'. Phần trước Chương 1 (giới thiệu, mục lục...) sẽ tự bỏ qua."></textarea>
+<p class="hint" id="nHint">Sau khi nạp file, ứng dụng tự kiểm tra cấu trúc, báo số chương nhận diện được và cho chọn tạo toàn bộ hoặc chỉ một khoảng chương.</p>
+<div id="nInfo" class="nt" role="status" style="display:none"></div>
+<div id="nScope" style="display:none"><label for="nMode">Phạm vi nạp lên ứng dụng</label><select id="nMode"><option value="all">Tạo toàn bộ (giữ nguyên nội dung file)</option><option value="range">Tạo theo khoảng chương (chọn từ chương đến chương)</option></select>
+<div class="row" id="nRg" style="display:none"><div><label for="nFrom">Từ chương</label><input id="nFrom" type="number" min="1" step="1" inputmode="numeric"></div><div><label for="nTo">Đến chương</label><input id="nTo" type="number" min="1" step="1" inputmode="numeric"></div></div>
+<p class="hint" id="nRInfo"></p></div>
 <div class="row" style="margin-top:8px"><button id="nOpen">Mở file .txt</button><button id="nGo" class="p">Tạo truyện</button></div>
 <input id="nFile" type="file" accept=".txt,text/plain" hidden>
 </details>
@@ -175,7 +180,7 @@ const SEED=[
 ["Đô thị / hệ thống / hài","Giọng hiện đại, nhanh, hơi hài hước. Dùng từ ngữ đời thường, được phép dùng khẩu ngữ phù hợp. Giữ nguyên các thuật ngữ game/hệ thống (cấp độ, kỹ năng, nhiệm vụ) theo bảng thuật ngữ. Lời thoại ngắn gọn, đúng chất nhân vật, không văn vẻ hoá."],
 ["Fantasy phương Tây / light novel","Giọng kể rõ ràng, giàu hình ảnh nhưng không cổ trang. Tên người và địa danh giữ nguyên dạng Latin hoặc phiên âm chuẩn, không Hán Việt hoá. Xưng hô dịch theo bối cảnh: bệ hạ, đại nhân, ngài, cậu, cô. Giữ nguyên danh xưng phép thuật, chủng tộc theo thuật ngữ. Với light novel, giữ nhịp độc thoại nội tâm và tiếng lóng của nhân vật."]];
 /* ---------- Text processing ---------- */
-const CH=/^\s*((?:chapter|chương)\s+(?:[\dIVXLC]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|một|hai|ba|bốn|năm)\b.*|prologue\b.*|epilogue\b.*|第\s*[\d零一二三四五六七八九十百千两]+\s*[章节回卷].*)$/i;
+const CH=/^\s*((?:chapter|chương)\s+(?:[\dIVXLC]+|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|một|hai|ba|bốn|năm)\b.*|prologue\b.*|epilogue\b.*|第\s*[\d零一二三四五六七八九十百千两]+\s*[章节回卷].*)$/i;
 const C1=/^\s*(?:(?:chapter|chương)\s+(?:0*1|i|one|một)(?![\dA-Za-zÀ-ỹ])|第\s*(?:0*1|一)\s*[章节回卷])/i;
 const NOISE=/^[\s*=_\-~#·•+]{3,}$|^\s*(?:https?:\/\/|www\.)\S+\s*$/i;
 function splitText(text,max){
@@ -201,12 +206,46 @@ function splitText(text,max){
 const FALSE_HEAD=/^\s*第\s*[\d零一二三四五六七八九十百千两]+\s*(?:回合|节课|節課)/;
 const END_P=/[。，；,;]\s*$/;
 let verifyMsg=null;
+/* Số viết bằng chữ nguyên dòng (Một, Hai, … / One, Two, …) → số; không phải số thì null */
+const VIU=new Map(Object.entries({"một":1,"mốt":1,"hai":2,"ba":3,"bốn":4,"tư":4,"năm":5,"lăm":5,"sáu":6,"bảy":7,"tám":8,"chín":9}));
+function viNum(w){
+  let i=0,n=0;
+  if(VIU.has(w[0])&&w[1]==="trăm"){n=VIU.get(w[0])*100;i=2;if(w[i]==="linh"||w[i]==="lẻ")i++}
+  if(i<w.length){
+    if(w[i]==="mười"){n+=10;i++;if(VIU.has(w[i]))n+=VIU.get(w[i++])}
+    else if(VIU.has(w[i])&&w[i+1]==="mươi"){n+=VIU.get(w[i])*10;i+=2;if(VIU.has(w[i]))n+=VIU.get(w[i++])}
+    else if(VIU.has(w[i]))n+=VIU.get(w[i++]);
+    else return null;
+  }
+  return i===w.length&&n>0?n:null;
+}
+function wordNum(t){
+  const w=t.toLowerCase().split(/\s+/).filter(Boolean);if(!w.length||w.length>5)return null;
+  const v=viNum(w);if(v!=null)return v;
+  const e=t.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  if(!e.every(x=>Object.prototype.hasOwnProperty.call(ENW,x)))return null;
+  if(e.length===1||(e.length===2&&ENW[e[0]]>=20&&ENW[e[0]]%10===0&&ENW[e[1]]<10))return en2num(t);
+  return null;
+}
+/* Dự phòng khi không có tiêu đề thông thường: các dòng chỉ gồm số viết bằng chữ xuất hiện đúng thứ tự 1,2,3… (ít nhất 3 mốc) */
+function wordSeq(lines){
+  const v=lines.map(l=>{const t=l.trim().replace(/^[(\[]+|[.:;!)\]]+$/g,"").trim();return t&&t.length<=30?wordNum(t):null});
+  let best=[];
+  for(let i=0;i<v.length;i++){
+    if(v[i]!==1)continue;
+    const run=[i];let e=2;
+    for(let j=i+1;j<v.length;j++)if(v[j]===e){run.push(j);e++}
+    if(run.length>best.length)best=run;
+  }
+  return best.length>=3?new Set(best):null;
+}
 /* Tách chương theo tiêu đề. re: mẫu tiêu đề tự đặt (nếu có) */
 function parseChapters(text,re){
   const lines=text.replace(/\r/g,"").split("\n").filter(l=>!NOISE.test(l));
   const isHead=l=>{const t=l.trim();if(!t||t.length>=120)return false;return re?re.test(t):(CH.test(t)&&!FALSE_HEAD.test(t)&&!END_P.test(t))};
+  const sw=!re&&!lines.some(isHead)?wordSeq(lines):null;
   const chs=[];let cur={t:"Mở đầu",b:[]};
-  for(const l of lines){if(isHead(l)){chs.push(cur);cur={t:l.trim(),b:[]}}else cur.b.push(l)}
+  for(let k=0;k<lines.length;k++){const l=lines[k];if(sw?sw.has(k):isHead(l)){chs.push(cur);cur={t:l.trim(),b:[]}}else cur.b.push(l)}
   chs.push(cur);
   const len=c=>c.b.join("").trim().length,named=chs.filter(c=>c.t!=="Mở đầu");
   let use,drop=0;
@@ -218,7 +257,7 @@ function parseChapters(text,re){
     use=named.slice(st);
     drop=chs.filter(c=>!use.includes(c)).reduce((n,c)=>n+len(c)+c.t.length,0);
   }
-  return{use,drop,heads:named.length};
+  return{use,drop,heads:named.length,words:!!sw};
 }
 function seqIssues(titles){
   const nums=titles.map(chNum),iss=[];let prev=null;
@@ -233,22 +272,23 @@ function seqIssues(titles){
   });
   return iss.slice(0,12);
 }
-function buildChunks(bid,text,max,re){
+function buildChunks(bid,text,max,re,rg){
   const P=parseChapters(text,re),out=[],errors=[],nz=s=>s.replace(/\s+/g,"");let idx=0;
-  P.use.forEach((c,ci)=>{
+  const okc=c=>c.b.join("").trim().length>0,total=P.use.filter(okc).length,use=rg?P.use.filter(okc).slice(rg.from-1,rg.to):P.use;
+  use.forEach((c,ci)=>{
     const body=c.b.join("\n"),pieces=splitText(body,max);
     pieces.forEach(s=>out.push({id:bid+":"+String(idx).padStart(6,"0"),bookId:bid,idx:idx++,ch:ci,title:c.t,src:s,tr:""}));
     if(nz(pieces.join(""))!==nz(body))errors.push(c.t);
   });
   const has=new Set(out.map(c=>c.ch));
-  const titles=P.use.filter((c,ci)=>has.has(ci)).map(c=>c.t);
-  return{out,drop:P.drop,info:{heads:P.heads,used:P.use.length,kept:has.size,empty:P.use.length-has.size,errors,seq:seqIssues(titles)}};
+  const titles=use.filter((c,ci)=>has.has(ci)).map(c=>c.t);
+  return{out,drop:P.drop,info:{heads:P.heads,used:use.length,kept:has.size,empty:use.length-has.size,errors,seq:seqIssues(titles),total,range:rg?{from:rg.from,to:rg.to}:null}};
 }
 /* Đối chiếu cấu trúc chương trong ứng dụng với chính file gốc: số chương, tiêu đề và nội dung từng chương */
 function compareWithFile(text){
   let re=null;const rs=(book.re||"").trim();
   if(rs){try{re=new RegExp(rs,"i")}catch(e){return["Mẫu tiêu đề đã lưu không hợp lệ."]}}
-  const P=parseChapters(text,re),gold=P.use.filter(c=>c.b.join("").trim().length>0);
+  const P=parseChapters(text,re),rg0=book.check&&book.check.range;let gold=P.use.filter(c=>c.b.join("").trim().length>0);if(rg0)gold=gold.slice(rg0.from-1,rg0.to);
   const all=chapters(),mine=all.filter(x=>!(x.cs[0].title==="Mở đầu"&&all.length>1));
   const nz=s=>s.replace(/\s+/g,""),out=[];
   if(gold.length!==mine.length)out.push(`Số chương khác nhau: file gốc ${gold.length}, trong ứng dụng ${mine.length}.`);
@@ -258,14 +298,14 @@ function compareWithFile(text){
     const sameT=g.t.trim()===mt.trim(),sameB=nz(g.b.join(""))===nz(m.cs.map(x=>x.src).join(""));
     if(!sameT||!sameB){bad++;if(out.length<10)out.push(`Chương ${i+1}: ${!sameT?`khác tiêu đề (${g.t.trim().slice(0,30)} ≠ ${mt.trim().slice(0,30)})`:"nội dung khác file gốc"}.`)}
   }
-  if(!out.length)return[`✔ Khớp hoàn toàn: ${gold.length} chương, tiêu đề và nội dung từng chương đúng như file gốc.`];
+  if(!out.length)return[`✔ Khớp hoàn toàn: ${gold.length} chương${rg0?` (chương ${rg0.from}–${rg0.to} của file gốc)`:""}, tiêu đề và nội dung từng chương đúng như file gốc.`];
   if(bad)out.push(`Tổng cộng ${bad} chương không khớp.`);
   return out;
 }
 function checkSection(){
   const c=book.check,L=[];
   if(c){
-    L.push(`Khi tạo: tìm thấy ${c.heads} tiêu đề, giữ ${c.kept} chương${c.empty?`, bỏ ${c.empty} tiêu đề không có nội dung`:""}. ${c.errors&&c.errors.length?"⚠ "+c.errors.length+" chương tách chưa khớp nguyên văn.":"Tách đoạn khớp nguyên văn, không mất và không trùng chữ."}`);
+    L.push(`Khi tạo: ${c.range?`file có ${c.total} chương, chỉ nạp chương ${c.range.from}–${c.range.to}; `:""}tìm thấy ${c.heads} tiêu đề, giữ ${c.kept} chương${c.empty?`, bỏ ${c.empty} tiêu đề không có nội dung`:""}. ${c.errors&&c.errors.length?"⚠ "+c.errors.length+" chương tách chưa khớp nguyên văn.":"Tách đoạn khớp nguyên văn, không mất và không trùng chữ."}`);
     if(c.seq&&c.seq.length)L.push("Lưu ý số chương: "+c.seq.join("; "));
   }
   const chs=chapters(),dn=chs.filter(x=>x.cs.every(isTr)).length;
@@ -1577,21 +1617,54 @@ CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.include
 $("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
-$("nFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("nText").value=await f.text();if(!$("nTitle").value)$("nTitle").value=f.name.replace(/\.txt$/i,"");e.target.value=""};
+$("nFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("nText").value=await f.text();if(!$("nTitle").value)$("nTitle").value=f.name.replace(/\.txt$/i,"");e.target.value="";scanNew()};
+/* Kiểm tra cấu trúc ngay khi nạp file / dán văn bản / đổi mẫu tiêu đề; cho chọn nạp toàn bộ hoặc một khoảng chương */
+let nScan=null,nTimer=0;
+const nShow=(e,v)=>{e.style.display=v?"":"none"};
+function nRange(){
+  if(!nScan||nScan.titles.length<2||$("nMode").value!=="range")return null;
+  const N=nScan.titles.length,a=+$("nFrom").value,b=+$("nTo").value;
+  return Number.isInteger(a)&&Number.isInteger(b)&&a>=1&&b>=a&&b<=N?{from:a,to:b}:false;
+}
+function nPaint(){
+  const N=nScan?nScan.titles.length:0;nShow($("nScope"),N>=2);if(N<2)return;
+  const range=$("nMode").value==="range",r=nRange(),t=nScan.titles;nShow($("nRg"),range);
+  $("nRInfo").textContent=!range?`Sẽ tạo toàn bộ ${N} chương của file, giữ nguyên nội dung.`:r?`Sẽ nạp chương ${r.from}–${r.to} (${r.to-r.from+1}/${N} chương): "${t[r.from-1].slice(0,40)}" → "${t[r.to-1].slice(0,40)}". Số chương tính theo thứ tự tiêu đề nhận diện được, tên chương giữ nguyên như trong file.`:`⚠ Khoảng chương không hợp lệ: cần số nguyên, 1 ≤ từ ≤ đến ≤ ${N}.`;
+}
+function scanNew(){
+  const info=$("nInfo"),text=$("nText").value,rs=$("nRe").value.trim(),prevN=nScan?nScan.titles.length:0;nScan=null;
+  if(!text.trim()){nShow(info,false);nPaint();return}
+  let re=null;
+  if(rs){try{re=new RegExp(rs,"i")}catch(e){info.textContent="⚠ Mẫu tiêu đề chương không hợp lệ: "+e.message;nShow(info,true);nPaint();return}}
+  const P=parseChapters(text,re),titles=P.use.filter(c=>c.b.join("").trim().length>0).map(c=>c.t),N=titles.length,empty=P.use.length-N,seq=seqIssues(titles);
+  nScan={titles};
+  const L=[`Kiểm tra cấu trúc: nhận diện được ${N} chương (${P.heads} tiêu đề${empty?`, ${empty} tiêu đề không có nội dung sẽ bị bỏ`:""}).`];
+  if(!P.heads)L.push("⚠ Không thấy tiêu đề chương nào nên toàn bộ văn bản sẽ thành một chương. Có thể nhập mẫu tiêu đề tự đặt (regex).");
+  else{if(P.words)L.push("Không thấy tiêu đề thông thường, nên nhận diện theo cách đánh số bằng chữ (Một, Hai, Ba…): các dòng chỉ có số xuất hiện đúng thứ tự.");L.push("Chương đầu: "+titles[0].slice(0,60),"Chương cuối: "+titles[N-1].slice(0,60));if(P.drop)L.push(`Bỏ qua ${P.drop} ký tự trước chương đầu (giới thiệu, mục lục...).`)}
+  if(seq.length)L.push("⚠ Lưu ý số chương: "+seq.slice(0,4).join("; "));
+  info.textContent=L.join("\n");nShow(info,true);
+  const f=$("nFrom"),t=$("nTo"),a=+f.value,b=+t.value;f.max=t.max=N;
+  if(prevN!==N||!(a>=1&&b>=a&&b<=N)){f.value=1;t.value=N}
+  nPaint();
+}
+const nLater=()=>{clearTimeout(nTimer);nTimer=setTimeout(scanNew,400)};
+$("nText").addEventListener("input",nLater);$("nRe").addEventListener("input",nLater);
+$("nMode").addEventListener("change",nPaint);$("nFrom").addEventListener("input",nPaint);$("nTo").addEventListener("input",nPaint);
 $("nGo").onclick=async()=>{
   const text=$("nText").value;if(!text.trim()||!$("nTitle").value.trim()){alert("Hãy nhập tên truyện và văn bản.");return}
   const rs=$("nRe").value.trim();let re=null;
   if(rs){try{re=new RegExp(rs,"i")}catch(e){alert("Mẫu tiêu đề chương không hợp lệ: "+e.message);return}}
-  const id="b"+Date.now(),bc=buildChunks(id,text,cfg.max||3000,re),cs=bc.out,inf=bc.info;
+  scanNew();const rg=nRange();if(rg===false){alert("Khoảng chương không hợp lệ: cần số nguyên, từ chương ≥ 1, đến chương ≥ từ chương và không vượt quá tổng số chương nhận diện được.");return}
+  const id="b"+Date.now(),bc=buildChunks(id,text,cfg.max||3000,re,rg),cs=bc.out,inf=bc.info;
   if(!cs.length){alert("Không tìm thấy nội dung nào để dịch. Hãy kiểm tra lại văn bản hoặc mẫu tiêu đề chương.");return}
   const b={id,title:$("nTitle").value.trim(),sl:$("nSl").value,tl:$("nTl").value,styleId:styles[0].id,gl:"",chars:"",pending:[],updated:Date.now(),done:0,total:cs.length,srcType:"txt",re:rs,check:inf};
   await put("books",b);await tx("chunks","readwrite",s=>cs.forEach(v=>s.put(v)));
-  books.push(b);$("nText").value="";$("nTitle").value="";await openBook(id);
+  books.push(b);$("nText").value="";$("nTitle").value="";$("nMode").value="all";scanNew();await openBook(id);
   const w=[];
   if(inf.errors.length)w.push(`⚠ ${inf.errors.length} chương tách chưa khớp nguyên văn`);
   if(inf.empty)w.push(`${inf.empty} tiêu đề không có nội dung nên bị bỏ qua`);
   if(inf.seq.length)w.push("số chương: "+inf.seq.slice(0,4).join("; "));
-  say(`Đã tạo truyện: ${inf.kept} chương, ${cs.length} đoạn (tìm thấy ${inf.heads} tiêu đề).`+(bc.drop?` Đã bỏ qua ${bc.drop} ký tự trước Chương 1.`:"")+(w.length?" Lưu ý: "+w.join("; ")+".":" Tách đoạn khớp nguyên văn."));
+  say(`Đã tạo truyện: ${inf.kept} chương${rg?` (chương ${rg.from}–${rg.to} trong ${inf.total} chương của file)`:""}, ${cs.length} đoạn (tìm thấy ${inf.heads} tiêu đề).`+(bc.drop?` Đã bỏ qua ${bc.drop} ký tự trước Chương 1.`:"")+(w.length?" Lưu ý: "+w.join("; ")+".":" Tách đoạn khớp nguyên văn."));
 };
 /* ---------- Keys ---------- */
 const setKeys=a=>{cfg.key=[...new Set(a)].join(";");const ks=keys();for(const o of [cfg.names||{},kstat])for(const k in o)if(!ks.includes(k))delete o[k];saveCfg();saveStat();renderKeys();updateBanner()};
@@ -1650,10 +1723,13 @@ const edSay=(t,e)=>{const s=$("edStatus");if(s){s.textContent=t;s.className=e?"e
 const edSave=()=>{ed.updated=Date.now();return put("eds",ed)};
 const CNN={零:0,〇:0,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
 function cn2num(s){let n=0,c=0;for(const ch of s){if(ch in CNN)c=CNN[ch];else if(ch==="十"){n+=(c||1)*10;c=0}else if(ch==="百"){n+=(c||1)*100;c=0}else if(ch==="千"){n+=(c||1)*1000;c=0}}return n+c}
+const ENW={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+function en2num(s){let n=null;for(const w of s.toLowerCase().split(/[\s-]+/).filter(Boolean)){const v=Object.prototype.hasOwnProperty.call(ENW,w)?ENW[w]:undefined;if(v===undefined)break;if(n===null)n=v;else if(n>=20&&n%10===0&&v<10)n+=v;else break}return n}
 function chNum(t){
   let m=t.match(/第\s*(\d+)/);if(m)return+m[1];
   m=t.match(/第\s*([零〇一二三四五六七八九十百千两兩]+)/);if(m)return cn2num(m[1]);
   m=t.match(/(?:chương|chapter)\s+(\d+)/i);if(m)return+m[1];
+  m=t.match(/chapter\s+((?:[a-z]+[\s-]*){1,2})/i);if(m){const v=en2num(m[1]);if(v!=null)return v}
   m=t.match(/\d+/);return m?+m[0]:null;
 }
 async function readTxt(f){const b=await f.arrayBuffer();try{return new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(e){return new TextDecoder("gb18030").decode(b)}}
