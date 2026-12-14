@@ -215,6 +215,54 @@
    "updatedAt": "2026-12-14T14:15:34.900Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Jo_Nesbo.jpg/330px-Jo_Nesbo.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "john-grisham": {
+   "bio": "John Ray Grisham, Jr. sinh ngày 8 tháng 2 năm 1955, là một nhà văn, luật sư, chính trị gia và nhà hoạt động người Mỹ. Ông nổi tiếng với các tác phẩm thuộc thể loại ly kỳ liên quan tới luật pháp và sách của ông đã được dịch sang nhiều thứ tiếng trên thế giới. Bên cạnh sự nghiệp văn chương, ông từng hành nghề luật hình sự và phục vụ trong Hạ nghị viện Mississippi.",
+   "birth": "Sinh năm 1955",
+   "genres": [
+    "Ly kỳ luật pháp"
+   ],
+   "notable": [
+    {
+     "title": "A Time to Kill",
+     "note": "1989"
+    },
+    {
+     "title": "The Firm",
+     "note": "1991"
+    },
+    {
+     "title": "The Pelican Brief",
+     "note": "1992"
+    },
+    {
+     "title": "The Client",
+     "note": "1993"
+    },
+    {
+     "title": "The Chamber",
+     "note": "1994"
+    },
+    {
+     "title": "The Rainmaker",
+     "note": "1995"
+    }
+   ],
+   "wikipedia": "John Grisham",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://vi.wikipedia.org/wiki/John_Grisham"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=John%20Grisham"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-14T14:17:38.879Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://upload.wikimedia.org/wikipedia/commons/0/0f/John_Grisham_2009.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled"
   }
  }
 }
