@@ -182,6 +182,39 @@
    "updatedAt": "2026-12-14T14:14:47.321Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Lars_Kepler_in_Nov_2012.jpg/330px-Lars_Kepler_in_Nov_2012.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "jo-nesb": {
+   "bio": "Jo Nesbø là nhà văn và nhạc sĩ người Na Uy, nổi tiếng với các tiểu thuyết trinh thám về thanh tra Harry Hole. Sách của ông đã bán được hơn 50 triệu bản trên toàn thế giới tính đến năm 2021, biến ông thành tác giả Na Uy thành công nhất cho đến nay. Ông bắt đầu nổi tiếng với tư cách là nhạc sĩ trong ban nhạc country-pop Di Derre trước khi chuyển hẳn sang viết văn từ năm 1998.",
+   "birth": "Sinh năm 1960",
+   "genres": [
+    "Trinh thám",
+    "Tiểu thuyết"
+   ],
+   "notable": [
+    {
+     "title": "The Bat",
+     "note": "1997"
+    },
+    {
+     "title": "Doctor Proctor's Fart Powder",
+     "note": "2007"
+    }
+   ],
+   "wikipedia": "Jo Nesbø",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Jo_Nesb%C3%B8"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Jo%20Nesb%C3%B8"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-14T14:15:34.900Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Jo_Nesbo.jpg/330px-Jo_Nesbo.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
