@@ -596,6 +596,7 @@ async function callAI(sys,user,sig,k,mdl,meta={}){
 const keys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
 const cool={};let ki=0;const TK={i:0,o:0,c:0};
 /* Thời gian chờ do nhà cung cấp báo (RetryInfo của Gemini, "retry in Ns"); không có thì 65 giây */
+const rateSub=e=>{const t=String(e.message||"")+" "+String(e.detail||"");return/token/i.test(t)?"token theo phút":/PerMinute|per minute|RequestsPerMinute/i.test(t)?"lượt theo phút":"gọi quá nhanh"};
 const retryMs=e=>{const t=String(e.detail||e.message||""),m=t.match(/retryDelay\W+(\d+(?:\.\d+)?)s/i)||t.match(/retry in (\d+(?:\.\d+)?)\s*s/i);return m?Math.min(120000,Math.max(3000,Math.ceil(+m[1]*1000)+1000)):65000};
 /* ---------- Trạng thái từng key (lưu lại giữa các lần mở) ---------- */
 let kstat={};
@@ -628,7 +629,7 @@ function errKind(e){
 function noteErr(k,e,m){
   const kind=errKind(e),why=String(e.message||e).replace(/\s+/g," ").slice(0,200);
   if(kind==="day")setStat(k,"day",m,{until:dayReset(),why});
-  else if(kind==="rate")setStat(k,"rate",m,{until:Date.now()+retryMs(e),why});
+  else if(kind==="rate")setStat(k,"rate",m,{until:Date.now()+retryMs(e),why,sub:rateSub(e)});
   else setStat(k,kind,m,{why:(e.status?"HTTP "+e.status+": ":"")+why,code:e.status||0});
   return kind;
 }
@@ -639,7 +640,7 @@ function statView(k){
   if(t.s==="ok")return{c:"ok",t:"✓ Thành công"+other};
   if(t.s==="bad")return{c:"er",t:"✕ Bị từ chối"};
   if(t.s==="day")return t.until>now?{c:"er",t:`Hết lượt ngày ${ngay(t.at)}${other}`,tip:"Làm mới khoảng "+gio(t.until)}:{c:"",t:`Hết lượt ngày ${ngay(t.at)}${other} · đã qua giờ làm mới`};
-  if(t.s==="rate")return t.until>now?{c:"er",t:"Tạm khoá (gọi quá nhanh)"+other}:{c:"",t:"Hết tạm khoá, chưa gọi lại"};
+  if(t.s==="rate")return t.until>now?{c:"er",t:"Tạm khoá "+(t.sub||"gọi quá nhanh")+" · mở lại lúc "+gio(t.until)+other}:{c:"",t:"Hết tạm khoá, chưa gọi lại"};
   return{c:"wr",t:t.code===404?"Lỗi: không thấy model":t.code>=500?"Máy chủ lỗi, chưa rõ":t.code?"Lỗi HTTP "+t.code:"Lỗi mạng, chưa rõ"};
 }
 function paintStat(){
@@ -706,12 +707,19 @@ function logPanel(){
 }
 /* Cửa sổ trượt 60 giây cho từng key: đủ hạn mức thì chờ, không đợi server trả 429 rồi mới khoá */
 const rpmLog={};
-async function rpmGate(k,sig){
-  const lim=Math.round(cfg.rpm)||0;if(lim<=0)return;
-  const a=rpmLog[k]||(rpmLog[k]=[]);
-  for(;;){const now=Date.now();while(a.length&&now-a[0]>=60000)a.shift();if(a.length<lim)break;await sleep(a[0]+60050-now,sig)}
+const rpmAuto={};
+const rpmLim=m=>{const b=Math.round(cfg.rpm)||0,x=rpmAuto[m];return x?(b?Math.min(b,x.v):x.v):b};
+async function rpmGate(k,sig,m){
+  const lim=rpmLim(m||cfg.model.trim()),a=rpmLog[k]||(rpmLog[k]=[]);
+  for(;;){const now=Date.now();while(a.length&&now-a[0]>=60000)a.shift();if(lim<=0||a.length<lim)break;await sleep(a[0]+60050-now,sig)}
   a.push(Date.now());
 }
+/* Gặp 429 theo phút: hạ dần giới hạn lượt/phút cho model; 5 phút không lỗi thì nới thêm 1 */
+function learnRpm(k,m){
+  const now=Date.now(),n=(rpmLog[k]||[]).filter(t=>now-t<60000).length,v=Math.max(2,n-1),cur=rpmLim(m)||Infinity;
+  if(v<cur){rpmAuto[m]={v,at:now};logw("wr",`Gặp giới hạn theo phút → tự hạ còn ${v} lượt/phút mỗi key cho ${m}.`)}else if(rpmAuto[m])rpmAuto[m].at=now;
+}
+function rpmRecover(m){const x=rpmAuto[m];if(x&&Date.now()-x.at>300000){x.v++;x.at=Date.now();const b=Math.round(cfg.rpm)||0;if((b&&x.v>=b)||x.v>=30)delete rpmAuto[m]}}
 /* Tình trạng quá tải dùng chung cho mọi luồng: nghỉ chung, giảm luồng, chuyển model dự phòng */
 const OV={n:0,until:0,fb:0,fbUntil:0,thr:0,okc:0,lg:0,sl:0};
 const fbList=()=>(cfg.model2||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -757,9 +765,9 @@ async function ask(sys,user,sg,mdl,opt={}){
     LS.calls++;if(tries>1)LS.retry++;
     logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
     let t0=performance.now();busy.add(k);opt.key=k;
-    try{await rpmGate(k,sig);t0=performance.now();meta.u=null;
+    try{await rpmGate(k,sig,m);t0=performance.now();meta.u=null;
       const ts=tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig;
-      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();
+      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rpmRecover(m);
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${meta.trunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
       if(sig.aborted||e.name==="AbortError"){if(Date.now()-OV.sl>2000){OV.sl=Date.now();logw("wr","Đã dừng theo yêu cầu.")}throw e}
@@ -783,7 +791,7 @@ async function ask(sys,user,sg,mdl,opt={}){
         logw("wr",`Key đã hết lượt ngày ${ngay(Date.now())} → bỏ qua đến ${gio(u)}.`);
         if(ks.every(x=>lockedTo(x,m)>Date.now()+120000)){e.quota=true;logw("er","Không còn key nào dùng được → dừng, tiến độ đã lưu.");throw e}
         tries--;continue}
-      if(e.status===429){const rm=retryMs(e);cool[k]=Date.now()+rm;noteKey(k,"rate",rm);
+      if(e.status===429){if(kind==="rate")learnRpm(k,m);const rm=retryMs(e);cool[k]=Date.now()+rm;noteKey(k,"rate",rm);
         if(++n429>=ks.length*2+1){ks.forEach(x=>noteKey(x,"quota",3600e3));e.quota=true;logw("er","Hết lượt (429) nhiều lần trên mọi key → dừng, tiến độ đã lưu.");throw e}
         logw("wr","Hết lượt (429) → tạm khoá key này "+fmtS(Math.ceil(rm/1000))+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
       logw("er","Lỗi không thể tự thử lại → dừng.");throw e;
@@ -1067,7 +1075,8 @@ async function arbitrate(){
 /* Chạy nhiều luồng trên một hàng đợi. fn trả lỗi thì mọi luồng dừng sau việc đang làm */
 async function pool(queue,fn){
   const n=Math.max(1,Math.min(Math.round(cfg.threads)||1,keys().length,queue.length));let stop=null,act=0;
-  await Promise.all(Array.from({length:n},async()=>{
+  await Promise.all(Array.from({length:n},async(_,wi)=>{
+    if(wi)await sleep(wi*(800+Math.random()*1700),abort.signal);
     while(!stop&&queue.length&&!(running&&abort.signal.aborted)){
       if(OV.thr&&act>=OV.thr){await sleep(1000,abort.signal);continue}
       const job=queue.shift();act++;
