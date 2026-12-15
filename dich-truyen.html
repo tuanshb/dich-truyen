@@ -230,22 +230,46 @@ function wordNum(t){
   return null;
 }
 /* Dự phòng khi không có tiêu đề thông thường: các dòng chỉ gồm số viết bằng chữ xuất hiện đúng thứ tự 1,2,3… (ít nhất 3 mốc) */
-function wordSeq(lines){
-  const v=lines.map(l=>{const t=l.trim().replace(/^[(\[]+|[.:;!)\]]+$/g,"").trim();return t&&t.length<=30?wordNum(t):null});
-  let best=[];
+function seqRun(v){
+  const runs=[];
   for(let i=0;i<v.length;i++){
     if(v[i]!==1)continue;
     const run=[i];let e=2;
     for(let j=i+1;j<v.length;j++)if(v[j]===e){run.push(j);e++}
-    if(run.length>best.length)best=run;
+    runs.push(run);
   }
-  return best.length>=3?new Set(best):null;
+  const mx=Math.max(0,...runs.map(r=>r.length));if(mx<3)return null;
+  /* Nhiều dãy cùng dài (vd. mục lục + nội dung thật): chọn dãy trải rộng nhất */
+  return new Set(runs.filter(r=>r.length>=mx*.8).reduce((x,y)=>y[y.length-1]-y[0]>x[x.length-1]-x[0]?y:x));
 }
+function wordSeq(lines){
+  return seqRun(lines.map(l=>{const t=l.trim().replace(/^[(\[]+|[.:;!)\]]+$/g,"").trim();return t&&t.length<=30?wordNum(t):null}));
+}
+/* Dự phòng: tiêu đề đánh số kiểu "1 Tên chương", "2. Tên", "3Tên" (số đứng đầu, tên bắt đầu bằng chữ hoa) xuất hiện đúng thứ tự 1,2,3… */
+const numVal=l=>{const t=l.trim();if(!t||t.length>80||END_P.test(t))return null;const m=t.match(/^(\d{1,3})(?:\s*[.\-–—):]\s*|\s+)?[\p{Lu}\p{Lo}]/u);return m?+m[1]:null};
+function numSeq(lines){return seqRun(lines.map(numVal))}
 /* Tách chương theo tiêu đề. re: mẫu tiêu đề tự đặt (nếu có) */
 function parseChapters(text,re){
   const lines=text.replace(/\r/g,"").split("\n").filter(l=>!NOISE.test(l));
   const isHead=l=>{const t=l.trim();if(!t||t.length>=120)return false;return re?re.test(t):(CH.test(t)&&!FALSE_HEAD.test(t)&&!END_P.test(t))};
-  const sw=!re&&!lines.some(isHead)?wordSeq(lines):null;
+  let sw=null,mode=null;
+  if(!re){
+    const hs=[];lines.forEach((l,k)=>{if(isHead(l))hs.push(k)});
+    if(hs.filter(k=>!/^\s*(?:prologue|epilogue)\b/i.test(lines[k])).length<3){   // chưa đủ tiêu đề chương thông thường
+      const nq=numSeq(lines),q=nq||wordSeq(lines);
+      if(q){
+        sw=new Set([...q,...hs]);mode=nq?"num":"words";
+        /* Bỏ mục lục: tiêu đề (Prologue…) mà đoạn theo sau chủ yếu là các dòng cũng giống tiêu đề */
+        const ix=[...sw].sort((x,y)=>x-y);
+        ix.forEach((k,i)=>{
+          if(!isHead(lines[k]))return;
+          let n=0,h=0;
+          for(let j=k+1,e=i+1<ix.length?ix[i+1]:lines.length;j<e;j++){if(!lines[j].trim())continue;n++;if(numVal(lines[j])!=null||isHead(lines[j]))h++}
+          if(n>=3&&h/n>=.6)sw.delete(k);
+        });
+      }
+    }
+  }
   const chs=[];let cur={t:"Mở đầu",b:[]};
   for(let k=0;k<lines.length;k++){const l=lines[k];if(sw?sw.has(k):isHead(l)){chs.push(cur);cur={t:l.trim(),b:[]}}else cur.b.push(l)}
   chs.push(cur);
@@ -259,7 +283,7 @@ function parseChapters(text,re){
     use=named.slice(st);
     drop=chs.filter(c=>!use.includes(c)).reduce((n,c)=>n+len(c)+c.t.length,0);
   }
-  return{use,drop,heads:named.length,words:!!sw};
+  return{use,drop,heads:named.length,words:!!sw,mode};
 }
 function seqIssues(titles){
   const nums=titles.map(chNum),iss=[];let prev=null;
@@ -1690,7 +1714,7 @@ function scanNew(){
   nScan={titles};
   const L=[`Kiểm tra cấu trúc: nhận diện được ${N} chương (${P.heads} tiêu đề${empty?`, ${empty} tiêu đề không có nội dung sẽ bị bỏ`:""}).`];
   if(!P.heads)L.push("⚠ Không thấy tiêu đề chương nào nên toàn bộ văn bản sẽ thành một chương. Có thể nhập mẫu tiêu đề tự đặt (regex).");
-  else{if(P.words)L.push("Không thấy tiêu đề thông thường, nên nhận diện theo cách đánh số bằng chữ (Một, Hai, Ba…): các dòng chỉ có số xuất hiện đúng thứ tự.");L.push("Chương đầu: "+titles[0].slice(0,60),"Chương cuối: "+titles[N-1].slice(0,60));if(P.drop)L.push(`Bỏ qua ${P.drop} ký tự trước chương đầu (giới thiệu, mục lục...).`)}
+  else{if(P.mode)L.push(P.mode==="num"?"Không đủ tiêu đề chương thông thường, nên nhận diện theo tiêu đề đánh số kiểu \"1 Tên chương\" xuất hiện đúng thứ tự 1, 2, 3…":"Không thấy tiêu đề thông thường, nên nhận diện theo cách đánh số bằng chữ (Một, Hai, Ba…): các dòng chỉ có số xuất hiện đúng thứ tự.");L.push("Chương đầu: "+titles[0].slice(0,60),"Chương cuối: "+titles[N-1].slice(0,60));if(P.drop)L.push(`Bỏ qua ${P.drop} ký tự trước chương đầu (giới thiệu, mục lục...).`)}
   if(seq.length)L.push("⚠ Lưu ý số chương: "+seq.slice(0,4).join("; "));
   info.textContent=L.join("\n");nShow(info,true);
   const f=$("nFrom"),t=$("nTo"),a=+f.value,b=+t.value;f.max=t.max=N;
