@@ -111,6 +111,7 @@ body.bi .sr{display:block}
 <div id="baseW"><label for="base">Base URL</label><input id="base"></div>
 <div class="row"><div><label for="delay">Nghỉ giữa các lượt (giây)</label><input id="delay" type="number" min="0" step="1"></div><div><label for="cap">Tối đa lượt/ngày, tính tổng mọi key (0 = không giới hạn)</label><input id="cap" type="number" min="0" step="1"></div></div>
 <label for="rpm">Giới hạn lượt gọi mỗi phút trên mỗi key (0 = không giới hạn; gói Gemini miễn phí thường 5 đến 15)</label><input id="rpm" type="number" min="0" step="1">
+<label for="tpm">Giới hạn token đầu vào mỗi phút trên mỗi key (0 = tự học khi gặp lỗi)</label><input id="tpm" type="number" min="0" step="1000">
 <label for="rpd">Tối đa lượt/ngày cho mỗi key với mỗi model (0 = không giới hạn). Đặt bằng hạn mức RPD trong AI Studio để app tự chuyển key trước khi bị 429</label><input id="rpd" type="number" min="0" step="1">
 <label for="max">Độ dài mỗi đoạn (ký tự)</label><input id="max" type="number" min="500" max="12000" step="100">
 <label><input id="rand" type="checkbox"> Độ dài ngẫu nhiên cho từng lượt (từ 85% đến 100% độ dài mỗi đoạn, ngắt ở cuối câu)</label>
@@ -170,7 +171,7 @@ const put=(st,v)=>tx(st,"readwrite",s=>s.put(v));
 const all=st=>tx(st,"readonly",s=>s.getAll());
 /* ---------- State ---------- */
 const PRESET={gemini:["","gemini-2.5-flash"],openai:["https://api.openai.com/v1","gpt-4o-mini"],deepseek:["https://api.deepseek.com/v1","deepseek-chat"],openrouter:["https://openrouter.ai/api/v1","openai/gpt-oss-120b:free"],custom:["",""]};
-let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,sum:true,rpm:0,threads:3,passes:1,prescan:true,auto:true,rand:true,model2:"",tmo:100,rpd:0};
+let cfg={prov:"gemini",key:"",model:"gemini-2.5-flash",base:"",delay:6,cap:0,max:3000,extract:true,sum:true,rpm:0,threads:3,passes:1,prescan:true,auto:true,rand:true,model2:"",tmo:100,rpd:0,tpm:0};
 let books=[],styles=[],book=null,chunks=[],curCh=0,running=false,abort=null;
 try{Object.assign(cfg,JSON.parse(localStorage.getItem("dichtruyen:cfg")||"{}"))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem("dichtruyen:cfg",JSON.stringify(cfg))}catch(e){}};
@@ -706,7 +707,7 @@ function dayReset(){
 }
 /* Hạn mức ngày tính riêng theo từng model, nên đổi model thì key được thử lại */
 const dayLock=(k,m)=>{const t=kstat[k];return t&&t.s==="day"&&t.prov===cfg.prov&&t.model===m&&t.until>Date.now()?t.until:0};
-const lockedTo=(k,m)=>Math.max(cool[k]||0,dayLock(k,m),rpdLock(k,m));
+const lockedTo=(k,m)=>Math.max(cool[k]||0,cool[kId(k,m)]||0,dayLock(k,m),rpdLock(k,m));
 function setStat(k,s,m,x){kstat[k]=Object.assign({s,at:Date.now(),prov:cfg.prov,model:m},x);saveStat();paintStat()}
 /* Phân loại lỗi của một lượt gọi */
 function errKind(e){
@@ -767,21 +768,32 @@ async function checkKeys(){
     catch(e){
       const kind=noteErr(k,e,m);
       if(kind==="day"){const u=kstat[k].until;cool[k]=u;noteKey(k,"quota",u-Date.now())}
-      else if(kind==="rate"){cool[k]=kstat[k].until;noteKey(k,"rate",65000)}
+      else if(kind==="rate"){cool[kId(k,m)]=kstat[k].until;noteKey(k,"rate",65000)}
       else if(kind==="bad"){cool[k]=Date.now()+864e5;noteKey(k,"bad",864e5)}
     }
   }
   checking=false;renderKeys();
   $("keyMsg").textContent=`Đã kiểm tra ${ks.length} key với ${m}: ${ok} hợp lệ, ${ks.length-ok} chưa dùng được.`+(cfg.prov==="gemini"?" Kiểm tra này không tốn lượt gọi, nhưng không cho biết key còn lượt trong ngày hay không.":"");
 }
-const busy=new Set();
+/* Số lệnh đang chạy trên mỗi key. Một key được chạy song song vài lệnh nếu hạn mức phút cho phép:
+   số lệnh = lượt/phút × thời gian trung bình một lệnh / 60 giây (tối đa 3). Chưa biết hạn mức thì 1 lệnh */
+const busyN={},lat={};
+const kConc=(k,m)=>{const r=rpmLim(k,m),L=lat[m]||30000;return r?Math.max(1,Math.min(3,Math.floor(r*L/60000))):1};
+const isBusy=(k,m)=>(busyN[k]||0)>=kConc(k,m);
 /* Chọn key rảnh và không bị khoá; ưu tiên key không nằm trong danh sách avoid */
-function pickKey(m,avoid){const ks=keys(),now=Date.now();for(const strict of [true,false])for(let i=0;i<ks.length;i++){const k=ks[(ki+i)%ks.length];if(!busy.has(k)&&lockedTo(k,m)<=now&&!(strict&&avoid&&avoid.has(k))){ki=(ki+i+1)%ks.length;return k}}return null}
+/* Chọn key rảnh, không bị khoá: ưu tiên key ít lượt nhất hôm nay với model này, rồi key nghỉ lâu nhất, để chia đều hạn mức ngày */
+const lastUse={};
+function pickKey(m,avoid){
+  const now=Date.now(),ok=keys().filter(k=>!isBusy(k,m)&&lockedTo(k,m)<=now);
+  const pool=avoid&&ok.some(k=>!avoid.has(k))?ok.filter(k=>!avoid.has(k)):ok;
+  pool.sort((a,b)=>kUsed(a,m)-kUsed(b,m)||(lastUse[kId(a,m)]||0)-(lastUse[kId(b,m)]||0));
+  const k=pool[0]||null;if(k)lastUse[kId(k,m)]=now;return k;
+}
 /* ---------- Nhật ký dịch: ghi lại từng lượt gọi, key đang dùng, lỗi, thử lại ---------- */
 const LOG=[],LS={calls:0,ok:0,err:0,retry:0};
 const keyTag=k=>{const ks=keys(),i=ks.indexOf(k);return "key "+(i+1)+"/"+ks.length+" ("+(keyName(k)?keyName(k)+" ":"")+"…"+String(k).slice(-4)+")"};
 const fmtS=s=>s>=7200?Math.round(s/3600)+" giờ":s>=120?Math.round(s/60)+" phút":s+" giây";
-function keysLine(){const now=Date.now();const m=cfg.model.trim();return keys().map((k,i)=>"#"+(i+1)+" "+(keyName(k)?keyName(k)+" ":"")+"…"+k.slice(-4)+" ("+kUsed(k,m)+(cfg.rpd>0?"/"+cfg.rpd:"")+" lượt hôm nay) "+(lockedTo(k,m)>now?"🔒 khoá "+fmtS(Math.ceil((lockedTo(k,m)-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
+function keysLine(){const now=Date.now();const m=cfg.model.trim();return keys().map((k,i)=>"#"+(i+1)+" "+(keyName(k)?keyName(k)+" ":"")+"…"+k.slice(-4)+" ("+kUsed(k,m)+(cfg.rpd>0?"/"+cfg.rpd:"")+" lượt hôm nay"+(rpmLim(k,m)?", "+rpmLim(k,m)+" lượt/phút":"")+") "+(lockedTo(k,m)>now?"🔒 khoá "+fmtS(Math.ceil((lockedTo(k,m)-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
 function logRow(r){const d=document.createElement("div");d.className="lr "+r.kind;const t=document.createElement("span");t.className="lt";t.textContent=r.t;d.append(t,r.msg);return d}
 function logUpd(){const s=$("logStat");if(s)s.textContent=`Gọi ${LS.calls} · thành công ${LS.ok} · lỗi ${LS.err} · thử lại ${LS.retry}${TK.i+TK.o?` · token vào ${TK.i} (cache ${TK.c}) · ra ${TK.o}`:""}`;const k=$("logKeys");if(k)k.textContent=keysLine()}
 function logw(kind,msg){ // kind: i = thông tin, ok = thành công, wr = cảnh báo/thử lại, er = lỗi
@@ -800,20 +812,37 @@ function logPanel(){
   d.append(sm,el("div",{id:"logKeys"}),bx,row);setTimeout(()=>{bx.scrollTop=bx.scrollHeight;logUpd()},0);return d;
 }
 /* Cửa sổ trượt 60 giây cho từng key: đủ hạn mức thì chờ, không đợi server trả 429 rồi mới khoá */
-const rpmLog={};
-const rpmAuto={};
-const rpmLim=m=>{const b=Math.round(cfg.rpm)||0,x=rpmAuto[m];return x?(b?Math.min(b,x.v):x.v):b};
-async function rpmGate(k,sig,m){
-  const lim=rpmLim(m||cfg.model.trim()),a=rpmLog[k]||(rpmLog[k]=[]);
-  for(;;){const now=Date.now();while(a.length&&now-a[0]>=60000)a.shift();if(lim<=0||a.length<lim)break;await sleep(a[0]+60050-now,sig)}
-  a.push(Date.now());
+const rpmLog={},rpmAuto={},tpmLog={},tpmAuto={};
+/* Giới hạn tính cho từng cặp key × model (mỗi key là một project riêng) */
+const rpmLim=(k,m)=>{const b=Math.round(cfg.rpm)||0,x=rpmAuto[kId(k,m)];return x?(b?Math.min(b,x.v):x.v):b};
+const tpmLim=(k,m)=>{const b=Math.round(cfg.tpm)||0,x=tpmAuto[kId(k,m)];return x?(b?Math.min(b,x.v):x.v):b};
+const tpmUsed=(a,now)=>{while(a.length&&now-a[0][0]>=60000)a.shift();return a.reduce((n,x)=>n+x[1],0)};
+/* Chờ đến khi cả lượt/phút và token/phút đều còn chỗ, tính đúng thời điểm có chỗ thay vì thử rồi nhận 429 */
+async function rpmGate(k,sig,m,tok){
+  const id=kId(k,m),a=rpmLog[id]||(rpmLog[id]=[]),t=tpmLog[id]||(tpmLog[id]=[]);
+  for(;;){
+    const now=Date.now(),lim=rpmLim(k,m),tl=tpmLim(k,m);while(a.length&&now-a[0]>=60000)a.shift();
+    let w=0;
+    if(lim>0&&a.length>=lim)w=a[0]+60050-now;
+    if(tl>0&&t.length&&tpmUsed(t,now)+(tok||0)>tl)w=Math.max(w,t[0][0]+60050-now);
+    if(w<=0)break;
+    await sleep(w,sig);
+  }
+  const now=Date.now();a.push(now);t.push([now,tok||0]);return t[t.length-1];
 }
-/* Gặp 429 theo phút: hạ dần giới hạn lượt/phút cho model; 5 phút không lỗi thì nới thêm 1 */
+/* AIMD như TCP: gặp 429 theo phút thì giảm một nửa, 20 lượt thành công liền thì nới thêm 1 */
 function learnRpm(k,m){
-  const now=Date.now(),n=(rpmLog[k]||[]).filter(t=>now-t<60000).length,v=Math.max(2,n-1),cur=rpmLim(m)||Infinity;
-  if(v<cur){rpmAuto[m]={v,at:now};logw("wr",`Gặp giới hạn theo phút → tự hạ còn ${v} lượt/phút mỗi key cho ${m}.`)}else if(rpmAuto[m])rpmAuto[m].at=now;
+  const id=kId(k,m),now=Date.now(),n=(rpmLog[id]||[]).filter(t=>now-t<60000).length,cur=rpmLim(k,m)||n||2,v=Math.max(1,Math.floor(Math.min(cur,Math.max(n,1))/2));
+  rpmAuto[id]={v,ok:0};logw("wr",`Gặp giới hạn lượt/phút → ${keyTag(k)} tạm còn ${v} lượt/phút với ${m}.`);
 }
-function rpmRecover(m){const x=rpmAuto[m];if(x&&Date.now()-x.at>300000){x.v++;x.at=Date.now();const b=Math.round(cfg.rpm)||0;if((b&&x.v>=b)||x.v>=30)delete rpmAuto[m]}}
+function learnTpm(k,m){
+  const id=kId(k,m),used=tpmUsed(tpmLog[id]||[],Date.now()),v=Math.max(8000,Math.floor((used||tpmLim(k,m)||250000)*.6));
+  tpmAuto[id]={v,ok:0};logw("wr",`Gặp giới hạn token/phút → ${keyTag(k)} tạm còn ${v} token/phút với ${m}.`);
+}
+function rateOk(k,m){
+  const id=kId(k,m);
+  for(const [box,cap,step] of [[rpmAuto,30,1],[tpmAuto,4e6,10000]]){const x=box[id];if(x&&++x.ok>=20){x.ok=0;x.v+=step;const b=box===rpmAuto?Math.round(cfg.rpm)||0:Math.round(cfg.tpm)||0;if((b&&x.v>=b)||x.v>=cap)delete box[id]}}
+}
 /* Tình trạng quá tải dùng chung cho mọi luồng: nghỉ chung, giảm luồng, chuyển model dự phòng */
 const OV={n:0,until:0,fb:0,fbUntil:0,thr:0,okc:0,lg:0,sl:0};
 const fbList=()=>(cfg.model2||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -844,7 +873,7 @@ async function ask(sys,user,sg,mdl,opt={}){
     const w0=OV.until-Date.now();
     if(w0>500){if(OV.lg!==OV.until){OV.lg=OV.until;logw("wr","Máy chủ quá tải → mọi luồng nghỉ chung "+fmtS(Math.ceil(w0/1000))+" rồi thử lại…")}await sleep(w0,sig)}
     const m=pickModel(mdl);
-    const k=(keep&&!busy.has(keep)&&lockedTo(keep,m)<=Date.now())?keep:pickKey(m,opt.avoid);
+    const k=(keep&&!isBusy(keep,m)&&lockedTo(keep,m)<=Date.now())?keep:pickKey(m,opt.avoid);
     if(!k){
       const w=Math.min(...ks.map(x=>lockedTo(x,m)))-Date.now();
       if(w>120000){
@@ -858,10 +887,11 @@ async function ask(sys,user,sg,mdl,opt={}){
     }
     LS.calls++;if(tries>1)LS.retry++;
     logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
-    let t0=performance.now();busy.add(k);opt.key=k;
-    try{await rpmGate(k,sig,m);t0=performance.now();meta.u=null;bump();kCount(k,m);
+    let t0=performance.now();busyN[k]=(busyN[k]||0)+1;opt.key=k;
+    const tokE=estTok(sys)+estTok(user);let tslot=null;
+    try{tslot=await rpmGate(k,sig,m,tokE);t0=performance.now();meta.u=null;bump();kCount(k,m);
       const ts=tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig;
-      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rpmRecover(m);
+      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c;if(tslot&&meta.u.i)tslot[1]=meta.u.i}{const d=performance.now()-t0;lat[m]=lat[m]?lat[m]*.8+d*.2:d}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rateOk(k,m);
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${meta.trunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
       if(sig.aborted||e.name==="AbortError"){if(Date.now()-OV.sl>2000){OV.sl=Date.now();logw("wr","Đã dừng theo yêu cầu.")}throw e}
@@ -889,11 +919,11 @@ async function ask(sys,user,sg,mdl,opt={}){
         if(ks.every(x=>lockedTo(x,m)>Date.now()+120000)){e.quota=true;logw("er","Không còn key nào dùng được → dừng, tiến độ đã lưu.");throw e}
         tries--;continue}
       /* 429 theo phút: chỉ tạm nghỉ key này đúng thời gian máy chủ báo. Không bao giờ coi là hết lượt ngày */
-      if(e.status===429){const q=quotaOf(e);learnRpm(k,m);const rm=retryMs(e);cool[k]=Date.now()+rm;noteKey(k,"rate",rm);tries--;
+      if(e.status===429){const q=quotaOf(e);if(q.kind==="tpm")learnTpm(k,m);else learnRpm(k,m);const rm=retryMs(e);cool[kId(k,m)]=Date.now()+rm;noteKey(k,"rate",rm);tries--;
         if(++n429>=Math.max(40,ks.length*8)){logw("er",`Gặp giới hạn theo phút ${n429} lần liên tiếp chưa thành công → tạm dừng. Key không bị đánh dấu hết lượt, bấm Dịch tiếp để chạy lại.`);throw new Error("Liên tục gặp giới hạn theo phút")}
         logw("wr",`Giới hạn ${q.kind==="tpm"?"token theo phút":"lượt theo phút"} (429) → nghỉ key này `+fmtS(Math.ceil(rm/1000))+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
       logw("er","Lỗi không thể tự thử lại → dừng.");throw e;
-    }finally{busy.delete(k)}
+    }finally{busyN[k]=Math.max(0,(busyN[k]||1)-1)}
   }
   logw("er","Máy chủ liên tục báo lỗi → dừng.");
   throw new Error("Máy chủ liên tục báo lỗi.");
@@ -1194,7 +1224,7 @@ async function arbitrate(){
 }
 /* Chạy nhiều luồng trên một hàng đợi. fn trả lỗi thì mọi luồng dừng sau việc đang làm */
 async function pool(queue,fn){
-  const n=Math.max(1,Math.min(Math.round(cfg.threads)||1,keys().length,queue.length));let stop=null,act=0;
+  const n=Math.max(1,Math.min(Math.round(cfg.threads)||1,keys().length*3,queue.length));let stop=null,act=0;
   await Promise.all(Array.from({length:n},async(_,wi)=>{
     if(wi)await sleep(wi*(800+Math.random()*1700),abort.signal);
     while(!stop&&queue.length&&!(running&&abort.signal.aborted)){
@@ -1784,10 +1814,10 @@ $("stSave").onclick=async()=>{const x=styles.find(s=>s.id===$("stSel").value);if
 $("stNew").onclick=async()=>{const x={id:"s"+Date.now(),name:$("stName").value.trim()||"Văn phong mới",prompt:$("stPrompt").value};await put("styles",x);styles.push(x);renderStyles(x.id);renderWs()};
 $("stDel").onclick=async()=>{if(styles.length<2){return}const id=$("stSel").value;if(!confirm("Xoá văn phong này?"))return;await tx("styles","readwrite",s=>s.delete(id));styles=styles.filter(s=>s.id!==id);renderStyles();renderWs()};
 /* ---------- Config UI ---------- */
-const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threads","passes","prescan","auto","rand","model2","tmo","rpd"];
+const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threads","passes","prescan","auto","rand","model2","tmo","rpd","tpm"];
 const CHK=["extract","sum","prescan","auto","rand"];
 function cfgToUI(){renderKeys();$("mdHint").textContent=cfg.prov==="openrouter"?"OpenRouter: có thể nhập nhiều model cách nhau dấu phẩy, hệ thống thử lần lượt khi model đầu lỗi hoặc hết lượt. Model miễn phí có đuôi :free, xem danh sách tại openrouter.ai/models.":"";CF.forEach(f=>{const e=$(f);if(CHK.includes(f))e.checked=cfg[f];else e.value=cfg[f]});$("baseW").style.display=cfg.prov==="gemini"?"none":"";showUse()}
-CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","rpm","max","threads","passes","tmo","rpd"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
+CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","rpm","max","threads","passes","tmo","rpd","tpm"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
 $("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
