@@ -610,6 +610,7 @@ function glSection(){
 const KHO_LS="dichtruyen:kho",KHO_PATH="hanviet/learned.json",KHO_RE=/^[\u3400-\u9fff\uf900-\ufaff·]{1,10}$/;
 let kho=null;try{kho=JSON.parse(localStorage.getItem(KHO_LS)||"null")}catch(e){}
 if(!kho||typeof kho.e!=="object")kho={v:1,e:{},at:0};
+if(!kho.d||typeof kho.d!=="object")kho.d={}; // "chữ|bản dịch" đã xoá, để đồng bộ việc xoá lên GitHub
 const khoSave=()=>{try{localStorage.setItem(KHO_LS,JSON.stringify(kho))}catch(e){}};
 const bTag=b=>String((b&&b.id)||"").slice(-10);
 const cjkBook=()=>!!book&&(/trung|chinese|中文/i.test(book.sl||"")||chunks.slice(0,6).some(c=>(String(c.src).match(/[\u3400-\u9fff]/g)||[]).length/Math.max(1,String(c.src).length)>.3));
@@ -620,12 +621,37 @@ function khoLearn(){
   const tag=bTag(book);let n=0;
   for(const [s0,t0] of parseGl(book.gl)){
     const S=String(s0).trim();let T=String(t0).trim();
-    if(!KHO_RE.test(S)||!T||HAN.test(T)||T.length>60)continue;
+    if(!KHO_RE.test(S)||!T||HAN.test(T)||T.length>60||isFlag(S,T)||kho.d[S+"|"+T])continue;
     const e=kho.e[S]||(kho.e[S]={});T=Object.keys(e).find(k=>k.toLowerCase()===T.toLowerCase())||T; // Đấu khí / đấu khí là một
     for(const k in e)if(k!==T){const i=e[k].indexOf(tag);if(i>=0){e[k].splice(i,1);n++;if(!e[k].length)delete e[k]}}
     const L=e[T]||(e[T]=[]);if(!L.includes(tag)){L.push(tag);n++}
   }
   if(n)khoSave();return n;
+}
+/* ----- Dọn các cặp từng được gợi ý nhầm (hanviet/flagged.json): 老板→Robam, 现代→Hyundai, 成功→Trấn Thành Công… ----- */
+let FLAG=null;
+async function loadFlag(){if(FLAG)return FLAG;try{const r=await fetch("hanviet/flagged.json",{cache:"no-cache"});FLAG=r.ok?((await r.json()).f||{}):{}}catch(e){FLAG={}}return FLAG}
+/* "" trong flagged = phiên âm Hán-Việt của chính chữ đó (bộ Names) */
+const isFlag=(S,T)=>{const L=FLAG&&FLAG[S];if(!L)return false;const t=String(T).trim().toLowerCase();return L.some(x=>(x||(window.HanViet&&HanViet.ready()?HanViet.name(S):"")).toLowerCase()===t)};
+function flagLines(b){
+  const out=[];
+  for(const e of glDoc(b.gl||"").entries){if(e.keep)continue;const S=e.srcs.find(x=>FLAG[String(x).trim()]);if(S&&isFlag(String(S).trim(),e.tr))out.push({line:e.line,s:String(S).trim(),t:e.tr})}
+  return out;
+}
+/* Gỡ khỏi bảng thuật ngữ, danh sách đề xuất của mọi truyện, và khỏi kho chung (kèm dấu đã xoá để đồng bộ) */
+async function cleanFlagged(){
+  await loadFlag();if(window.HanViet)await HanViet.load().catch(()=>{});
+  const rm=[];let nb=0;
+  for(const b of books){
+    const L=flagLines(b),pend=(b.pending||[]).filter(x=>isFlag(x.s,x.t));
+    if(!L.length&&!pend.length)continue;
+    const bad=new Set(L.map(x=>x.line));b.gl=String(b.gl||"").split("\n").filter(l=>!bad.has(l.replace(/\r/g,"").trim())).join("\n");
+    b.pending=(b.pending||[]).filter(x=>!pend.includes(x));rm.push(...L);nb++;await put("books",b);
+  }
+  let nk=0;
+  for(const S in kho.e)for(const T in kho.e[S])if(isFlag(S,T)){delete kho.e[S][T];kho.d[S+"|"+T]=1;nk++;if(!Object.keys(kho.e[S]).length)delete kho.e[S]}
+  if(nk)khoSave();
+  return{lines:rm,books:nb,kho:nk};
 }
 /* Bản dịch được nhiều truyện khác dùng nhất, kèm số truyện khác (không tính truyện đang mở) */
 function khoBest(S){
@@ -652,6 +678,7 @@ function khoSubHan(tr){
 /* Trước khi dịch truyện tiếng Trung: dò kho chung và bảng tên riêng ngay trên máy, thêm sẵn thuật ngữ để đỡ lượt gọi quét */
 async function khoSuggest(){
   if(!book||tlCjk()||!cjkBook()||!window.HanViet)return;
+  await loadFlag();
   await Promise.all([HanViet.loadTerms(),HanViet.loadNames()].map(p=>p.catch(()=>{})));
   const raw=chunks.filter(c=>!isTr(c)&&!isSkip(c)).map(c=>c.src).join("\n");if(!raw)return;
   const have=new Set([...parseGl(book.gl).map(x=>String(x[0]).toLowerCase()),...book.pending.map(x=>x.s.toLowerCase())]);
@@ -663,7 +690,7 @@ async function khoSuggest(){
   const add=[],pend=[];
   for(const [w,f] of cnt){
     if(have.has(w.toLowerCase())||seen.has(w))continue;
-    const b=khoBest(w);
+    const b=khoBest(w);if(b&&isFlag(w,b.t))continue;
     if(b&&b.n>=2)add.push({s:w,t:b.t,f});
     else if(b)pend.push({s:w,t:b.t,f:f+1000});
     else if(f>=3&&HanViet.term(w))pend.push({s:w,t:HanViet.term(w),f:f+500});
@@ -677,14 +704,19 @@ async function khoSuggest(){
 }
 /* Đồng bộ với hanviet/learned.json: gộp hai phía (hợp danh sách truyện của từng bản dịch). Không có token thì chỉ tải về */
 async function khoSync(){
+  await loadFlag();
   const g=ghCfg(),canW=!!(g.token&&g.repo);
   let rem=null;
   if(canW)rem=await ghGet(KHO_PATH);else{const r=await fetch(KHO_PATH,{cache:"no-store"});rem=r.ok?{data:await r.json(),sha:""}:null}
-  const R=(rem&&rem.data&&rem.data.e)||{};let inN=0,outN=0;
-  for(const S in R)for(const T in R[S]){if(!Array.isArray(R[S][T]))continue;const e=kho.e[S]||(kho.e[S]={}),L=e[T]||(e[T]=[]);for(const x of R[S][T])if(!L.includes(x)){L.push(x);inN++}}
+  const R=(rem&&rem.data&&rem.data.e)||{},Rd=(rem&&rem.data&&rem.data.d)||{};let inN=0,outN=0;
+  for(const k in Rd)kho.d[k]=1;
+  for(const k in kho.d)if(!Rd[k])outN++;
+  const dead=(S,T)=>!!kho.d[S+"|"+T]||isFlag(S,T);
+  for(const S in R)for(const T in R[S]){if(!Array.isArray(R[S][T]))continue;if(dead(S,T)){outN++;continue}const e=kho.e[S]||(kho.e[S]={}),L=e[T]||(e[T]=[]);for(const x of R[S][T])if(!L.includes(x)){L.push(x);inN++}}
   for(const S in kho.e)for(const T in kho.e[S]){const r=(R[S]&&R[S][T])||[];if(kho.e[S][T].some(x=>!r.includes(x)))outN++}
+  for(const S in kho.e){for(const T in kho.e[S])if(dead(S,T))delete kho.e[S][T];if(!Object.keys(kho.e[S]).length)delete kho.e[S]}
   kho.at=Date.now();khoSave();
-  if(outN&&canW)await ghPut(KHO_PATH,{v:1,note:"Kho thuật ngữ chung của ứng dụng dịch truyện: chữ Hán → bản dịch → các truyện đã dùng",updated:new Date().toISOString().slice(0,10),e:kho.e},rem&&rem.sha,`kho thuật ngữ: cập nhật ${outN} mục`);
+  if(outN&&canW)await ghPut(KHO_PATH,{v:1,note:"Kho thuật ngữ chung của ứng dụng dịch truyện: chữ Hán → bản dịch → các truyện đã dùng; d = các cặp đã xoá",updated:new Date().toISOString().slice(0,10),e:kho.e,d:kho.d},rem&&rem.sha,`kho thuật ngữ: cập nhật ${outN} mục`);
   return{inN,outN:canW?outN:0,pendingOut:canW?0:outN};
 }
 async function khoAfterRun(){
@@ -728,6 +760,7 @@ function hvBox(){
   return el("details",{},el("summary",{textContent:"Hán-Việt (không tốn lượt gọi)"}),inp,
     el("div",{cls:"row",style:"margin-top:6px"},el("button",{textContent:"Gợi ý tên nhân vật theo âm Hán-Việt",disabled:running,on:{click:()=>suggestNames(out)}}),
       el("button",{textContent:"Lấy gợi ý từ kho chung",disabled:running,on:{click:async()=>{out.textContent="Đang dò kho chung…";book.khoSeen=[];await khoSuggest();out.textContent="Xong. Xem mục Thuật ngữ đề xuất và bảng thuật ngữ.";}}}),
+      el("button",{textContent:"Dọn thuật ngữ gợi ý nhầm",disabled:running,on:{click:async()=>{out.textContent="Đang dọn…";try{const c=await cleanFlagged();let r={outN:0};try{r=await khoSync()}catch(e){}renderWs();out.textContent=c.lines.length||c.kho?`Đã gỡ ${c.lines.length} mục khỏi bảng thuật ngữ của ${c.books} truyện, ${c.kho} mục khỏi kho chung${r.outN?", đã cập nhật GitHub":""}: ${c.lines.slice(0,12).map(x=>x.s+"→"+x.t).join(", ")}${c.lines.length>12?"…":""}`:"Không còn mục gợi ý nhầm nào."}catch(e){out.textContent="Lỗi: "+(e.message||e)}}}}),
       el("button",{textContent:"Đồng bộ kho chung",disabled:running,on:{click:async()=>{out.textContent="Đang đồng bộ…";try{const n=khoLearn(),r=await khoSync();out.textContent=`Kho có ${khoLen()} mục. Ghi thêm từ truyện này ${n}, nhận về ${r.inN}, đẩy lên ${r.outN}.${r.pendingOut?" Chưa có token GitHub (mục Từ điển chung) nên chưa đẩy lên được.":""}`}catch(e){out.textContent="Lỗi: "+(e.message||e)}}}})),ks,out);
 }
 
@@ -938,7 +971,9 @@ function rateOk(k,m){
   for(const [box,cap,step] of [[rpmAuto,30,1],[tpmAuto,4e6,10000]]){const x=box[id];if(x&&++x.ok>=20){x.ok=0;x.v+=step;const b=box===rpmAuto?Math.round(cfg.rpm)||0:Math.round(cfg.tpm)||0;if((b&&x.v>=b)||x.v>=cap)delete box[id]}}
 }
 /* Tình trạng quá tải dùng chung cho mọi luồng: nghỉ chung, giảm luồng, chuyển model dự phòng */
-const OV={n:0,until:0,fb:0,fbUntil:0,thr:0,okc:0,lg:0,sl:0};
+const OV={n:0,until:0,fb:0,fbUntil:0,thr:0,okc:0,lg:0,sl:0,pm:0,pn:0,pb:0};
+/* Thăm dò khi nhiều key cùng báo 429 chung: chỉ một lượt gọi thử, nghỉ tăng dần, không bắn hàng loạt key và không đổi model */
+const PROBE_W=[30,60,120,300,300,600,600];
 const fbList=()=>(cfg.model2||"").split(",").map(x=>x.trim()).filter(Boolean);
 function pickModel(mdl){
   const prim=(mdl||cfg.model).trim(),fb=fbList();
@@ -969,9 +1004,12 @@ async function ask(sys,user,sg,mdl,opt={}){
     if(sig.aborted)throw new DOMException("x","AbortError");
     const w0=OV.until-Date.now();
     if(w0>500){if(OV.lg!==OV.until){OV.lg=OV.until;logw("wr","Máy chủ quá tải → mọi luồng nghỉ chung "+fmtS(Math.ceil(w0/1000))+" rồi thử lại…")}await sleep(w0,sig)}
+    let mine=false;
+    if(OV.pm){if(OV.pb){tries--;await sleep(1000,sig);continue}OV.pb=1;mine=true}
     const m=pickModel(mdl);
     const k=(keep&&!isBusy(keep,m)&&lockedTo(keep,m)<=Date.now())?keep:pickKey(m,opt.avoid);
     if(!k){
+      if(mine)OV.pb=0;
       const w=Math.min(...ks.map(x=>lockedTo(x,m)))-Date.now();
       if(w>120000){
         ks.forEach(x=>{const h=health[x];if(!h||h.until<Date.now())noteKey(x,"quota",lockedTo(x,m)-Date.now())});
@@ -988,7 +1026,8 @@ async function ask(sys,user,sg,mdl,opt={}){
     const tokE=estTok(sys)+estTok(user);let tslot=null;
     try{tslot=await rpmGate(k,sig,m,tokE);t0=performance.now();meta.u=null;bump();kCount(k,m);
       const ts=tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig;
-      const out=await callAI(sys,user,ts,k,m,meta);if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c;if(tslot&&meta.u.i)tslot[1]=meta.u.i}{const d=performance.now()-t0;lat[m]=lat[m]?lat[m]*.8+d*.2:d}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rateOk(k,m);
+      const out=await callAI(sys,user,ts,k,m,meta);
+      if(mine){OV.pm=0;OV.pn=0;OV.thr=1;OV.okc=0;logw("ok","Thăm dò thành công → dịch tiếp, tăng dần số luồng.")}if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c;if(tslot&&meta.u.i)tslot[1]=meta.u.i}{const d=performance.now()-t0;lat[m]=lat[m]?lat[m]*.8+d*.2:d}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rateOk(k,m);
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${meta.trunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
       if(sig.aborted||e.name==="AbortError"){if(Date.now()-OV.sl>2000){OV.sl=Date.now();logw("wr","Đã dừng theo yêu cầu.")}throw e}
@@ -1022,11 +1061,12 @@ async function ask(sys,user,sg,mdl,opt={}){
         const now=Date.now();G429=G429.filter(x=>now-x[0]<20000&&x[2]===m);G429.push([now,k,m]);
         const nk=new Set(G429.map(x=>x[1])).size,need=now-(OV.e5||0)<60000?2:3;
         cool[kId(k,m)]=now+15000+Math.random()*10000;noteKey(k,"rate",20000);tries--;
-        if(nk>=need){G429=[];const w=ovFail(e,ovT,true);
-          if(++ovT>=8){
-            if(++ovC>3){logw("er","Model quá tải kéo dài → dừng, tiến độ đã lưu. Key không bị đánh dấu hết lượt.");throw new Error("Model quá tải kéo dài.")}
-            OV.until=Math.max(OV.until,Date.now()+300000);ovT=0;logw("wr","Model vẫn quá tải → nghỉ 5 phút rồi tự dịch tiếp ("+ovC+"/3).");
-          }else logw("wr",`${nk} key khác nhau cùng báo 429 chung → model ${m} đang quá tải (không phải key hết lượt). Mọi luồng nghỉ chung ${fmtS(Math.round(w/1000))}${fbList().length?"":"; nên đặt model dự phòng ở mục Kết nối AI"}.`);
+        if(mine){
+          const w=PROBE_W[Math.min(OV.pn,PROBE_W.length-1)]*1000*(.9+Math.random()*.2);OV.pn++;
+          if(OV.pn>PROBE_W.length){OV.pm=0;OV.pn=0;logw("er","Google vẫn báo 429 cho mọi key sau khoảng 35 phút thăm dò → dừng, tiến độ đã lưu. Thử đổi mạng (Wi-Fi ↔ 4G) rồi bấm Dịch tiếp.");const er=new Error("Google liên tục báo 429 cho mọi key.");er.quota=true;throw er}
+          OV.until=Math.max(OV.until,Date.now()+w);logw("wr",`Lượt thăm dò ${OV.pn} vẫn bị 429 → nghỉ ${fmtS(Math.round(w/1000))} rồi thử một lượt nữa.`);continue}
+        if(nk>=need&&!OV.pm){G429=[];OV.pm=1;OV.pn=0;OV.thr=1;OV.until=Math.max(OV.until,Date.now()+PROBE_W[0]*1000);
+          logw("wr",`${nk} key khác nhau cùng báo 429 chung → Google đang chặn chung (không phải key hết lượt). Chuyển sang thăm dò: nghỉ ${PROBE_W[0]} giây rồi chỉ gửi một lượt thử, không đổi model.`);
           continue}
         if(++n429>=Math.max(40,ks.length*8)){logw("er",`Gặp 429 ${n429} lần liên tiếp → tạm dừng. Bấm Dịch tiếp để chạy lại.`);throw new Error("Liên tục gặp 429")}
         logw("wr","429 chung (không rõ hạn mức) → nghỉ key này khoảng 20 giây, thử key khác.");continue}
@@ -1034,7 +1074,7 @@ async function ask(sys,user,sg,mdl,opt={}){
         if(++n429>=Math.max(40,ks.length*8)){logw("er",`Gặp giới hạn theo phút ${n429} lần liên tiếp chưa thành công → tạm dừng. Key không bị đánh dấu hết lượt, bấm Dịch tiếp để chạy lại.`);throw new Error("Liên tục gặp giới hạn theo phút")}
         logw("wr",`Giới hạn ${q.kind==="tpm"?"token theo phút":"lượt theo phút"} (429) → nghỉ key này `+fmtS(Math.ceil(rm/1000))+(ks.length>1?", thử key khác.":", chờ rồi thử lại."));continue}
       logw("er","Lỗi không thể tự thử lại → dừng.");throw e;
-    }finally{busyN[k]=Math.max(0,(busyN[k]||1)-1)}
+    }finally{busyN[k]=Math.max(0,(busyN[k]||1)-1);if(mine)OV.pb=0}
   }
   logw("er","Máy chủ liên tục báo lỗi → dừng.");
   throw new Error("Máy chủ liên tục báo lỗi.");
@@ -1492,13 +1532,18 @@ function qaChapter(ch,no,rho){
     if(miss.length){const msg=`${miss.length}/${R.length} đoạn văn gốc có thể bị bỏ sót, ví dụ: “${miss[0].slice(0,40)}…”`;(miss.length>=Math.max(3,R.length*.1)?bad:warn).push(msg)}
   }
   /* đối chiếu từ: thuật ngữ và tên riêng có trong gốc phải có trong bản dịch */
+  /* Chỉ xét tên riêng (bản dịch viết hoa từng chữ): từ thường có thể dịch nhiều cách nên không tính.
+     So khớp bỏ qua hoa thường, gạch nối, dấu chấm giữa tên; chấp nhận cả phiên âm Hán-Việt của tên gốc */
+  const nz=x=>String(x).toLowerCase().replace(/[-‐‑–·•・.]/g," ").replace(/\s+/g," ").trim(),trn=" "+nz(tr)+" ";
+  const isName=w=>w.split(/\s+/).every(x=>/^[\p{Lu}\p{N}]/u.test(x));
   let need=0;const lost=[];
   for(const e of glDoc(book.gl).entries){
     const hit=e.srcs.find(x=>hitText(x,low));if(!hit)continue;
-    const want=e.keep?e.srcs:trCands(e);if(!want.length)continue;
-    need++;if(!want.some(w=>trl.includes(w.toLowerCase())))lost.push(`${hit}→${want[0]}`);
+    const want=e.keep?e.srcs:trCands(e).filter(isName);if(!want.length||(FLAG&&isFlag(String(hit).trim(),e.tr)))continue;
+    if(!e.keep&&window.HanViet&&HanViet.ready()&&HAN.test(hit))want.push(HanViet.name(String(hit).trim()));
+    need++;if(!want.some(w=>trn.includes(nz(w))))lost.push(`${hit}→${want[0]}`);
   }
-  if(lost.length)(lost.length>=5&&lost.length>need*.4?bad:warn).push(`${lost.length}/${need} thuật ngữ không thấy trong bản dịch: ${lost.slice(0,4).join(", ")}`);
+  if(lost.length)(lost.length>=5&&lost.length>need*.5?bad:warn).push(`${lost.length}/${need} tên riêng không thấy trong bản dịch: ${lost.slice(0,4).join(", ")}`);
   if(!/trung|chinese|中文|nhật|japan|hàn|korea/i.test(book.tl||"")){const h=hanCount(tr.replace(/[　-〿！-･]/g,""));if(h)(h>20?bad:warn).push(`Còn sót ${h} chữ gốc chưa dịch`)}
   const same=new Set(R.filter(x=>x.length>30)),kept=T.filter(x=>same.has(x)).length;
   if(kept)(kept>=3?bad:warn).push(`${kept} đoạn giữ nguyên chữ gốc`);
@@ -1652,9 +1697,10 @@ async function run(){
   if(running||!book)return;
   if(!keys().length||!cfg.model.trim()){say("Hãy nhập API key và model ở mục Kết nối AI.",1);return}
   running=true;abort=new AbortController();lock();renderAll();
-  OV.n=OV.until=OV.fb=OV.thr=OV.okc=0;G429=[];if(window.HanViet&&!tlCjk())HanViet.load().catch(()=>{});LS.calls=LS.ok=LS.err=LS.retry=LS.bad=0;const t0run=Date.now(),done0=chunks.filter(isTr).length,tk0={i:TK.i,o:TK.o,c:TK.c};logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
+  OV.n=OV.until=OV.fb=OV.thr=OV.okc=OV.pm=OV.pn=OV.pb=0;G429=[];if(window.HanViet&&!tlCjk())HanViet.load().catch(()=>{});LS.calls=LS.ok=LS.err=LS.retry=LS.bad=0;const t0run=Date.now(),done0=chunks.filter(isTr).length,tk0={i:TK.i,o:TK.o,c:TK.c};logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
   try{
     if(cfg.rand)await rechunk();
+    try{const c=await cleanFlagged();if(c.lines.length||c.kho)logw("ok",`Đã gỡ ${c.lines.length} thuật ngữ gợi ý nhầm khỏi bảng của ${c.books} truyện${c.kho?" và "+c.kho+" mục khỏi kho chung":""} (vd ${c.lines.slice(0,4).map(x=>x.s+"→"+x.t).join(", ")}).`)}catch(e){logw("wr","Không dọn được thuật ngữ gợi ý nhầm: "+e.message)}
     try{await khoSuggest()}catch(e){logw("wr","Không dò được kho thuật ngữ chung: "+e.message)}
     if(cfg.prescan&&cfg.auto&&chunks.some(c=>!isTr(c)&&!isSkip(c)))await preScan();
     await translateAll();
