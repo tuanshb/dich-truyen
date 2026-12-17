@@ -158,6 +158,7 @@ body.bi .sr{display:block}
 <div id="edWs"></div>
 </main>
 
+<script src="hanviet/hanviet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="on")for(const v in p.on)e.addEventListener(v,p.on[v]);else if(a==="cls")e.className=p[a];else if(/^(?:aria-|data-)/.test(a)||a==="role")e.setAttribute(a,p[a]);else e[a]=p[a]}e.append(...k);return e};
@@ -599,7 +600,40 @@ function docBar(getTa,kind){
 }
 function glSection(){
   const t=el("textarea",{value:book.gl||"",placeholder:GL_PH,style:"min-height:130px",on:{change:async e=>{book.gl=e.target.value;await put("books",book)}}});
-  return el("section",{},el("h2",{textContent:"Bảng thuật ngữ của truyện"}),t,docBar(()=>t,"gl"),autoNote());
+  return el("section",{},el("h2",{textContent:"Bảng thuật ngữ của truyện"}),t,docBar(()=>t,"gl"),autoNote(),hvBox());
+}
+/* ----- Hán-Việt: tra âm và gợi ý tên nhân vật ngay trên máy, không tốn lượt gọi ----- */
+const NAME_AFTER="说道笑问喊叫看望听想心点摇冷微淡沉轻怒皱叹走转站坐",NAME_BEFORE="叫向对和跟与被让给见找";
+/* Ứng viên tên người: chuỗi 2-4 chữ Hán lặp lại, bắt đầu bằng họ, và hay đứng trước động từ nói/làm hoặc sau giới từ chỉ người */
+function nameCands(raw,limit){
+  const have=new Set([...parseGl(book.gl).map(x=>x[0].toLowerCase()),...book.pending.map(x=>x.s.toLowerCase())]);
+  const out=[];
+  for(const x of candMap(raw).L.values()){
+    const w=x.s;if(!/^[\u3400-\u9fff]{2,4}$/.test(w)||x.f<5||have.has(w)||!HanViet.surname(w))continue;
+    let ctx=0,k=-1;while((k=raw.indexOf(w,k+1))>=0){if(NAME_AFTER.includes(raw[k+w.length]||"")||NAME_BEFORE.includes(raw[k-1]||""))ctx++}
+    if(ctx/x.f>=.1)out.push({s:w,t:HanViet.name(w),f:x.f});
+  }
+  /* Bỏ chuỗi chỉ là tên đã nhận cộng thêm chữ của câu (林动说, 向林动…): xét chuỗi ngắn trước */
+  const keep=[];
+  for(const x of out.sort((a,b)=>a.s.length-b.s.length||b.f-a.f))if(!keep.some(k=>x.s.includes(k.s)))keep.push(x);
+  return keep.sort((a,b)=>b.f-a.f).slice(0,limit||80);
+}
+async function suggestNames(out){
+  out.textContent="Đang tải bảng Hán-Việt…";
+  try{await HanViet.load()}catch(e){out.textContent=e.message;return}
+  const raw=active().map(c=>c.src).join("\n");
+  if(qaCjk(raw)/Math.max(1,raw.length)<.3){out.textContent="Truyện này không phải tiếng Trung, không cần gợi ý Hán-Việt.";return}
+  const cs=nameCands(raw,80);
+  if(!cs.length){out.textContent="Không tìm thấy tên mới (tên đã có trong bảng thuật ngữ hoặc danh sách đề xuất được bỏ qua).";return}
+  book.pending.push(...cs.map(({s,t})=>({s,t})));await put("books",book);renderWs();
+  out.textContent=`Đã thêm ${cs.length} tên: ${cs.slice(0,8).map(x=>x.t).join(", ")}${cs.length>8?"…":""}`;
+  say(`Đã thêm ${cs.length} tên gợi ý theo âm Hán-Việt vào mục Thuật ngữ đề xuất. Hãy duyệt trước khi dịch.`);
+}
+function hvBox(){
+  const out=el("p",{cls:"hint",role:"status"});
+  const inp=el("input",{placeholder:"Gõ chữ Hán để tra âm Hán-Việt","aria-label":"Tra âm Hán-Việt",on:{input:async e=>{const v=e.target.value.trim();if(!v){out.textContent="";return}try{await HanViet.load();out.textContent=HanViet.name(v)}catch(x){out.textContent=x.message}}}});
+  return el("details",{},el("summary",{textContent:"Hán-Việt (không tốn lượt gọi)"}),inp,
+    el("div",{cls:"row",style:"margin-top:6px"},el("button",{textContent:"Gợi ý tên nhân vật theo âm Hán-Việt",disabled:running,on:{click:()=>suggestNames(out)}})),out);
 }
 
 /* ---------- AI ---------- */
@@ -1133,7 +1167,7 @@ async function scanOne(w,avoid,text){
   const st=styles.find(x=>x.id===book.styleId),low=w.text.toLowerCase();
   for(let a=0;a<2;a++){
     const opt={avoid,meta:{}};
-    const raw=await ask(sys,(st?"Style guide for names and tone:\n"+st.prompt+"\n\n":"")+glBlock(stripAuto(book.gl,autoOf(book).gl).join("\n"),low)+(w.cands&&w.cands.length?"<candidates>\nFrequent capitalised or repeated strings that may be names or terms (ignore any that are not): "+w.cands.join(", ")+"\n</candidates>\n":"")+"<excerpt>\n"+w.text+"\n</excerpt>",null,null,opt);
+    const raw=await ask(sys,(st?"Style guide for names and tone:\n"+st.prompt+"\n\n":"")+glBlock(stripAuto(book.gl,autoOf(book).gl).join("\n"),low)+(w.cands&&w.cands.length?"<candidates>\nFrequent capitalised or repeated strings that may be names or terms (ignore any that are not): "+w.cands.map(x=>window.HanViet&&HanViet.ready()&&/^[\u3400-\u9fff]+$/.test(x)?x+" (Hán-Việt: "+HanViet.name(x)+")":x).join(", ")+"\n</candidates>\n":"")+"<excerpt>\n"+w.text+"\n</excerpt>",null,null,opt);
     avoid.add(opt.key);
     const j=parseObj(raw,"{","}");
     if(j){collect([...(j.chars||[]).map(x=>Object.assign({char:true},x)),...(j.terms||[]),...(j.pairs||[])],w.ch,text);return true}
@@ -1179,6 +1213,7 @@ async function preScan(){
   const A=autoOf(book),W=scanWindows(),passes=Math.min(3,Math.max(1,Math.round(cfg.passes)||1));
   if(A.scanned)return;
   const text=bookText(),used={};let n=0;A.passes=passes;
+  if(window.HanViet&&qaCjk(text)/Math.max(1,text.length)>.3)await HanViet.load().catch(()=>{});
   try{const cm=candMap(active().map(c=>c.src).join("\n")),K=new Set();for(const e of glDoc(book.gl).entries)for(const x of e.srcs)K.add(String(x).trim().toLowerCase());
     for(const w of W)w.cands=candsFor(w.text.toLowerCase(),cm).filter(x=>!K.has(x.toLowerCase()))}catch(e){}
   /* đã nạp từ điển chung: phần nào không còn ứng viên tên mới thì khỏi quét lại */
