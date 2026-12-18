@@ -105,8 +105,9 @@ body.bi .sr{display:block}
 <label for="prov">Nhà cung cấp</label>
 <select id="prov"><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter (nhiều model)</option><option value="custom">Tương thích OpenAI (tự nhập)</option></select>
 <label for="keyName">Tên / nhãn cho key</label><input id="keyName" autocomplete="off" placeholder="Ví dụ: Gmail phụ 1"><label for="keyIn">Thêm key (nhiều key cách nhau bằng dấu ;)</label><div class="row"><input id="keyIn" type="password" autocomplete="off"><button id="keyAdd" style="flex:0">Thêm</button></div><div id="keyList" data-noctl></div><p class="hint" id="keyMsg" role="status"></p><p class="hint">Key lưu trong trình duyệt và tự nạp mỗi lần mở. Khi một key bị giới hạn, app tự chuyển sang key kế tiếp.</p>
-<label for="model">Model</label><input id="model"><p class="hint" id="mdHint"></p>
-<label for="model2">Model dự phòng (dùng khi model chính liên tục báo lỗi 503/500; có thể nhập nhiều model, cách nhau dấu phẩy)</label><input id="model2" placeholder="Ví dụ: gemini-2.5-flash" autocomplete="off">
+<label for="mdSel">Chọn model từ danh sách</label><div class="row"><select id="mdSel" aria-describedby="mdList"></select><button id="mdRef" style="flex:0">Làm mới</button></div><p class="hint" id="mdList" role="status"></p>
+<label for="model">Model (chọn ở trên hoặc tự nhập)</label><input id="model" list="mdDl" autocomplete="off"><p class="hint" id="mdHint"></p>
+<label for="model2">Model dự phòng (dùng khi model chính liên tục báo lỗi 503/500; có thể nhập nhiều model, cách nhau dấu phẩy)</label><input id="model2" list="mdDl" placeholder="Ví dụ: gemini-2.5-flash" autocomplete="off"><datalist id="mdDl"></datalist>
 <label for="tmo">Hết giờ chờ mỗi lệnh gọi (giây, 0 = không giới hạn)</label><input id="tmo" type="number" min="0" step="10">
 <div id="baseW"><label for="base">Base URL</label><input id="base"></div>
 <div class="row"><div><label for="delay">Nghỉ giữa các lượt (giây)</label><input id="delay" type="number" min="0" step="1"></div><div><label for="cap">Tối đa lượt/ngày, tính tổng mọi key (0 = không giới hạn)</label><input id="cap" type="number" min="0" step="1"></div></div>
@@ -2093,7 +2094,80 @@ const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threa
 const CHK=["extract","sum","prescan","auto","rand"];
 function cfgToUI(){renderKeys();$("mdHint").textContent=cfg.prov==="openrouter"?"OpenRouter: có thể nhập nhiều model cách nhau dấu phẩy, hệ thống thử lần lượt khi model đầu lỗi hoặc hết lượt. Model miễn phí có đuôi :free, xem danh sách tại openrouter.ai/models.":"";CF.forEach(f=>{const e=$(f);if(CHK.includes(f))e.checked=cfg[f];else e.value=cfg[f]});$("baseW").style.display=cfg.prov==="gemini"?"none":"";showUse()}
 CF.forEach(f=>$(f).addEventListener("input",()=>{const e=$(f);cfg[f]=CHK.includes(f)?e.checked:(["delay","cap","rpm","max","threads","passes","tmo","rpd","tpm"].includes(f)?(+e.value||0):e.value);saveCfg();showUse();updateBanner();paintStat()}));
-$("prov").addEventListener("change",()=>{const p=PRESET[$("prov").value];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg()});
+$("prov").addEventListener("change",()=>{cfg.prov=$("prov").value;const p=PRESET[cfg.prov];cfg.model=p[1];cfg.base=p[0];cfgToUI();saveCfg();mdRender();mdAuto()});
+/* ---------- Danh sách model: lấy từ nhà cung cấp, kiểm tra model nào đang dùng được ----------
+   Gemini: liệt kê model (miễn phí), rồi gọi thử 1 lượt rất ngắn cho từng model, xoay vòng qua các key.
+   Model báo "limit: 0" (không có hạn mức miễn phí), 404, 400 không hỗ trợ, 403 bị loại khỏi danh sách.
+   Nhà cung cấp tương thích OpenAI: chỉ liệt kê (gọi thử sẽ tốn tiền). Ưu tiên Google, rồi DeepSeek. */
+const MD_KEY=()=>"dichtruyen:models:"+cfg.prov+":"+(cfg.base.trim()||PRESET[cfg.prov][0]);
+const mdGet=()=>{try{return JSON.parse(localStorage.getItem(MD_KEY())||"null")}catch(e){return null}};
+const MD_SKIP=/embed|aqa|imagen|veo|tts|image|live|audio|robotics|computer-use|learnlm|lyria|whisper|dall-e|moderation|transcribe|realtime|search-preview|babbage|davinci|codex|sora/i;
+function mdRank(id){const x=id.toLowerCase();return /^(models\/)?(gemini|gemma)|^google\//.test(x)?0:/deepseek/.test(x)?1:2}
+function mdVer(id){const m=id.match(/(\d+(?:\.\d+)?)/);return m?+m[1]:0}
+function mdSort(a,b){return mdRank(a.id)-mdRank(b.id)||(/gemma/i.test(a.id)-/gemma/i.test(b.id))||(b.ok===true)-(a.ok===true)||mdVer(b.id)-mdVer(a.id)||(/preview|exp/i.test(a.id)-/preview|exp/i.test(b.id))||(/lite/i.test(a.id)-/lite/i.test(b.id))||a.id.localeCompare(b.id)}
+const MD_GRP=["Google","DeepSeek","Khác"];
+function mdRender(){
+  const d=mdGet(),sel=$("mdSel"),dl=$("mdDl"),cur=cfg.model.trim();sel.innerHTML="";dl.innerHTML="";
+  const list=d&&d.list||[];
+  const o0=document.createElement("option");o0.value="";o0.textContent=list.length?"— chọn model ("+list.length+") —":"Chưa có danh sách, bấm Làm mới";sel.appendChild(o0);
+  MD_GRP.forEach((g,gi)=>{const it=list.filter(x=>mdRank(x.id)===gi);if(!it.length)return;const og=document.createElement("optgroup");og.label=g;
+    it.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.id+(x.note?" · "+x.note:"");og.appendChild(o);const o2=document.createElement("option");o2.value=x.id;dl.appendChild(o2)});sel.appendChild(og)});
+  sel.value=list.some(x=>x.id===cur)?cur:"";
+  $("mdList").textContent=d?("Cập nhật "+new Date(d.at).toLocaleString("vi-VN")+(d.checked?" · đã gọi thử từng model":" · chỉ liệt kê, chưa gọi thử")+(d.drop?" · đã loại "+d.drop+" model không dùng được":"")+"."):"";
+}
+$("mdSel").addEventListener("change",()=>{const v=$("mdSel").value;if(!v)return;cfg.model=v;$("model").value=v;saveCfg();showUse();updateBanner();paintStat()});
+$("model").addEventListener("input",()=>{const d=mdGet();$("mdSel").value=d&&d.list.some(x=>x.id===cfg.model.trim())?cfg.model.trim():""});
+async function mdFetchList(k){
+  const sig=AbortSignal.timeout?AbortSignal.timeout(30000):undefined;
+  if(cfg.prov==="gemini"){
+    let out=[],tok="";
+    do{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"+(tok?"&pageToken="+encodeURIComponent(tok):""),{signal:sig,headers:{"x-goog-api-key":k}});const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);
+      (j.models||[]).forEach(m=>{const id=(m.name||"").replace(/^models\//,"");if(/^(gemini|gemma)/i.test(id)&&(m.supportedGenerationMethods||[]).includes("generateContent")&&!MD_SKIP.test(id))out.push({id,name:m.displayName||id})});tok=j.nextPageToken||""}while(tok);
+    return out;
+  }
+  const base=(cfg.base.trim()||PRESET[cfg.prov][0]).replace(/\/+$/,"");if(!base)throw new Error("Chưa nhập Base URL.");
+  const r=await fetch(base+"/models",{signal:sig,headers:k?{Authorization:"Bearer "+k}:{}});const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);
+  return (j.data||j.models||[]).map(m=>({id:m.id||m.name,free:cfg.prov==="openrouter"&&(/:free$/.test(m.id)||(m.pricing&&+m.pricing.prompt===0&&+m.pricing.completion===0))})).filter(m=>m.id&&!MD_SKIP.test(m.id))
+    .map(m=>({id:m.id,note:m.free?"miễn phí":""}));
+}
+/* Gọi thử 1 lượt rất ngắn. Trả về {keep, ok, note} */
+async function mdTry(k,id){
+  const sig=AbortSignal.timeout?AbortSignal.timeout(40000):undefined;
+  let r,j;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents:[{role:"user",parts:[{text:"Hi"}]}],generationConfig:{maxOutputTokens:8}})});j=await r.json().catch(()=>({}))}
+  catch(e){return {keep:true,ok:null,note:"không phản hồi"}}
+  if(r.ok)return {keep:true,ok:true,note:"dùng được"};
+  const msg=String(j&&j.error&&j.error.message||"");
+  if(r.status===429){if(/limit:\s*0\b/.test(msg))return {keep:false};return {keep:true,ok:null,note:/quota|PerDay|per day/i.test(msg)&&/limit:\s*\d/.test(msg)?"key thử đã hết lượt":"đang quá tải"}}
+  if(r.status>=500)return {keep:true,ok:null,note:"đang quá tải"};
+  if(r.status===401)return {keep:true,ok:null,note:"key lỗi"};
+  if(r.status===400&&!/not (found|supported)|only supports|does not support|unsupported/i.test(msg))return {keep:true,ok:null,note:"chưa thử được"};
+  return {keep:false};
+}
+let mdBusy=false;
+async function mdRefresh(check){
+  if(mdBusy)return;const ks=keys();
+  if(!ks.length&&cfg.prov!=="openrouter"){$("mdList").textContent="Hãy thêm API key trước khi làm mới danh sách.";return}
+  mdBusy=true;const btn=$("mdRef");btn.disabled=true;
+  try{
+    $("mdList").textContent="Đang lấy danh sách model…";
+    let list=null,err=null;for(const k of (ks.length?ks:[""]).slice(0,3)){try{list=await mdFetchList(k);break}catch(e){err=e}}
+    if(!list)throw err||new Error("Không lấy được danh sách.");
+    let drop=0;
+    if(check&&cfg.prov==="gemini"){
+      const now=Date.now(),m0=cfg.model.trim(),pool=ks.filter(k=>!(lockedTo(k,m0)>now));const use=pool.length?pool:ks;let i=0,done=0;const res=[];
+      const work=async()=>{while(i<list.length){const n=i++,x=list[n];const t=await mdTry(use[n%use.length],x.id);done++;$("mdList").textContent=`Đang gọi thử ${done}/${list.length} model…`;if(t.keep)res[n]={id:x.id,ok:t.ok,note:t.note};else drop++}};
+      await Promise.all([work(),work(),work()]);list=res.filter(Boolean);
+    }
+    list.sort(mdSort);
+    localStorage.setItem(MD_KEY(),JSON.stringify({at:Date.now(),checked:!!(check&&cfg.prov==="gemini"),drop,list}));
+    mdRender();logw("i",`Danh sách model ${cfg.prov}: ${list.length} model`+(drop?`, loại ${drop} model không dùng được (không có hạn mức miễn phí hoặc không hỗ trợ)`:"")+".");
+  }catch(e){$("mdList").textContent="Không làm mới được: "+(e.message||e)}
+  finally{mdBusy=false;btn.disabled=false}
+}
+$("mdRef").onclick=()=>mdRefresh(true);
+/* Lần đầu mở (chưa có danh sách): chỉ liệt kê, không gọi thử để khỏi tốn lượt */
+function mdAuto(){if(!mdGet()&&(keys().length||cfg.prov==="openrouter"))mdRefresh(false)}
+mdRender();setTimeout(mdAuto,1500);
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
 $("nFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("nText").value=await f.text();if(!$("nTitle").value)$("nTitle").value=f.name.replace(/\.txt$/i,"");e.target.value="";scanNew()};
