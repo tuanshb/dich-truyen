@@ -443,16 +443,20 @@ function glHits(text,hay){
   if(acC.t!==text){const ws=new Set();for(const e of glDoc(text).entries)for(const x of e.srcs){const v=String(x).trim().toLowerCase();if(v)ws.add(v)}acC.t=text;acC.a=buildAC([...ws])}
   return acFind(acC.a,hay);
 }
+/* Mục chữ Hán ngắn (1-2 chữ) có bản dịch viết thường thường là từ thông dụng (希望 hi vọng): đưa vào lời nhắc sẽ ép model dịch kiểu convert */
+const glNameLike=e=>{if(e.keep)return true;const S=e.srcs.map(x=>String(x).trim());if(!S.some(x=>HAN.test(x)))return true;
+  if(S.some(x=>x.length>=3))return true;return trCands(e).some(w=>w.split(/\s+/).every(x=>/^[\p{Lu}\p{N}]/u.test(x)))};
 function glBlock(text,hay,opts){
   const d=glDoc(text);if(!d.entries.length&&!d.rules.length)return"";
   const lines=[],seen=new Set(),H=glHits(text,hay);
   for(const e of d.entries){
     const hit=e.srcs.some(s=>H.has(String(s).trim().toLowerCase()))||(opts&&opts.tr&&trCands(e).some(c=>hitText(c,hay)));
     if(!hit||seen.has(e.line))continue;
+    if(opts&&opts.names&&!glNameLike(e))continue;
     seen.add(e.line);lines.push(e.line);
   }
   let out="";
-  if(lines.length)out+="Glossary (source = translation; follow it exactly):\n"+lines.slice(0,150).join("\n")+"\n\n";
+  if(lines.length)out+=(opts&&opts.soft?"Glossary of names and terms (source = translation). Use these renderings whenever the source word is used as that name or term. If a source word is used as an ordinary word in this context, translate it naturally instead:\n":"Glossary (source = translation; follow it exactly):\n")+lines.slice(0,150).join("\n")+"\n\n";
   if(d.rules.length)out+="Glossary rules (always apply):\n"+d.rules.join("\n").slice(0,2500)+"\n\n";
   return out;
 }
@@ -1079,6 +1083,8 @@ async function ask(sys,user,sg,mdl,opt={}){
   logw("er","Máy chủ liên tục báo lỗi → dừng.");
   throw new Error("Máy chủ liên tục báo lỗi.");
 }
+/* Cách đưa bảng thuật ngữ vào lời nhắc: names = chỉ tên riêng/thuật ngữ (mặc định), all = cả bảng, none = không gửi (dùng khi dịch thử so sánh) */
+let GLM="names";
 const fixNl=t=>String(t||"").replace(/\\n/g,"\n");
 function charBlock(low){const b=charsBlock(book.chars,low);return b?[b.trim()]:[]}
 async function translateOnce(c,srcOv,depth,strict,mdl){
@@ -1088,10 +1094,10 @@ async function translateOnce(c,srcOv,depth,strict,mdl){
   const sys=["You are a professional literary translator working on fiction.",
     `Translate from ${book.sl&&book.sl!=="Tự nhận diện"?book.sl:"the source language (detect it automatically)"} into ${book.tl}.`,
     "Style guide from the reader:\n"+(st?st.prompt:""),
-    "Rules: keep paragraph structure and line breaks; keep dialogue as dialogue; never summarize, omit or add content; use glossary terms exactly; keep names consistent; follow the character table (if given) for names, gender, pronouns, forms of address and relationships. Never output chapter titles or chapter numbers inside the translation, and never repeat the context passage. Always translate the whole text, never skip the first lines.",
+    "Rules: keep paragraph structure and line breaks; keep dialogue as dialogue; never summarize, omit or add content; use the glossary for names and terms; keep names consistent; write natural, fluent literary prose in the target language, never word-by-word Sino-Vietnamese (convert style) phrasing; follow the character table (if given) for names, gender, pronouns, forms of address and relationships. Never output chapter titles or chapter numbers inside the translation, and never repeat the context passage. Always translate the whole text, never skip the first lines.",
     cfg.extract&&cfg.auto?AUTO_FMT:cfg.extract?"Output format: first the translation only, with no notes. Then on a new line exactly ===TERMS=== followed by a JSON array of NEW proper nouns (character names, places, organizations, techniques, items, titles) found in this passage and missing from the glossary, as [{\"s\":\"source\",\"t\":\"your translation\"}]. Use [] if none.":"Output ONLY the translation, with no notes or commentary."].join("\n")+(cfg.extract&&cfg.sum!==false?"\nSummary line: as the very last line of your answer, write exactly ===SUM=== followed by one short sentence in "+book.tl+" (max 30 words) saying what happens in this passage.":"");
   let user="";
-  user+=charBlock(low).map(x=>x+"\n\n").join("")+glBlock(book.gl,low);
+  user+=charBlock(low).map(x=>x+"\n\n").join("")+(GLM==="none"?"":glBlock(book.gl,low,{soft:true,names:GLM!=="all"}));
   /* Bộ nhớ cốt truyện: tóm tắt một câu của vài đoạn liền trước, giữ mạch xưng hô và quan hệ giữa các đoạn và chương */
   const sm=[];for(let k=c.idx-1;k>=0&&sm.length<4;k--)if(chunks[k].sum)sm.unshift(chunks[k].sum);
   if(sm.length&&cfg.sum!==false)user+="<story_so_far>\nBackground only, never translate or repeat it: "+sm.join(" ").slice(-600)+"\n</story_so_far>\n\n";
@@ -1179,7 +1185,9 @@ async function fixLeftHan(src,tr,tag){
     }catch(e){if(e.name==="AbortError"||e.quota)throw e;logw("wr",`${tag}: chưa sửa được chữ Hán sót (${String(e.message||e).slice(0,80)}).`)}
   }
   tr=L.join("\n");
-  if(HAN.test(tr)&&hvOk()){const n1=hanN(tr);tr=tr.replace(HANS,(x,i,all)=>(i&&/[\p{L}\p{N}]/u.test(all[i-1])?" ":"")+HanViet.name(x)+(/[\p{L}\p{N}]/u.test(all[i+x.length]||"")?" ":""));logw("wr",`${tag}: ${n1} chữ Hán còn lại được phiên âm Hán-Việt tại máy (nên rà lại trong Biên tập).`)}
+  /* Chỉ phiên âm tại máy những cụm giống tên người (2-4 chữ, bắt đầu bằng họ); phần còn lại để nguyên cho Biên tập, tránh giọng convert */
+  if(HAN.test(tr)&&hvOk()){let n1=0;tr=tr.replace(HANS,(x,i,all)=>{if(!/^[\u3400-\u9fff]{2,4}$/.test(x)||!HanViet.surname(x))return x;n1+=x.length;return(i&&/[\p{L}\p{N}]/u.test(all[i-1])?" ":"")+HanViet.name(x)+(/[\p{L}\p{N}]/u.test(all[i+x.length]||"")?" ":"")});
+    if(n1)logw("wr",`${tag}: ${n1} chữ Hán còn lại là tên người, đã phiên âm Hán-Việt tại máy.`);if(HAN.test(tr))logw("wr",`${tag}: còn ${hanN(tr)} chữ Hán chưa sửa được, để lại cho Biên tập.`)}
   return tr;
 }
 /* Mỗi đoạn được thử tối đa 3 lần. Kết quả rỗng hoặc bất thường không bao giờ được lưu như bản dịch */
@@ -1596,6 +1604,26 @@ function qaSection(){
   return sec;
 }
 /* Dịch lại một chương. Chỉ thay bản cũ khi mọi đoạn đều dịch xong */
+/* Dịch thử đoạn đầu của chương bằng 4 cách (model × bảng thuật ngữ) để so văn phong. Không lưu vào bản dịch */
+const fullModel=()=>{const m=cfg.model.trim();return fbList().find(x=>!/lite/i.test(x))||(/-lite/i.test(m)?m.replace(/-lite/i,""):m)};
+async function compareTrial(cs){
+  if(running||!cs||!cs.length)return;
+  if(!keys().length||!cfg.model.trim()){say("Hãy nhập API key và model ở mục Kết nối AI.",1);return}
+  const m1=cfg.model.trim(),m2=fullModel(),c=cs[0];
+  const V=[[m1,"names","bảng chỉ tên riêng"],[m1,"all","cả bảng"],...(m2!==m1?[[m2,"names","bảng chỉ tên riêng"],[m2,"all","cả bảng"]]:[[m1,"none","không gửi bảng"]])];
+  if(!confirm(`Dịch thử đoạn đầu chương "${c.title}" theo ${V.length} cách (${V.length} lượt gọi) để so sánh? Bản dịch hiện có không bị thay.`))return;
+  running=true;abort=new AbortController();lock();renderAll();
+  const box=el("section",{id:"cmp"},el("h2",{textContent:"Dịch thử so sánh · "+c.title}));const old=GLM;
+  try{
+    for(const [m,g,lb] of V){
+      GLM=g;say(`Đang dịch thử: ${m} · ${lb}…`);let t="";
+      try{const r=await translateOnce(c,null,0,false,m);t=autoFix(r.tr)}catch(e){if(e.name==="AbortError")throw e;t="Lỗi: "+(e.message||e)}
+      box.append(el("h3",{textContent:`${m} · ${lb}`}),el("textarea",{value:t,readOnly:true,style:"min-height:220px"}));
+    }
+    say("Đã dịch thử xong, xem bên dưới mục đọc chương.");
+  }catch(e){say("Đã dừng dịch thử.")}
+  finally{GLM=old;running=false;unlock();renderAll();const rd=document.getElementById("reader");(rd||document.body).after(box);box.scrollIntoView({behavior:"smooth"})}
+}
 async function redoChapter(list){
   if(running||!list.length)return;
   if(!keys().length||!cfg.model.trim()){say("Hãy nhập API key và model ở mục Kết nối AI.",1);return}
@@ -1664,8 +1692,10 @@ function randSplit(text,max,recent){
 /* Ghép các đoạn của một chương; đoạn bắt đầu giữa một đoạn văn thì nối liền, không xuống dòng */
 const joinCs=(cs,key)=>cs.reduce((a,c,i)=>a+(i?(c.cont?(key==="src"&&/[　-鿿＀-･]$/.test(a)?"":" "):"\n"):"")+(c[key]||""),"");
 /* Chia lại phần CHƯA dịch theo giới hạn hiện tại. Đoạn đã dịch giữ nguyên */
+/* Model lite giữ văn phong kém ở đoạn dài: giới hạn 3000 chữ mỗi đoạn */
+const liteCap=()=>/lite/i.test(cfg.model||"")&&(Math.round(cfg.max)||3000)>3000;
 async function rechunk(){
-  const max=Math.max(500,Math.round(cfg.max)||3000),tag=max+"/"+LOW;
+  const max=Math.min(liteCap()?3000:1e9,Math.max(500,Math.round(cfg.max)||3000)),tag=max+"/"+LOW;
   const todo=c=>!isTr(c)&&!isSkip(c);
   if(!chunks.some(c=>todo(c)&&c.rm!==tag))return;
   const list=[],recent=[];
@@ -1699,7 +1729,7 @@ async function run(){
   running=true;abort=new AbortController();lock();renderAll();
   OV.n=OV.until=OV.fb=OV.thr=OV.okc=OV.pm=OV.pn=OV.pb=0;G429=[];if(window.HanViet&&!tlCjk())HanViet.load().catch(()=>{});LS.calls=LS.ok=LS.err=LS.retry=LS.bad=0;const t0run=Date.now(),done0=chunks.filter(isTr).length,tk0={i:TK.i,o:TK.o,c:TK.c};logw("i",`Bắt đầu dịch · ${cfg.prov}/${cfg.model.trim()} · ${keys().length} key · còn ${chunks.filter(x=>!isTr(x)&&!isSkip(x)).length} đoạn chưa dịch.`);
   try{
-    if(cfg.rand)await rechunk();
+    if(cfg.rand||liteCap()){if(liteCap())logw("i","Model lite: chia đoạn chưa dịch tối đa 3000 chữ để giữ văn phong.");await rechunk()}
     try{const c=await cleanFlagged();if(c.lines.length||c.kho)logw("ok",`Đã gỡ ${c.lines.length} thuật ngữ gợi ý nhầm khỏi bảng của ${c.books} truyện${c.kho?" và "+c.kho+" mục khỏi kho chung":""} (vd ${c.lines.slice(0,4).map(x=>x.s+"→"+x.t).join(", ")}).`)}catch(e){logw("wr","Không dọn được thuật ngữ gợi ý nhầm: "+e.message)}
     try{await khoSuggest()}catch(e){logw("wr","Không dò được kho thuật ngữ chung: "+e.message)}
     if(cfg.prescan&&cfg.auto&&chunks.some(c=>!isTr(c)&&!isSkip(c)))await preScan();
@@ -1981,7 +2011,8 @@ function renderWs(){
   chs.forEach((c,i)=>cs.append(el("option",{value:i,selected:i===curCh,textContent:(c.cs.every(isTr)?"✓ ":"")+(i+1)+". "+c.title})));
   const rd=el("section",{id:"reader"},el("div",{cls:"row",style:"align-items:center;margin-bottom:10px"},cs,
     el("button",{textContent:"Song ngữ",on:{click:()=>document.body.classList.toggle("bi")}}),
-    el("button",{textContent:"Dịch lại chương này",disabled:running||!chs[curCh]||!chs[curCh].cs.every(c=>isTr(c)&&!isSkip(c)),on:{click:()=>redoChapter(chs[curCh].cs)}})));
+    el("button",{textContent:"Dịch lại chương này",disabled:running||!chs[curCh]||!chs[curCh].cs.every(c=>isTr(c)&&!isSkip(c)),on:{click:()=>redoChapter(chs[curCh].cs)}}),
+    el("button",{textContent:"Dịch thử so sánh",title:"Dịch đoạn đầu chương theo nhiều cách (model, bảng thuật ngữ) để so văn phong, không lưu",disabled:running||!chs[curCh],on:{click:()=>compareTrial(chs[curCh].cs)}})));
   const cur=chs[curCh];
   if(cur&&!running&&cur.cs.every(c=>isTr(c)&&!isSkip(c))){const q=qaChapter(cur,curCh+1,qaRho());rd.append(el("pre",{cls:"nt",textContent:`Đối chiếu: ${QA_LV[q.level]} · độ dài ${q.pct}% · câu ${q.sa}→${q.sb}`+[...q.bad,...q.warn].map(x=>"\n• "+x).join("")}))}
   (chs[curCh]?chs[curCh].cs:[]).forEach(c=>rd.append(el("div",{cls:"sr",textContent:c.src}),el("p",{cls:"tr",textContent:c.tr||"(chưa dịch)"})));
