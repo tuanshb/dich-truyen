@@ -619,13 +619,30 @@ const khoSave=()=>{try{localStorage.setItem(KHO_LS,JSON.stringify(kho))}catch(e)
 const bTag=b=>String((b&&b.id)||"").slice(-10);
 const cjkBook=()=>!!book&&(/trung|chinese|中文/i.test(book.sl||"")||chunks.slice(0,6).some(c=>(String(c.src).match(/[\u3400-\u9fff]/g)||[]).length/Math.max(1,String(c.src).length)>.3));
 const khoLen=()=>Object.keys(kho.e).length;
+/* Ngôn ngữ nguồn của truyện đang mở: zh dùng khoá là chính chữ Hán (như cũ), ngôn ngữ khác dùng khoá "en:Tên" */
+function srcLang(){
+  if(!book)return"";const sl=String(book.sl||"");
+  for(const [re,c] of [[/trung|chinese|中文/i,"zh"],[/anh|english/i,"en"],[/nhật|japan/i,"ja"],[/hàn|korea/i,"ko"],[/nga|russian/i,"ru"],[/pháp|french/i,"fr"],[/đức|german/i,"de"],[/tây ban nha|spanish/i,"es"]])if(re.test(sl))return c;
+  const t=chunks.slice(0,6).map(c=>String(c.src)).join("").slice(0,20000),r=x=>(t.match(x)||[]).length/Math.max(1,t.length);
+  return r(/[\u3040-\u30ff]/g)>.05?"ja":r(/[\uac00-\ud7af]/g)>.2?"ko":r(/[\u3400-\u9fff]/g)>.3?"zh":r(/[\u0400-\u04ff]/g)>.3?"ru":r(/[A-Za-z]/g)>.4?"en":"";
+}
+/* Tên riêng chữ Latin/Kirin: mỗi từ viết hoa (cho phép of/the/de/von… ở giữa) */
+const LAT_NAME=/^[\p{Lu}][\p{L}\p{M}'’.-]*(?:\s+(?:(?:of|the|de|du|la|le|von|van|der|di|da|al|bin|el)\s+)?[\p{Lu}][\p{L}\p{M}'’.-]*){0,4}$/u;
+function khoKeyOf(S,lang){
+  S=String(S).trim();if(!S)return"";
+  if(lang==="zh")return KHO_RE.test(S)?S:"";
+  if(lang==="ja"||lang==="ko")return /^[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af・·ー]{2,12}$/.test(S)?lang+":"+S:"";
+  return S.length<=50&&LAT_NAME.test(S)?(lang||"x")+":"+S:"";
+}
+let EN_VI=null;
+async function loadEnVi(){if(EN_VI)return EN_VI;try{const r=await fetch("thuatngu/en-vi.json");EN_VI=r.ok?((await r.json()).n||{}):{}}catch(e){EN_VI={}}return EN_VI}
 /* Ghi các mục của bảng thuật ngữ truyện đang mở vào kho (chỉ mục có nguồn là chữ Hán, bản dịch không còn chữ Hán) */
 function khoLearn(){
-  if(!book||tlCjk()||!cjkBook())return 0;
+  const lang=srcLang();if(!book||!lang||tlCjk())return 0;
   const tag=bTag(book);let n=0;
   for(const [s0,t0] of parseGl(book.gl)){
-    const S=String(s0).trim();let T=String(t0).trim();
-    if(!KHO_RE.test(S)||!T||HAN.test(T)||T.length>60||isFlag(S,T)||kho.d[S+"|"+T])continue;
+    const S=khoKeyOf(s0,lang);let T=String(t0).trim();
+    if(!S||!T||HAN.test(T)||T.length>60||(lang!=="zh"&&T.toLowerCase()===String(s0).trim().toLowerCase())||(lang==="zh"&&isFlag(S,T))||kho.d[S+"|"+T])continue;
     const e=kho.e[S]||(kho.e[S]={});T=Object.keys(e).find(k=>k.toLowerCase()===T.toLowerCase())||T; // Đấu khí / đấu khí là một
     for(const k in e)if(k!==T){const i=e[k].indexOf(tag);if(i>=0){e[k].splice(i,1);n++;if(!e[k].length)delete e[k]}}
     const L=e[T]||(e[T]=[]);if(!L.includes(tag)){L.push(tag);n++}
@@ -680,8 +697,39 @@ function khoSubHan(tr){
   });
 }
 /* Trước khi dịch truyện tiếng Trung: dò kho chung và bảng tên riêng ngay trên máy, thêm sẵn thuật ngữ để đỡ lượt gọi quét */
+/* Truyện không phải tiếng Trung: gom cụm viết hoa (Latin) hoặc dò thẳng các khoá đã có trong kho cho tiếng Nhật/Hàn */
+async function khoSuggestOther(lang){
+  const raw=chunks.filter(c=>!isTr(c)&&!isSkip(c)).map(c=>c.src).join("\n");if(!raw)return;
+  const ev=lang==="en"?await loadEnVi():{},pre=lang+":";
+  const have=new Set([...parseGl(book.gl).map(x=>String(x[0]).toLowerCase()),...book.pending.map(x=>x.s.toLowerCase())]);
+  const seen=new Set(book.khoSeen||[]),cnt=new Map(),bump=w=>cnt.set(w,(cnt.get(w)||0)+1);
+  if(lang==="ja"||lang==="ko"){
+    for(const k in kho.e){if(!k.startsWith(pre))continue;const w=k.slice(pre.length);let i=-1,f=0;while((i=raw.indexOf(w,i+1))>=0&&f<50)f++;if(f)cnt.set(w,f)}
+  }else{
+    const re=/[\p{Lu}][\p{L}\p{M}'’-]*(?:\s+(?:(?:of|the|de|du|la|le|von|van|der|di|da|al|bin|el)\s+)?[\p{Lu}][\p{L}\p{M}'’-]*){0,4}/gu;
+    for(const m of raw.matchAll(re)){
+      const W=m[0].split(/\s+/);
+      for(let L=W.length;L>=1;L--){const w=W.slice(0,L).join(" ");if(kho.e[pre+w]||ev[w]){bump(w);break}}
+    }
+  }
+  const add=[],pend=[];
+  for(const [w,f] of cnt){
+    if(have.has(w.toLowerCase())||seen.has(pre+w))continue;
+    const b=khoBest(pre+w);
+    if(b&&b.n>=2)add.push({s:w,t:b.t,f});
+    else if(b)pend.push({s:w,t:b.t,f:f+1000});
+    else if(ev[w]&&f>=2)pend.push({s:w,t:ev[w],f});
+  }
+  pend.sort((a,b)=>b.f-a.f);const pp=pend.slice(0,80);
+  for(const x of add)book.gl=appendGlossary(book.gl,x.s,x.t);
+  for(const x of pp)book.pending.push({s:x.s,t:x.t});
+  book.khoSeen=[...seen,...add.map(x=>pre+x.s),...pp.map(x=>pre+x.s)].slice(-5000);
+  if(add.length||pp.length){await put("books",book);renderWs();logw("ok",`Kho thuật ngữ chung (${lang}): thêm ${add.length} mục vào bảng thuật ngữ${pp.length?", "+pp.length+" mục vào Thuật ngữ đề xuất để duyệt":""}.`)}
+}
 async function khoSuggest(){
-  if(!book||tlCjk()||!cjkBook()||!window.HanViet)return;
+  if(!book||tlCjk())return;
+  const lang=srcLang();if(lang&&lang!=="zh"){await khoSuggestOther(lang);return}
+  if(!cjkBook()||!window.HanViet)return;
   await loadFlag();
   await Promise.all([HanViet.loadTerms(),HanViet.loadNames()].map(p=>p.catch(()=>{})));
   const raw=chunks.filter(c=>!isTr(c)&&!isSkip(c)).map(c=>c.src).join("\n");if(!raw)return;
@@ -720,7 +768,7 @@ async function khoSync(){
   for(const S in kho.e)for(const T in kho.e[S]){const r=(R[S]&&R[S][T])||[];if(kho.e[S][T].some(x=>!r.includes(x)))outN++}
   for(const S in kho.e){for(const T in kho.e[S])if(dead(S,T))delete kho.e[S][T];if(!Object.keys(kho.e[S]).length)delete kho.e[S]}
   kho.at=Date.now();khoSave();
-  if(outN&&canW)await ghPut(KHO_PATH,{v:1,note:"Kho thuật ngữ chung của ứng dụng dịch truyện: chữ Hán → bản dịch → các truyện đã dùng; d = các cặp đã xoá",updated:new Date().toISOString().slice(0,10),e:kho.e,d:kho.d},rem&&rem.sha,`kho thuật ngữ: cập nhật ${outN} mục`);
+  if(outN&&canW)await ghPut(KHO_PATH,{v:1,note:"Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",updated:new Date().toISOString().slice(0,10),e:kho.e,d:kho.d},rem&&rem.sha,`kho thuật ngữ: cập nhật ${outN} mục`);
   return{inN,outN:canW?outN:0,pendingOut:canW?0:outN};
 }
 async function khoAfterRun(){
@@ -760,8 +808,8 @@ function hvBox(){
   const inp=el("input",{placeholder:"Gõ chữ Hán để tra âm Hán-Việt","aria-label":"Tra âm Hán-Việt",on:{input:async e=>{const v=e.target.value.trim();if(!v){out.textContent="";return}try{await HanViet.load();await Promise.all([HanViet.loadTerms(),HanViet.loadNames()].map(p=>p.catch(()=>{})));
     const b=khoBest(v),tm=HanViet.term(v),id=HanViet.idiom(v),nm=HanViet.hasName(v)?HanViet.nameOf(v):"";
     out.textContent="Âm Hán-Việt: "+HanViet.name(v)+(b?` · Kho chung: ${b.t} (${b.n} truyện)`:"")+(tm?" · Tên riêng: "+tm:"")+(nm?" · Bộ Names: "+nm:"")+(id?" · Thành ngữ: "+id:"")}catch(x){out.textContent=x.message}}}});
-  const ks=el("p",{cls:"hint",textContent:`Kho thuật ngữ chung: ${khoLen()} mục${kho.at?", đồng bộ lần cuối "+gio(kho.at):""}. Tự ghi sau mỗi lượt dịch truyện tiếng Trung.`});
-  return el("details",{},el("summary",{textContent:"Hán-Việt (không tốn lượt gọi)"}),inp,
+  const ks=el("p",{cls:"hint",textContent:`Kho thuật ngữ chung: ${khoLen()} mục${kho.at?", đồng bộ lần cuối "+gio(kho.at):""}. Tự ghi tên riêng sau mỗi lượt dịch (tiếng Trung, Anh, Nhật, Hàn…).`});
+  return el("details",{},el("summary",{textContent:"Hán-Việt và kho thuật ngữ chung (không tốn lượt gọi)"}),inp,
     el("div",{cls:"row",style:"margin-top:6px"},el("button",{textContent:"Gợi ý tên nhân vật theo âm Hán-Việt",disabled:running,on:{click:()=>suggestNames(out)}}),
       el("button",{textContent:"Lấy gợi ý từ kho chung",disabled:running,on:{click:async()=>{out.textContent="Đang dò kho chung…";book.khoSeen=[];await khoSuggest();out.textContent="Xong. Xem mục Thuật ngữ đề xuất và bảng thuật ngữ.";}}}),
       el("button",{textContent:"Dọn thuật ngữ gợi ý nhầm",disabled:running,on:{click:async()=>{out.textContent="Đang dọn…";try{const c=await cleanFlagged();let r={outN:0};try{r=await khoSync()}catch(e){}renderWs();out.textContent=c.lines.length||c.kho?`Đã gỡ ${c.lines.length} mục khỏi bảng thuật ngữ của ${c.books} truyện, ${c.kho} mục khỏi kho chung${r.outN?", đã cập nhật GitHub":""}: ${c.lines.slice(0,12).map(x=>x.s+"→"+x.t).join(", ")}${c.lines.length>12?"…":""}`:"Không còn mục gợi ý nhầm nào."}catch(e){out.textContent="Lỗi: "+(e.message||e)}}}}),
