@@ -3347,7 +3347,15 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   cfgToUI();renderStyles();renderAll();renderEdLib();renderEd();updateBanner();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+/* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
+const APP_VER="17",APP_DATE="18/12/2026 17:01";
+addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
+  f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
+function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="app-update")showUpdate()});
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{}));
+}
 </script>
 <script>
 (function(){
@@ -3445,5 +3453,7 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventLi
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();
 </script>
+<footer id="appVer" style="text-align:center;font-size:12px;opacity:.65;padding:16px 8px 24px"></footer>
+<div id="appUpd" hidden role="status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#1f6feb;color:#fff;padding:10px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;justify-content:space-between"><span>Đã có phiên bản mới của ứng dụng.</span><button onclick="location.reload()" style="flex:0;white-space:nowrap">Tải lại</button></div>
 </body>
 </html>

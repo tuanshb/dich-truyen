@@ -2,7 +2,7 @@
 // - Trang và dữ liệu: ưu tiên mạng (để bản mới hiện ngay), nhưng quá 3 giây thì mở bản đã lưu cho nhanh.
 // - Ảnh bìa (data/covers/): có trong bộ nhớ thì dùng luôn, không hỏi mạng (tên ảnh có ?v=<hash> nên bìa đổi sẽ tự tải lại).
 // Các lệnh gọi API và proxy là cross-origin nên không bao giờ bị cache ở đây.
-const CACHE = "dich-truyen-v16";
+const CACHE = "dich-truyen-v17";
 const COVERS = "covers-v1";
 const FONTS = "fonts-v1";
 const MAX_COVERS = 500;
@@ -44,13 +44,30 @@ async function fontFirst(req) { // phông chữ ít thay đổi: có trong bộ 
   try { const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; } catch (e) { return Response.error(); }
 }
 
+// Báo cho trang biết khi bản vừa tải từ mạng khác bản đã lưu (trang đang hiện bản cũ vì mạng chậm).
+const tagOf = (r) => r && (r.headers.get("etag") || r.headers.get("last-modified") || "");
+async function tellNew(req, res) {
+  const old = await caches.match(req);
+  if (old && tagOf(old) && tagOf(res) && tagOf(old) !== tagOf(res)) {
+    const cs = await self.clients.matchAll({ includeUncontrolled: true });
+    cs.forEach((c) => c.postMessage({ type: "app-update", url: req.url }));
+  }
+}
+
 function netFirst(req) {
+  let usedCache = false;
   const net = fetch(req, { cache: "no-cache" }).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    if (res.ok) {
+      const copy = res.clone();
+      (usedCache && req.mode === "navigate" ? tellNew(req, res) : Promise.resolve()).catch(() => {})
+        .then(() => caches.open(CACHE)).then((c) => c.put(req, copy));
+    }
     return res;
   });
   net.catch(() => {}); // tránh báo lỗi khi mạng hỏng sau khi đã trả bản đã lưu
-  const slow = new Promise((ok) => setTimeout(() => ok(null), 3000)).then(() => caches.match(req));
+  // Trang chính (điều hướng) chờ mạng lâu hơn để ít khi mở nhầm bản cũ; quá hạn thì mở bản đã lưu và báo khi bản mới về
+  const wait = req.mode === "navigate" ? 6000 : 3000;
+  const slow = new Promise((ok) => setTimeout(() => ok(null), wait)).then(() => caches.match(req)).then((hit) => { if (hit) usedCache = true; return hit; });
   return Promise.race([net, slow])
     .then((r) => r || net)
     .catch(() => caches.match(req).then((hit) => hit || caches.match("./")));
