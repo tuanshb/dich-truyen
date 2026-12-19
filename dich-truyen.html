@@ -65,6 +65,7 @@ body.bi .sr{display:block}
 #tabBt{max-width:1600px;margin:8px auto 0;padding:0 12px 12px}
 .btsw{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
 .btsw button{padding:4px 10px}
+#tabBt.full #btFrame{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:1000;border:0;border-radius:0}
 #btFrame{display:block;width:100%;height:calc(100dvh - 150px - var(--bh,0px));min-height:420px;border:1px solid var(--line);border-radius:8px;background:#1b1c1f}
 #scFrame{display:block;width:100%;height:calc(100dvh - 140px - var(--bh,0px));min-height:480px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .it .sm{padding:8px 9px;font-size:13px}.it .sm.d{color:var(--err)}
@@ -144,7 +145,7 @@ body.bi .sr{display:block}
 <div id="ws"><section><p class="hint">Chọn một truyện trong thư viện hoặc thêm truyện mới.</p></section></div>
 </main>
 <div id="tabSc" hidden><iframe id="scFrame" title="Cào truyện"></iframe></div>
-<div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write"></iframe></div>
+<div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở ở tab riêng ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
 <main id="tabEd" hidden>
 <div class="btsw" style="grid-column:1/-1;margin:0"><button id="btNew" type="button">← Về trình soạn thảo mới</button><span class="hint">Biên tập AI cũ còn giữ tạm cho đến khi trình mới làm xong.</span></div>
 <aside>
@@ -3327,6 +3328,7 @@ function showTab(n){
   if(n==="sc"&&!$("scFrame").getAttribute("src"))$("scFrame").setAttribute("src","cao-truyen.html");
   try{localStorage.setItem("dichtruyen:tab",n)}catch(e){}
 }
+window.bientapFull=on=>{$("tabBt").classList.toggle("full",!!on);document.documentElement.style.overflow=on?"hidden":"";return !!on};
 function showOldEd(){showTab("ed")} /* chỉ gọi khi đang ở chế độ Biên tập AI cũ */
 $("btOld").onclick=()=>{try{localStorage.setItem("dichtruyen:edold","1")}catch(e){}showTab("ed")};$("btNew").onclick=()=>{try{localStorage.removeItem("dichtruyen:edold")}catch(e){}showTab("ed")};
 $("mt1").onclick=()=>showTab("tr");$("mt2").onclick=()=>showTab("sc");$("mt3").onclick=()=>showTab("ed");
@@ -3372,7 +3374,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="20",APP_DATE="19/12/2026 15:03";
+const APP_VER="21",APP_DATE="19/12/2026 15:07";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}

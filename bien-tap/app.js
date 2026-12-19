@@ -6,6 +6,7 @@ import { openFind, replaceAllWith, savedList, hooks as findHooks } from "./searc
 import { createEditor, countText } from "./editor.js";
 import { pickFile, readFile, saveFile, canWriteBack } from "./file.js";
 import * as store from "./store.js";
+import * as bm from "./bookmarks.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const PREF_KEY = "bientap:prefs", SESS_KEY = "bientap:session";
@@ -24,6 +25,20 @@ const fmt = (n) => n.toLocaleString("vi-VN");
 const hhmm = (t) => new Date(t).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 const kchars = (n) => (n < 1000 ? fmt(n) + " ký tự" : fmt(Math.round(n / 1000)) + " nghìn ký tự");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ---------- Bookmark: lưu theo tài liệu (tên file, hoặc truyện) trong localStorage ---------- */
+const BM_KEY = "bientap:bookmarks";
+const bmAll = () => { const j = safeJSON(localStorage.getItem(BM_KEY)); return j.schemaVersion === 1 ? j.data || {} : {}; };
+const bmKeyOf = (p) => (p.kind === "file" ? "f:" + p.name.toLowerCase() : p.kind === "book" ? "b:" + p.bookId + ":" + p.name : p.docId ? "d:" + p.docId : "");
+function bmSave(p) {
+  const k = bmKeyOf(p); if (!k) return;
+  const all = bmAll(), list = [...bm.serialize(p.ed.view.state), ...(p.orphans || [])];
+  if (list.length) all[k] = list; else delete all[k];
+  try { localStorage.setItem(BM_KEY, JSON.stringify({ schemaVersion: 1, data: all })); } catch (e) { /* đầy */ }
+}
+function bmRestore(p) { const k = bmKeyOf(p); p.orphans = k ? bm.restore(p.ed.view, bmAll()[k]) : []; if (p.orphans.length) toast(`${p.orphans.length} bookmark không khớp được dòng nào (file đã đổi). Xem trong danh sách bookmark.`, 5000); }
+bm.hooks.toast = (m) => toast(m);
+bm.hooks.onChange = (view) => { const p = panes.find((q) => q.ed.view === view); if (!p) return; clearTimeout(p.bmT); p.bmT = setTimeout(() => bmSave(p), 700); };
 
 /* ---------- Panel ---------- */
 const blankMeta = () => ({ docId: null, name: "", kind: "blank", handle: null, enc: "UTF-8", eol: "LF", mixed: false, dirty: false, light: false, fileMtime: 0, bookId: null });
@@ -65,6 +80,7 @@ function paintHeader(p) {
   fn.title = p.name ? p.name + (p.kind === "book" ? " (từ tab Dịch truyện)" : p.handle ? "" : " (lưu bằng cách tải về)") : "";
   $(".dirty", p.el).hidden = !p.dirty;
   $(".lk", p.el).hidden = !p.ed.readOnly;
+  $(".cls", p.el).hidden = !p.docId && !p.name;
 }
 
 /* ---------- Đếm từ: chạy chậm sau khi ngừng gõ; tắt ở chế độ nhẹ ---------- */
@@ -113,7 +129,7 @@ async function openDoc(p, { text, name, kind, handle = null, enc = "UTF-8", eol 
   p.ed.load(text);
   p.ed.setWrap(p.light ? false : prefs.wrap);
   Object.assign(p, { docId: store.newId(), name, kind, handle, enc, eol, mixed, fileMtime, bookId, dirty: false, counts: null });
-  clearTimeout(p.draftT); p.draftT = 0; hideRecover(p);
+  clearTimeout(p.draftT); p.draftT = 0; hideRecover(p); bmRestore(p);
   paintHeader(p); scheduleCount(p); setActive(p); paintStatus(); scheduleSession();
   try {
     await store.putDoc(metaOf(p, { text, savedAt: Date.now(), draftAt: 0 }));
@@ -188,7 +204,7 @@ function showRecover(p, at) {
     if (b.dataset.rec === "drop") {
       const last = (await store.listBaks(p.docId))[0];
       const text = last ? await store.getBakText(last.id) : "";
-      p.ed.load(text ?? ""); p.dirty = false; clearTimeout(p.draftT); p.draftT = 0;
+      p.ed.load(text ?? ""); p.dirty = false; clearTimeout(p.draftT); p.draftT = 0; bmRestore(p);
       paintHeader(p); scheduleCount(p); paintStatus();
       await store.putDoc(metaOf(p, { text: text ?? "", savedAt: Date.now(), draftAt: 0 }));
       toast(last ? `Đã quay về bản "${last.label}" lúc ${hhmm(last.at)}` : "Đã bỏ nháp");
@@ -218,7 +234,7 @@ function applyDoc(p, d) {
   p.ed.load(d.text || "");
   p.ed.setWrap(p.light ? false : prefs.wrap);
   Object.assign(p, { docId: d.id, name: d.name, kind: d.kind, handle: d.handle || null, enc: d.enc, eol: d.eol, mixed: !!d.mixed, dirty: !!d.dirty, fileMtime: d.fileMtime || 0, bookId: d.bookId || null, counts: null });
-  clearTimeout(p.draftT); p.draftT = 0;
+  clearTimeout(p.draftT); p.draftT = 0; bmRestore(p);
 }
 async function restoreSession() {
   const s = safeJSON(localStorage.getItem(SESS_KEY));
@@ -259,7 +275,7 @@ async function checkExternal() {
       if (confirm(msg)) {
         if (p.dirty) await store.addBak(p.docId, p.ed.view.state.doc.toString(), "Trước khi tải lại");
         const r = await readFile(f);
-        p.ed.load(r.text); Object.assign(p, { enc: r.enc, eol: r.eol, mixed: r.mixed, dirty: false });
+        p.ed.load(r.text); Object.assign(p, { enc: r.enc, eol: r.eol, mixed: r.mixed, dirty: false }); bmRestore(p);
         clearTimeout(p.draftT); p.draftT = 0;
         await store.putDoc(metaOf(p, { text: r.text, savedAt: Date.now(), draftAt: 0 }));
         paintHeader(p); scheduleCount(p); paintStatus(); toast("Đã tải lại " + p.name);
@@ -310,6 +326,35 @@ async function showBaks() {
     },
   })), "Chưa có bản sao lưu.");
 }
+
+/* ---------- Danh sách bookmark (§6.5) ---------- */
+function showBookmarks() {
+  const p = active, v = p.ed.view, list = bm.listOf(v.state);
+  const rows = list.map((b) => ({
+    html: `<div class="li-main" data-a="go" role="button" tabindex="0"><b>${b.kind === "ai" ? "⏸ " : ""}Dòng ${fmt(b.line)}${b.label ? " · " + esc(b.label) : ""}</b><span class="hint">${esc(b.text.slice(0, 90)) || "(dòng trống)"}</span></div>${b.kind ? "" : `<button data-a="l">Nhãn</button><button data-a="x" title="Bỏ bookmark">✕</button>`}`,
+    on: {
+      go: () => { listDlg.close(); bm.goto(v, b.pos); },
+      l: () => { const t = prompt("Nhãn cho bookmark dòng " + b.line + ":", b.label || ""); if (t != null) { bm.setLabel(v, b.pos, t.trim()); showBookmarks(); } },
+      x: () => { bm.removeBookmark(v, b.pos); showBookmarks(); },
+    },
+  }));
+  (p.orphans || []).forEach((o, i) => rows.push({
+    html: `<div class="li-main"><b>Mồ côi · dòng cũ ${fmt(o.line)}${o.label ? " · " + esc(o.label) : ""}</b><span class="hint">Không còn dòng nào khớp nội dung đã đánh dấu</span></div><button data-a="x">Xoá</button>`,
+    on: { x: () => { p.orphans.splice(i, 1); bmSave(p); showBookmarks(); } },
+  }));
+  showList(`Bookmark · panel ${p.n}${p.name ? " · " + p.name : ""}`, rows, "Chưa có bookmark. Bấm vào cột bên phải số dòng hoặc Ctrl+F2 để đánh dấu; F2 / Shift+F2 để nhảy.");
+  if (list.length) {
+    const tools = document.createElement("li"); tools.className = "li-tools";
+    tools.innerHTML = `<button type="button" data-a="clr">Bỏ tất cả bookmark</button>`;
+    tools.addEventListener("click", () => { if (confirm("Bỏ tất cả bookmark của tài liệu này?")) { bm.restore(v, []); p.orphans = []; bmSave(p); showBookmarks(); } });
+    $("#listBody").appendChild(tools);
+  }
+}
+findHooks.markAll = (view, m) => {
+  const pos = []; for (let i = 0; i < m.n && pos.length < 5000; i++) pos.push(m.pos[i * 2]);
+  const n = bm.addBookmarks(view, pos);
+  toast(m.n ? `Đã thêm ${fmt(n)} bookmark từ ${fmt(m.n)} kết quả${m.done ? "" : " (đang đếm, mới lấy phần đã đếm)"}.` : "Không có kết quả nào.");
+};
 
 /* ---------- Danh sách thay thế đã lưu (§6.3) ---------- */
 findHooks.toast = (m) => toast(m);
@@ -452,7 +497,7 @@ const CMD = {
   lock: () => { const p = active; p.ed.setReadOnly(!p.ed.readOnly); $("[data-cmd=lock]").setAttribute("aria-checked", String(p.ed.readOnly)); paintHeader(p); paintStatus(); scheduleSession(); },
   zoomIn: () => zoom(1), zoomOut: () => zoom(-1), zoomReset: () => zoom(0),
   theme: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; applyLook(); savePrefs(); },
-  recent: showRecent, baks: showBaks,
+  recent: showRecent, baks: showBaks, bookmarks: showBookmarks, full: () => toggleFull(),
   newDoc: async () => { const p = active; if (!confirmDiscard(p)) return; await openDoc(p, { text: "", name: "", kind: "blank" }); p.ed.view.focus(); },
 };
 document.addEventListener("click", (e) => {
@@ -489,6 +534,43 @@ panes.forEach((p) => {
     await loadInto(p, f, handle);
   });
 });
+
+/* ---------- Đóng file ở một panel (nút ✕ cuối tên file) ---------- */
+async function closeDoc(p) {
+  if (p.dirty && !confirm(`Đóng "${p.name || "tài liệu"}" khi còn thay đổi chưa lưu? Bản nháp vẫn giữ trong "Tài liệu gần đây".`)) return;
+  if (p.draftT) await writeDraft(p);
+  if (p.bmT) { clearTimeout(p.bmT); bmSave(p); }
+  p.ed.load(""); p.ed.setWrap(prefs.wrap);
+  Object.assign(p, blankMeta(), { counts: null, orphans: [] });
+  hideRecover(p); paintHeader(p); scheduleCount(p); paintStatus(); scheduleSession();
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-close]"); if (b) { e.stopPropagation(); closeDoc(panes[+b.dataset.close - 1]); } }, true);
+
+/* ---------- Toàn màn hình ----------
+   Trong tab Biên tập (iframe): nhờ trang chính phóng khung lên phủ cả màn hình (chạy được cả trên iPhone).
+   Mở ở trang riêng: dùng Fullscreen API; luôn có nút ↩ để về ứng dụng. */
+const inFrame = window.parent !== window;
+const fullBtn = $("[data-cmd=full]");
+let pseudoFull = false;
+function paintFull() {
+  const on = inFrame ? pseudoFull : !!document.fullscreenElement;
+  fullBtn.setAttribute("aria-pressed", String(on));
+  fullBtn.title = on ? "Thoát toàn màn hình (Esc)" : "Toàn màn hình";
+  fullBtn.setAttribute("aria-label", fullBtn.title);
+}
+async function toggleFull() {
+  if (inFrame) {
+    try { pseudoFull = window.parent.bientapFull ? window.parent.bientapFull(!pseudoFull) : false; } catch (e) { pseudoFull = false; }
+  } else if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen().catch(() => toast("Trình duyệt này không hỗ trợ toàn màn hình."));
+  else toast("Trình duyệt này không hỗ trợ toàn màn hình.");
+  paintFull();
+}
+document.addEventListener("fullscreenchange", paintFull);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && inFrame && pseudoFull && !document.querySelector("dialog[open]") && !e.target.closest?.(".fr")) toggleFull(); });
+if (!inFrame) $(".home").hidden = false;
+if (!inFrame && !document.documentElement.requestFullscreen) fullBtn.hidden = true;
+paintFull();
 
 /* ---------- Khởi động ---------- */
 applyLook(); applySplit();

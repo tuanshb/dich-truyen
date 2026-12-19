@@ -6,6 +6,7 @@ import {
   defaultKeymap, history, historyKeymap, selectNextOccurrence,
 } from "./vendor/codemirror.js";
 import { searchExtension, searchKeys } from "./search.js";
+import { bookmarkExtension, bookmarkKeys } from "./bookmarks.js";
 
 // Chữ tiếng Việt cho các thành phần có sẵn của CodeMirror (thanh tìm kiếm…)
 const VI = {
@@ -24,8 +25,8 @@ export function createEditor(host, { onUpdate, onFocus, keys = [] }) {
     history(), drawSelection(), dropCursor(),
     
     EditorState.phrases.of(VI),
-    searchExtension,
-    Prec.highest(keymap.of([...keys, ...searchKeys])),
+    searchExtension, bookmarkExtension,
+    Prec.highest(keymap.of([...keys, ...searchKeys, ...bookmarkKeys])),
     keymap.of([...defaultKeymap, ...historyKeymap, { key: "Mod-d", run: selectNextOccurrence, preventDefault: true }]),
     wrapC.of(wrap ? EditorView.lineWrapping : []),
     roC.of([EditorState.readOnly.of(ro), EditorView.editable.of(!ro)]),

@@ -98,3 +98,17 @@ dialog.list{width:min(560px,94vw)}
 .fr.with-rep .fr-rep{display:flex}
 .cm-searchRange{background:rgba(59,130,246,.08)}
 .li-tools{flex-wrap:wrap;border-bottom:0!important}
+/* Giai đoạn 4: bookmark */
+.cm-bm-gutter{cursor:pointer}
+.cm-bm-gutter .cm-gutterElement{width:14px;display:flex;align-items:flex-start;justify-content:center;padding-top:.55em}
+.bm-dot{display:block;width:8px;height:8px;border-radius:50%;background:var(--bm);box-shadow:0 0 0 2px rgba(59,130,246,.25)}
+.bm-ai{width:auto;height:auto;background:transparent;box-shadow:none;color:#a855f7;font-size:11px;line-height:1}
+.li-main[role=button]{cursor:pointer}
+/* Nút đóng file, toàn màn hình, về ứng dụng */
+.cls{margin-left:auto;flex:none;width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--mut);cursor:pointer;font-size:13px}
+.cls:hover,.cls:focus-visible{background:#ef4444;color:#fff;outline:none}
+.tb .home{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:8px;color:inherit}
+.tb .home:hover{background:var(--line)}
+.tb [data-cmd=full] .fs-off,.tb [data-cmd=full][aria-pressed=true] .fs-on{display:none}
+.tb [data-cmd=full][aria-pressed=true] .fs-off{display:inline}
+.cls[hidden],.tb .home[hidden],.tb button[hidden]{display:none}
