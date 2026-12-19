@@ -53,7 +53,7 @@ button{font:inherit;color:inherit}
 .cm-cursor{border-left-color:var(--fg)!important;border-left-width:2px!important}
 .cm-selectionBackground,.cm-focused .cm-selectionBackground,::selection{background:var(--sel)!important}
 .cm-panels{background:var(--hd)!important;color:var(--fg)!important;border-color:var(--line)!important}
-.cm-panels input,.cm-panels button{font:inherit;color:var(--fg);background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.cm-panels .cm-search input,.cm-panels .cm-search button{font:inherit;color:var(--fg);background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
 .cm-searchMatch{background:rgba(250,204,21,.28)!important;outline:1px solid rgba(250,204,21,.5)}
 .cm-searchMatch-selected{background:rgba(249,115,22,.55)!important}
 /* Thanh trạng thái */
@@ -83,3 +83,18 @@ dialog.list{width:min(560px,94vw)}
 .li-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .li-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 #listBody button{padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--hd);cursor:pointer;flex:none}
+/* Giai đoạn 3: thanh tìm & thay */
+.fr{display:flex;flex-direction:column;gap:5px;padding:6px 8px;background:var(--hd);border-bottom:1px solid var(--line);font-size:13px}
+.fr-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.fr-in{flex:1;min-width:120px;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--pane);color:var(--fg)}
+.fr-in:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.fr.bad [name=search]{border-color:#ef4444}
+.fr button{font:inherit;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--pane);color:var(--fg);cursor:pointer;min-width:30px}
+.fr button:hover{border-color:var(--acc)}
+.fr-count{min-width:62px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}
+.fr-opts{gap:12px;color:var(--mut)}
+.fr-opts label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.fr-rep{display:none}
+.fr.with-rep .fr-rep{display:flex}
+.cm-searchRange{background:rgba(59,130,246,.08)}
+.li-tools{flex-wrap:wrap;border-bottom:0!important}

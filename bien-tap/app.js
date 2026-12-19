@@ -1,7 +1,8 @@
 // Trình biên tập — giai đoạn 1–2: khung, 2 panel, toolbar, thanh trạng thái, đi đến dòng,
 // mở/lưu (giữ encoding, CRLF/LF), nháp tự động, bản sao lưu xoay vòng, nhớ phiên, khôi phục sau sự cố,
 // phát hiện file bị sửa bên ngoài, mở truyện từ tab Dịch truyện.
-import { EditorView, EditorSelection, openSearchPanel } from "./vendor/codemirror.js";
+import { EditorView, EditorSelection } from "./vendor/codemirror.js";
+import { openFind, replaceAllWith, savedList, hooks as findHooks } from "./search.js";
 import { createEditor, countText } from "./editor.js";
 import { pickFile, readFile, saveFile, canWriteBack } from "./file.js";
 import * as store from "./store.js";
@@ -41,7 +42,6 @@ const panes = [1, 2].map((n) => {
     onFocus: () => setActive(p),
     keys: [
       { key: "Mod-g", run: () => { openGoto(); return true; } },
-      { key: "Mod-h", run: (v) => { openSearchPanel(v); setTimeout(() => v.dom.querySelector(".cm-search [name=replace]")?.focus(), 0); return true; } },
       { key: "Mod-s", run: () => { save(); return true; } },
       { key: "Mod-o", run: () => { open(); return true; } },
     ],
@@ -273,7 +273,7 @@ const listDlg = $("#listDlg");
 function showList(title, rows, empty) {
   $("#listT").textContent = title;
   const ul = $("#listBody"); ul.innerHTML = rows.length ? "" : `<li class="hint">${empty}</li>`;
-  rows.forEach((r) => { const li = document.createElement("li"); li.innerHTML = r.html; Object.entries(r.on || {}).forEach(([k, fn]) => li.querySelector(`[data-a=${k}]`)?.addEventListener("click", fn)); ul.appendChild(li); });
+  rows.forEach((r) => { const li = document.createElement("li"); li.innerHTML = r.html; li.querySelectorAll("button").forEach((b) => (b.type = "button")); Object.entries(r.on || {}).forEach(([k, fn]) => li.querySelector(`[data-a=${k}]`)?.addEventListener("click", fn)); ul.appendChild(li); });
   if (!listDlg.open) listDlg.showModal();
 }
 async function showRecent() {
@@ -310,6 +310,49 @@ async function showBaks() {
     },
   })), "Chưa có bản sao lưu.");
 }
+
+/* ---------- Danh sách thay thế đã lưu (§6.3) ---------- */
+findHooks.toast = (m) => toast(m);
+const flagTxt = (r) => [r.regexp && "regex", r.caseSensitive && "Aa", r.wholeWord && "nguyên từ"].filter(Boolean).join(", ");
+function showSaved(view, cur) {
+  const list = savedList.get();
+  const run = (r) => { const n = replaceAllWith(view, r); return n < 0 ? (toast("Panel đang khoá chỉ đọc."), -1) : n; };
+  showList("Danh sách thay thế đã lưu", list.map((r, i) => ({
+    html: `<div class="li-main"><b>${esc(r.name)}</b><span class="hint">${esc(r.search)} → ${esc(r.replace) || "(xoá)"}${flagTxt(r) ? " · " + flagTxt(r) : ""}</span></div><button data-a="r">Chạy</button><button data-a="x" title="Xoá">✕</button>`,
+    on: {
+      r: () => { const n = run(r); if (n >= 0) toast(n ? `"${r.name}": đã thay ${fmt(n)} chỗ. Ctrl+Z để hoàn tác.` : `"${r.name}": không có chỗ nào.`); },
+      x: () => { const l = savedList.get(); l.splice(i, 1); savedList.set(l); showSaved(view, cur); },
+    },
+  })), "Chưa có cặp nào. Gõ ở thanh tìm rồi bấm Lưu cặp hiện tại.");
+  const tools = document.createElement("li"); tools.className = "li-tools";
+  tools.innerHTML = `<button type="button" data-a="add">Lưu cặp hiện tại</button><button type="button" data-a="all">Chạy tất cả</button><button type="button" data-a="exp">Xuất JSON</button><button type="button" data-a="imp">Nhập JSON</button>`;
+  tools.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return;
+    if (a === "add") {
+      if (!cur.search) return toast("Ô Tìm đang trống.");
+      const name = prompt("Tên cho cặp thay thế này:", cur.search.slice(0, 40)); if (!name) return;
+      const l = savedList.get(); l.push({ name, search: cur.search, replace: cur.replace, caseSensitive: cur.caseSensitive, wholeWord: cur.wholeWord, regexp: cur.regexp }); savedList.set(l); showSaved(view, cur);
+    } else if (a === "all") {
+      let tot = 0; for (const r of savedList.get()) { const n = run(r); if (n < 0) return; tot += n; }
+      toast(`Đã chạy ${savedList.get().length} cặp, thay ${fmt(tot)} chỗ. Mỗi cặp là một bước hoàn tác.`);
+    } else if (a === "exp") {
+      const b = new Blob([JSON.stringify({ schemaVersion: 1, replacements: savedList.get() }, null, 2)], { type: "application/json" });
+      const x = document.createElement("a"); x.href = URL.createObjectURL(b); x.download = "danh-sach-thay-the.json"; x.click(); setTimeout(() => URL.revokeObjectURL(x.href), 5000);
+    } else if (a === "imp") {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+      inp.onchange = async () => {
+        try {
+          const j = JSON.parse(await inp.files[0].text()), arr = Array.isArray(j) ? j : j.replacements;
+          const ok = (arr || []).filter((r) => r && typeof r.search === "string").map((r) => ({ name: String(r.name || r.search).slice(0, 80), search: r.search, replace: String(r.replace ?? ""), caseSensitive: !!r.caseSensitive, wholeWord: !!r.wholeWord, regexp: !!r.regexp }));
+          savedList.set([...savedList.get(), ...ok]); showSaved(view, cur); toast(`Đã nhập ${ok.length} cặp.`);
+        } catch (er) { toast("File JSON không hợp lệ."); }
+      };
+      inp.click();
+    }
+  });
+  $("#listBody").appendChild(tools);
+}
+findHooks.openSaved = showSaved;
 
 /* ---------- Mở truyện từ tab Dịch truyện (trang chính gọi vào) ---------- */
 // book: { id, title, tr, src } — tr là bản dịch (panel 1), src là bản gốc (panel 2, nếu có)
@@ -402,7 +445,7 @@ const pop = $(".pop"), menuBtn = $("[data-cmd=menu]");
 const closeMenu = () => { pop.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); };
 const CMD = {
   open, save, copy, paste, goto: openGoto,
-  find: () => { openSearchPanel(active.ed.view); },
+  find: () => openFind(active.ed.view, false),
   split: () => { prefs.split = !prefs.split; applySplit(); savePrefs(); },
   menu: () => { pop.hidden = !pop.hidden; menuBtn.setAttribute("aria-expanded", String(!pop.hidden)); if (!pop.hidden) pop.querySelector("button").focus(); },
   wrap: () => { prefs.wrap = !prefs.wrap; panes.forEach((p) => { if (!p.light) p.ed.setWrap(prefs.wrap); }); applyLook(); savePrefs(); if (active.light) toast("Panel này đang ở chế độ nhẹ nên luôn tắt wrap."); },
@@ -431,7 +474,7 @@ document.addEventListener("keydown", (e) => {
   else if (!inEditor && k === "o") { open(); e.preventDefault(); }
   else if (!inEditor && k === "s") { save(); e.preventDefault(); }
   else if (!inEditor && k === "g") { openGoto(); e.preventDefault(); }
-  else if (!inEditor && (k === "f" || k === "h")) { openSearchPanel(active.ed.view); e.preventDefault(); }
+  else if (!inEditor && !e.target.closest?.(".fr") && (k === "f" || k === "h")) { openFind(active.ed.view, k === "h"); e.preventDefault(); }
 });
 
 /* ---------- Kéo thả file vào panel ---------- */
