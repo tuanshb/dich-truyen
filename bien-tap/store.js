@@ -2,7 +2,7 @@
 //  docs: mỗi tài liệu đang/đã mở — { id, name, kind: "file"|"book"|"blank", handle?, enc, eol, text, dirty,
 //        savedAt, draftAt, fileMtime?, bookId? }. text là bản mới nhất (nháp nếu dirty) để mở lại phiên và khôi phục sau sự cố.
 //  baks/bakm: bản sao lưu xoay vòng theo tài liệu — nội dung { id, text } và thông tin { id, docId, at, label, size }.
-const DB_NAME = "bientap", VER = 1;
+const DB_NAME = "bientap", VER = 2;
 export const BAK_KEEP = 5;
 let dbp = null;
 function db() {
@@ -13,6 +13,10 @@ function db() {
       if (!d.objectStoreNames.contains("docs")) d.createObjectStore("docs", { keyPath: "id" });
       if (!d.objectStoreNames.contains("baks")) d.createObjectStore("baks", { keyPath: "id", autoIncrement: true });
       if (!d.objectStoreNames.contains("bakm")) d.createObjectStore("bakm", { keyPath: "id" }).createIndex("doc", "docId");
+      // Giai đoạn 8 (lớp AI): cache kết quả theo băm, phiên AI (ảnh chụp trạng thái) và nhật ký ghi nối tiếp
+      if (!d.objectStoreNames.contains("aicache")) d.createObjectStore("aicache", { keyPath: "h" });
+      if (!d.objectStoreNames.contains("jobs")) d.createObjectStore("jobs", { keyPath: "id" }).createIndex("doc", "docKey");
+      if (!d.objectStoreNames.contains("journal")) d.createObjectStore("journal", { keyPath: "n", autoIncrement: true }).createIndex("job", "job");
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
@@ -51,3 +55,23 @@ export async function listBaks(docId) {
 }
 export async function getBakText(id) { const b = await tx("baks", "readonly", (s) => s.get(id)); return b ? b.text : null; }
 export async function delBaksOf(docId) { for (const b of await listBaks(docId)) await delBak(b.id); }
+
+/* ---------- Lớp AI ---------- */
+export const cacheGet = (h) => tx("aicache", "readonly", (s) => s.get(h));
+export const cachePut = (h, issues) => tx("aicache", "readwrite", (s) => s.put({ h, issues, at: Date.now() }));
+export const jobGet = (id) => tx("jobs", "readonly", (s) => s.get(id));
+export const jobPut = (job) => tx("jobs", "readwrite", (s) => s.put(job));
+export const jobsOfDoc = (docKey) => tx("jobs", "readonly", (s) => s.index("doc").getAll(docKey));
+export const allJobs = () => tx("jobs", "readonly", (s) => s.getAll());
+// Ghi một sự kiện nhật ký (không chứa nội dung văn bản hay khoá đầy đủ)
+export const jrnAdd = (ev) => tx("journal", "readwrite", (s) => s.add(ev));
+export const jrnOf = (job) => tx("journal", "readonly", (s) => s.index("job").getAll(job));
+export async function jobDel(id) {
+  await tx("jobs", "readwrite", (s) => s.delete(id));
+  const d = await db();
+  await new Promise((ok, no) => {
+    const t = d.transaction("journal", "readwrite"), r = t.objectStore("journal").index("job").openKeyCursor(IDBKeyRange.only(id));
+    r.onsuccess = () => { const c = r.result; if (c) { t.objectStore("journal").delete(c.primaryKey); c.continue(); } };
+    t.oncomplete = ok; t.onerror = () => no(t.error);
+  });
+}

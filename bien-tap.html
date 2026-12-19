@@ -47,7 +47,7 @@
   <aside id="toc" hidden aria-label="Mục lục chương"><div class="toc-h"><b id="tocT">Mục lục</b><button data-cmd="chRe" title="Sửa mẫu nhận diện chương">⚙</button><button data-cmd="toc" title="Đóng mục lục" aria-label="Đóng mục lục">✕</button></div><ol id="tocL"></ol></aside>
   <aside id="afx" hidden aria-label="Auto fix">
     <div class="afx-h"><b>Auto fix</b><span id="afxWho" class="hint"></span><button id="afxCfgB" type="button" title="Cài đặt quy tắc, từ điển riêng" aria-label="Cài đặt Auto fix">⚙</button><button data-cmd="autofix" title="Đóng Auto fix" aria-label="Đóng Auto fix">✕</button></div>
-    <div class="afx-ctl"><select id="afxScope" aria-label="Phạm vi quét"><option value="all">Toàn bộ</option><option value="sel">Vùng chọn</option><option value="ch">Chương hiện tại</option></select><button id="afxScan" type="button" class="p">Quét</button><button id="afxStop" type="button" hidden>Dừng</button></div>
+    <div class="afx-ctl"><select id="afxScope" aria-label="Phạm vi quét"><option value="all">Toàn bộ</option><option value="sel">Vùng chọn</option><option value="ch">Chương hiện tại</option></select><label class="aichk" title="Sau khi quét offline, gửi các đoạn tới AI để soát thêm (cần khoá API)"><input type="checkbox" id="afxAi"> AI</label><button id="afxScan" type="button" class="p">Quét</button><button id="afxStop" type="button" hidden>Dừng</button></div>
     <div id="afxProg" class="afx-prog" hidden><i></i></div>
     <div id="afxCfg" class="afx-cfg" hidden></div>
     <div id="afxF" class="afx-f"></div>
@@ -64,6 +64,16 @@
     <div class="host"></div>
   </section>
 </div>
+<section id="ailog" hidden aria-label="Nhật ký AI">
+  <div class="ai-h"><b>AI</b><span id="aiSt" class="hint"></span>
+    <span class="tabs" role="tablist"><button type="button" role="tab" data-t="log" aria-selected="true">Nhật ký</button><button type="button" role="tab" data-t="keys" aria-selected="false">Khoá</button><button type="button" role="tab" data-t="prog" aria-selected="false">Tiến độ</button></span>
+    <span class="sp"></span>
+    <button type="button" id="aiPause">Tạm dừng</button><button type="button" id="aiResume" hidden>Tiếp tục</button><button type="button" id="aiNow" hidden>Thử lại ngay</button><button type="button" id="aiCancel">Huỷ</button><button type="button" id="aiDrop">Bỏ phiên</button><button type="button" id="aiClose" title="Đóng bảng" aria-label="Đóng bảng nhật ký AI">✕</button>
+  </div>
+  <div class="ai-b" data-p="log"><div class="ai-tools"><select id="aiLv" aria-label="Lọc mức"><option value="">Tất cả</option><option value="w">Cảnh báo và lỗi</option><option value="e">Chỉ lỗi</option></select><label><input type="checkbox" id="aiAuto" checked> Tự cuộn</label><button type="button" id="aiCopy">Sao chép</button><button type="button" id="aiExport">Xuất .txt</button></div><div id="aiLogBox" role="log"></div></div>
+  <div class="ai-b" data-p="keys" hidden><table id="aiKeys"></table><button type="button" id="aiCheck">Kiểm tra lại khoá</button></div>
+  <div class="ai-b" data-p="prog" hidden><div class="ai-bar"><i></i></div><div id="aiProgT" class="hint"></div><div id="aiGrid"></div></div>
+</section>
 <footer id="sb" class="sb" role="status" aria-live="polite"></footer>
 </div>
 <dialog id="gotoDlg" aria-labelledby="gotoT">
@@ -83,6 +93,10 @@
 <dialog id="udDlg" aria-labelledby="udT">
   <form method="dialog"><h2 id="udT">Từ điển riêng</h2><p class="hint">Mỗi dòng một chữ (tên riêng, từ ngoại lai…). Auto fix không báo lỗi các chữ này.</p><textarea id="udTa" rows="14" spellcheck="false"></textarea><div class="row"><button value="cancel">Huỷ</button><button value="ok" class="p">Lưu</button></div></form>
 </dialog>
+<dialog id="aiDlg" class="list" aria-labelledby="aiDT">
+  <form method="dialog"><h2 id="aiDT"></h2><div id="aiDB"></div><div class="row"><button value="cancel">Huỷ</button><button value="ok" class="p">Đồng ý</button></div></form>
+</dialog>
+<input id="aiFile" type="file" accept=".json,application/json" hidden>
 <input id="udFile" type="file" accept=".json,.txt,application/json,text/plain" hidden>
 <dialog id="chDlg" aria-labelledby="chT">
   <form method="dialog"><h2 id="chT">Mẫu nhận diện tiêu đề chương</h2>

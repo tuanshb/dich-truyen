@@ -10,6 +10,7 @@ import * as bm from "./bookmarks.js";
 import * as nav from "./nav.js";
 import { decode } from "./file.js";
 import { initAutofix } from "./autofix/panel.js";
+import { initAI } from "./ai/ui.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const PREF_KEY = "bientap:prefs", SESS_KEY = "bientap:session";
@@ -39,7 +40,7 @@ function bmSave(p) {
   if (list.length) all[k] = list; else delete all[k];
   try { localStorage.setItem(BM_KEY, JSON.stringify({ schemaVersion: 1, data: all })); } catch (e) { /* đầy */ }
 }
-function bmRestore(p) { scheduleChapters(p, true); const k = bmKeyOf(p); p.orphans = k ? bm.restore(p.ed.view, bmAll()[k]) : []; if (p.orphans.length) toast(`${p.orphans.length} bookmark không khớp được dòng nào (file đã đổi). Xem trong danh sách bookmark.`, 5000); }
+function bmRestore(p) { setTimeout(() => aiUi?.checkDoc(p), 0); scheduleChapters(p, true); const k = bmKeyOf(p); p.orphans = k ? bm.restore(p.ed.view, bmAll()[k]) : []; if (p.orphans.length) toast(`${p.orphans.length} bookmark không khớp được dòng nào (file đã đổi). Xem trong danh sách bookmark.`, 5000); }
 bm.hooks.toast = (m) => toast(m);
 bm.hooks.onChange = (view) => { const p = panes.find((q) => q.ed.view === view); if (!p) return; clearTimeout(p.bmT); p.bmT = setTimeout(() => bmSave(p), 700); };
 
@@ -70,7 +71,7 @@ const panes = [1, 2].map((n) => {
   return p;
 });
 let active = panes[0];
-let afxPanel = null;
+let afxPanel = null, aiUi = null;
 
 function setActive(p) {
   if (active === p) return;
@@ -115,11 +116,13 @@ function paintStatus() {
   }
   parts.push(`<button class="sbb" data-sb="enc" title="Bấm để đổi encoding khi lưu">${p.enc}</button>`,
     `<button class="sbb" data-sb="eol" title="${p.mixed ? "File gốc lẫn lộn CRLF và LF; khi lưu sẽ thống nhất. " : ""}Bấm để đổi kiểu xuống dòng khi lưu">${p.eol}${p.mixed ? "*" : ""}</button>`);
+  if (aiUi) { const b = aiUi.badge(); if (b) parts.push(b); }
   parts.push(`<span>${p.ed.readOnly ? "Chỉ đọc · " : ""}${p.dirty ? "Chưa lưu · có nháp tự động" : p.name ? "Đã lưu" : "Tài liệu trống"}</span>`);
   $("#sb").innerHTML = parts.join("");
 }
 $("#sb").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sb]"); if (!b) return;
+  if (b.dataset.sb === "ai") return aiUi.open();
   const p = active;
   if (b.dataset.sb === "enc") p.enc = ENCS[(ENCS.indexOf(p.enc) + 1) % ENCS.length] || "UTF-8";
   else { p.eol = p.eol === "CRLF" ? "LF" : "CRLF"; p.mixed = false; }
@@ -459,7 +462,8 @@ function gotoLine(v, n) {
 
 /* ---------- Chia đôi, thanh kéo ---------- */
 const paneBox = $("#panes"), gut = $(".gut");
-afxPanel = initAutofix({ $, panes, active: () => active, toast, fmt, esc, prefs, savePrefs, bm, paneBox, COARSE });
+afxPanel = initAutofix({ $, panes, active: () => active, toast, fmt, esc, prefs, savePrefs, bm, paneBox, COARSE, ai: () => aiUi });
+aiUi = initAI({ $, panes, toast, fmt, esc, prefs, savePrefs, bm, docKeyOf: bmKeyOf, gotoLine, paintStatus, addWords: (l) => afxPanel.addWords(l), userWords: () => afxPanel.userWords() });
 // Nạp tài liệu mới vào panel thì bỏ kết quả Auto fix cũ của panel đó
 panes.forEach((p) => { const load = p.ed.load.bind(p.ed); p.ed.load = (t) => { load(t); afxPanel.reset(p); }; });
 function applySplit() {
