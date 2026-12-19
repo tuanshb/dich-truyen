@@ -7,6 +7,7 @@ import {
 } from "./vendor/codemirror.js";
 import { searchExtension, searchKeys } from "./search.js";
 import { bookmarkExtension, bookmarkKeys } from "./bookmarks.js";
+import { navExtension, jumpDiff } from "./nav.js";
 
 // Chữ tiếng Việt cho các thành phần có sẵn của CodeMirror (thanh tìm kiếm…)
 const VI = {
@@ -25,8 +26,8 @@ export function createEditor(host, { onUpdate, onFocus, keys = [] }) {
     history(), drawSelection(), dropCursor(),
     
     EditorState.phrases.of(VI),
-    searchExtension, bookmarkExtension,
-    Prec.highest(keymap.of([...keys, ...searchKeys, ...bookmarkKeys])),
+    searchExtension, bookmarkExtension, navExtension,
+    Prec.highest(keymap.of([...keys, ...searchKeys, ...bookmarkKeys, { key: "F7", run: (v) => jumpDiff(v, 1) }, { key: "Shift-F7", run: (v) => jumpDiff(v, -1) }])),
     keymap.of([...defaultKeymap, ...historyKeymap, { key: "Mod-d", run: selectNextOccurrence, preventDefault: true }]),
     wrapC.of(wrap ? EditorView.lineWrapping : []),
     roC.of([EditorState.readOnly.of(ro), EditorView.editable.of(!ro)]),

@@ -112,3 +112,22 @@ dialog.list{width:min(560px,94vw)}
 .tb [data-cmd=full] .fs-off,.tb [data-cmd=full][aria-pressed=true] .fs-on{display:none}
 .tb [data-cmd=full][aria-pressed=true] .fs-off{display:inline}
 .cls[hidden],.tb .home[hidden],.tb button[hidden]{display:none}
+/* Giai đoạn 5: mục lục chương, diff */
+.panes{position:relative}
+#toc{position:absolute;left:0;top:0;bottom:0;z-index:20;width:min(300px,85vw);display:flex;flex-direction:column;background:var(--pane);border-right:1px solid var(--line);box-shadow:4px 0 18px rgba(0,0,0,.3)}
+#toc[hidden]{display:none}
+.toc-h{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--hd)}
+.toc-h b{flex:1;font-size:13px}
+.toc-h button{border:0;background:transparent;cursor:pointer;width:28px;height:28px;border-radius:6px}
+.toc-h button:hover{background:var(--line)}
+#tocL{list-style:none;margin:0;padding:4px 0;overflow:auto;flex:1}
+#tocL button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:transparent;padding:6px 12px;cursor:pointer;font-size:13px;color:var(--fg)}
+#tocL button:hover{background:var(--line)}
+#tocL button.on{background:var(--hdA);box-shadow:inset 3px 0 0 var(--cur)}
+#tocL .ln{margin-left:auto;color:var(--mut);font-family:ui-monospace,Consolas,monospace;font-size:11px;flex:none}
+#tocL .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chTa{width:100%;font:13px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:6px 0 12px}
+.cm-diff-del{background:rgba(239,68,68,.16)!important}
+.cm-diff-ins{background:rgba(34,197,94,.16)!important}
+/* Màn hình rộng: mục lục đẩy panel sang phải thay vì che chữ */
+@media (min-width:1000px){.panes.tocOn{padding-left:300px}.panes.tocOn #toc{width:300px;box-shadow:none}}

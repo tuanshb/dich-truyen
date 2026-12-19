@@ -7,6 +7,8 @@ import { createEditor, countText } from "./editor.js";
 import { pickFile, readFile, saveFile, canWriteBack } from "./file.js";
 import * as store from "./store.js";
 import * as bm from "./bookmarks.js";
+import * as nav from "./nav.js";
+import { decode } from "./file.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const PREF_KEY = "bientap:prefs", SESS_KEY = "bientap:session";
@@ -15,7 +17,7 @@ const LIGHT_MB = COARSE ? 15 : 50; // từ ngưỡng này bật chế độ nh�
 const DRAFT_MS = 5000, DOC_KEEP = 20;
 const ENCS = ["UTF-8", "UTF-8 BOM", "UTF-16 LE", "UTF-16 BE"];
 
-const prefs = Object.assign({ split: true, ratio: 50, wrap: true, fs: 16, theme: "dark" }, safeJSON(localStorage.getItem(PREF_KEY)));
+const prefs = Object.assign({ split: true, ratio: 50, wrap: true, fs: 16, theme: "dark", toc: false, sync: false, chRe: nav.DEFAULT_CH_RE }, safeJSON(localStorage.getItem(PREF_KEY)));
 function safeJSON(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
 const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* bộ nhớ đầy */ } };
 
@@ -36,7 +38,7 @@ function bmSave(p) {
   if (list.length) all[k] = list; else delete all[k];
   try { localStorage.setItem(BM_KEY, JSON.stringify({ schemaVersion: 1, data: all })); } catch (e) { /* đầy */ }
 }
-function bmRestore(p) { const k = bmKeyOf(p); p.orphans = k ? bm.restore(p.ed.view, bmAll()[k]) : []; if (p.orphans.length) toast(`${p.orphans.length} bookmark không khớp được dòng nào (file đã đổi). Xem trong danh sách bookmark.`, 5000); }
+function bmRestore(p) { scheduleChapters(p, true); const k = bmKeyOf(p); p.orphans = k ? bm.restore(p.ed.view, bmAll()[k]) : []; if (p.orphans.length) toast(`${p.orphans.length} bookmark không khớp được dòng nào (file đã đổi). Xem trong danh sách bookmark.`, 5000); }
 bm.hooks.toast = (m) => toast(m);
 bm.hooks.onChange = (view) => { const p = panes.find((q) => q.ed.view === view); if (!p) return; clearTimeout(p.bmT); p.bmT = setTimeout(() => bmSave(p), 700); };
 
@@ -49,8 +51,10 @@ const panes = [1, 2].map((n) => {
     onUpdate: (u) => {
       if (u.docChanged) {
         if (!p.dirty) { p.dirty = true; paintHeader(p); }
-        p.counts = null; scheduleCount(p); scheduleDraft(p);
+        p.counts = null; scheduleCount(p); scheduleDraft(p); scheduleChapters(p);
+        if (diffOn) markDiffStale();
       }
+      if ((u.selectionSet || u.docChanged) && p === active) paintTocCurrent();
       if (u.docChanged || u.selectionSet || u.focusChanged) { if (p === active) paintStatus(); }
       if (u.selectionSet || u.viewportChanged) scheduleSession();
     },
@@ -71,7 +75,7 @@ function setActive(p) {
   active = p;
   panes.forEach((q) => q.el.classList.toggle("active", q === p));
   $("[data-cmd=lock]").setAttribute("aria-checked", String(p.ed.readOnly));
-  paintStatus(); scheduleSession();
+  paintStatus(); scheduleSession(); paintToc();
 }
 
 function paintHeader(p) {
@@ -102,6 +106,7 @@ function paintStatus() {
     `<span><b>${fmt(doc.lines)}</b> dòng</span>`,
     p.light ? `<span title="Chế độ nhẹ cho file lớn: tắt wrap và đếm từ">Chế độ nhẹ</span>` : (p.counts ? `<span><b>${fmt(p.counts.words)}</b> từ · <b>${fmt(p.counts.chars)}</b> ký tự</span>` : `<span>Đang đếm…</span>`),
   ];
+  if (p.chapters && p.chapters.length) { const ci = nav.chapterAt(p.chapters, line.number); if (ci >= 0) parts.push(`<span class="ch" title="${esc(p.chapters[ci].title)}">${esc(p.chapters[ci].title.slice(0, 28))}${p.chapters[ci].title.length > 28 ? "…" : ""}</span>`); }
   if (!sel.empty) {
     const t = st.sliceDoc(sel.from, sel.to);
     parts.push(`<span>Đang chọn <b>${fmt((t.match(/\S+/g) || []).length)}</b> từ · <b>${fmt(t.replace(/\n/g, "").length)}</b> ký tự</span>`);
@@ -498,6 +503,11 @@ const CMD = {
   zoomIn: () => zoom(1), zoomOut: () => zoom(-1), zoomReset: () => zoom(0),
   theme: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; applyLook(); savePrefs(); },
   recent: showRecent, baks: showBaks, bookmarks: showBookmarks, full: () => toggleFull(),
+  toc: () => { prefs.toc = !prefs.toc; savePrefs(); paintToc(); },
+  chRe: editChRe,
+  sync: () => { prefs.sync = !prefs.sync; savePrefs(); paintMenuChecks(); toast(prefs.sync ? "Đã bật đồng bộ cuộn theo tỉ lệ. Dùng \"Gióng panel kia cùng dòng\" để căn lại." : "Đã tắt đồng bộ cuộn."); },
+  align: () => { if (!prefs.split) return toast("Hãy bật chia đôi cửa sổ trước."); const n = alignFrom(active.ed.view); toast(`Đã gióng panel kia tới dòng ${fmt(n)}`); },
+  diff: toggleDiff, folder: folderSearch,
   newDoc: async () => { const p = active; if (!confirmDiscard(p)) return; await openDoc(p, { text: "", name: "", kind: "blank" }); p.ed.view.focus(); },
 };
 document.addEventListener("click", (e) => {
@@ -572,9 +582,115 @@ if (!inFrame) $(".home").hidden = false;
 if (!inFrame && !document.documentElement.requestFullscreen) fullBtn.hidden = true;
 paintFull();
 
+/* ---------- Mục lục chương (§6.7) ---------- */
+let chRe = nav.compileChRe(prefs.chRe).re;
+function scheduleChapters(p, now) {
+  clearTimeout(p.chT); if (p.chCancel) p.chCancel();
+  p.chT = setTimeout(() => { p.chCancel = nav.scanChapters(p.ed.view.state.doc, chRe, (list) => { p.chapters = list; p.chCancel = null; if (p === active) { paintToc(); paintStatus(); } }); }, now ? 0 : p.light ? 3000 : 800);
+}
+function paintToc() {
+  const toc = $("#toc"); toc.hidden = !prefs.toc; paneBox.classList.toggle("tocOn", prefs.toc); $("[data-cmd=toc]").setAttribute("aria-checked", String(prefs.toc));
+  if (!prefs.toc) return;
+  const p = active, list = p.chapters || [];
+  $("#tocT").textContent = `Mục lục · panel ${p.n} · ${fmt(list.length)} chương`;
+  const ol = $("#tocL"); ol.innerHTML = "";
+  if (!list.length) { ol.innerHTML = `<li class="hint" style="padding:10px 12px">Không nhận ra tiêu đề chương nào. Bấm ⚙ để sửa mẫu nhận diện.</li>`; return; }
+  const frag = document.createDocumentFragment();
+  list.forEach((c, i) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.dataset.i = i; b.innerHTML = `<span class="tt">${esc(c.title)}</span><span class="ln">${fmt(c.line)}</span>`; li.appendChild(b); frag.appendChild(li); });
+  ol.appendChild(frag); paintTocCurrent(true);
+}
+let tocCur = -1;
+function paintTocCurrent(force) {
+  if (!prefs.toc) return;
+  const p = active, list = p.chapters || []; if (!list.length) return;
+  const i = nav.chapterAt(list, p.ed.view.state.doc.lineAt(p.ed.view.state.selection.main.head).number);
+  if (i === tocCur && !force) return; tocCur = i;
+  $("#tocL").querySelectorAll("button.on").forEach((b) => b.classList.remove("on"));
+  const b = $(`#tocL button[data-i="${i}"]`); if (b) { b.classList.add("on"); b.scrollIntoView({ block: "nearest" }); }
+}
+$("#tocL").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const c = (active.chapters || [])[+b.dataset.i]; if (!c) return;
+  const v = active.ed.view, pos = Math.min(c.pos, v.state.doc.length);
+  v.dispatch({ selection: EditorSelection.cursor(pos), effects: EditorView.scrollIntoView(pos, { y: "start", yMargin: 8 }) });
+  if (COARSE) { prefs.toc = false; paintToc(); savePrefs(); }
+  v.focus();
+});
+function editChRe() {
+  const d = $("#chDlg"); $("#chTa").value = prefs.chRe.join("\n"); d.returnValue = ""; d.showModal();
+}
+$("#chReset").addEventListener("click", () => { $("#chTa").value = nav.DEFAULT_CH_RE.join("\n"); });
+$("#chDlg").addEventListener("close", () => {
+  if ($("#chDlg").returnValue !== "ok") return;
+  const list = $("#chTa").value.split("\n").map((x) => x.trim()).filter(Boolean), r = nav.compileChRe(list);
+  if (r.bad.length) toast("Bỏ qua mẫu lỗi: " + r.bad.join(" · "), 6000);
+  prefs.chRe = list.length ? list : nav.DEFAULT_CH_RE; savePrefs(); chRe = nav.compileChRe(prefs.chRe).re;
+  panes.forEach((p) => scheduleChapters(p, true));
+});
+
+/* ---------- Đồng bộ cuộn, gióng dòng (§6.6) ---------- */
+const alignFrom = nav.setupSyncScroll(panes.map((p) => p.ed.view), () => prefs.sync && prefs.split);
+function paintMenuChecks() {
+  $("[data-cmd=sync]").setAttribute("aria-checked", String(prefs.sync));
+  $("[data-cmd=diff]").setAttribute("aria-checked", String(diffOn));
+}
+
+/* ---------- Diff hai panel (§6.9) ---------- */
+let diffOn = false, diffStaleT = 0;
+async function toggleDiff() {
+  if (diffOn) { diffOn = false; nav.showDiff(panes[0].ed.view, panes[1].ed.view, null); paintMenuChecks(); return; }
+  if (!prefs.split) { prefs.split = true; applySplit(); savePrefs(); }
+  toast("Đang so sánh…", 30000);
+  const r = await nav.runDiff(panes[0].ed.view, panes[1].ed.view);
+  if (r.tooMany) { toast("Hai bản khác nhau quá nhiều để tô từng dòng (ví dụ bản gốc và bản dịch)."); return; }
+  diffOn = true; nav.showDiff(panes[0].ed.view, panes[1].ed.view, r); paintMenuChecks();
+  toast(r.d ? `Khác ${fmt(r.delA.length)} dòng ở panel 1 (đỏ), ${fmt(r.insB.length)} dòng ở panel 2 (xanh). F7 / Shift+F7 để nhảy.` : "Hai panel giống hệt nhau.", 6000);
+}
+// Văn bản đổi sau khi so sánh: so lại sau 1,5 giây ngừng gõ
+function markDiffStale() {
+  clearTimeout(diffStaleT);
+  diffStaleT = setTimeout(async () => { if (!diffOn) return; const r = await nav.runDiff(panes[0].ed.view, panes[1].ed.view); if (diffOn && !r.tooMany) nav.showDiff(panes[0].ed.view, panes[1].ed.view, r); }, 1500);
+}
+
+/* ---------- Tìm trong thư mục (§6.3, Chrome/Edge máy tính) ---------- */
+async function folderSearch() {
+  if (!window.showDirectoryPicker) return toast("Trình duyệt này chưa hỗ trợ chọn thư mục (cần Chrome hoặc Edge trên máy tính).");
+  const q = prompt("Tìm chuỗi nào trong các file .txt / .md của thư mục?"); if (!q) return;
+  let dir; try { dir = await window.showDirectoryPicker(); } catch (e) { return; }
+  toast("Đang tìm…", 60000);
+  const ql = q.toLowerCase(), hits = [];
+  let files = 0;
+  async function walk(d, path, depth) {
+    for await (const [name, h] of d.entries()) {
+      if (hits.length >= 500) return;
+      if (h.kind === "directory" && depth < 3) await walk(h, path + name + "/", depth + 1);
+      else if (h.kind === "file" && /\.(txt|md)$/i.test(name)) {
+        files++;
+        const f = await h.getFile(); if (f.size > 60 * 1048576) continue;
+        const { text } = decode(await f.arrayBuffer());
+        let ln = 1, start = 0;
+        for (let i = 0; i <= text.length; i++) {
+          if (i === text.length || text.charCodeAt(i) === 10) {
+            const line = text.slice(start, i);
+            if (line.toLowerCase().includes(ql)) { hits.push({ h, path: path + name, line: ln, text: line.trim().slice(0, 120) }); if (hits.length >= 500) return; }
+            ln++; start = i + 1;
+          }
+        }
+      }
+    }
+  }
+  await walk(dir, "", 0);
+  showList(`"${q}" · ${fmt(hits.length)}${hits.length >= 500 ? "+" : ""} kết quả trong ${fmt(files)} file`, hits.map((r) => ({
+    html: `<div class="li-main" data-a="o" role="button" tabindex="0"><b>${esc(r.path)} · dòng ${fmt(r.line)}</b><span class="hint">${esc(r.text)}</span></div>`,
+    on: { o: async () => { listDlg.close(); const p = active; if (!confirmDiscard(p)) return; await loadInto(p, await r.h.getFile(), r.h); gotoLine(p.ed.view, r.line); } },
+  })), "Không có kết quả.");
+}
+if (!window.showDirectoryPicker) $("[data-cmd=folder]").hidden = true;
+
 /* ---------- Khởi động ---------- */
-applyLook(); applySplit();
+applyLook(); applySplit(); paintMenuChecks();
 panes.forEach((p) => { p.ed.setWrap(prefs.wrap); paintHeader(p); scheduleCount(p); });
+paintToc();
 paintStatus();
 const ready = restoreSession().catch((e) => toast("Không mở lại được phiên trước: " + (e.message || e)));
 window.bientap = { panes, get active() { return active; }, gotoLine, loadInto, openBook, ready, store, flush: () => Promise.all(panes.map((p) => (p.draftT ? writeDraft(p) : null))) };
