@@ -147,7 +147,7 @@ body.bi .sr{display:block}
 <div id="tabSc" hidden><iframe id="scFrame" title="Cào truyện"></iframe></div>
 <div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở ở tab riêng ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
 <main id="tabEd" hidden>
-<div class="btsw" style="grid-column:1/-1;margin:0"><button id="btNew" type="button">← Về trình soạn thảo mới</button><span class="hint">Biên tập AI cũ còn giữ tạm cho đến khi trình mới làm xong.</span></div>
+<div class="btsw" style="grid-column:1/-1;margin:0"><button id="btNew" type="button">← Về trình soạn thảo mới</button><span class="hint">Biên tập AI cũ còn giữ tạm. Dự án ở đây mở được trong trình mới qua menu ⋯ → "Mở dự án từ Biên tập AI cũ".</span></div>
 <aside>
 <details open><summary>Dự án biên tập</summary><div id="edLib"></div></details>
 <details open><summary>Tạo dự án mới từ file</summary>
@@ -3374,7 +3374,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="24",APP_DATE="19/12/2026 19:29";
+const APP_VER="25",APP_DATE="19/12/2026 19:35";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
