@@ -41,7 +41,7 @@ export function initAutofix(ctx) {
     }
     return [1, doc.lines];
   }
-  function scan(p, l1, l2, quiet) {
+  function scan(p, l1, l2, quiet, then) {
     stop(true);
     const v = p.ed.view, doc = v.state.doc, a = doc.line(l1), b = doc.line(l2);
     afx.setIssues(v, [], a.from, b.to);
@@ -57,7 +57,7 @@ export function initAutofix(ctx) {
       progress(pct);
       if (done) {
         w.terminate(); job = null; p.afxOn = true; progress(null);
-        if (!quiet) toast(me.n ? `Tìm thấy ${fmt(me.n)} chỗ cần xem (${((performance.now() - me.t0) / 1000).toFixed(1)} giây).` : "Không thấy lỗi nào trong phạm vi đã quét.");
+        if (then) then(); else if (!quiet) toast(me.n ? `Tìm thấy ${fmt(me.n)} chỗ cần xem (${((performance.now() - me.t0) / 1000).toFixed(1)} giây).` : "Không thấy lỗi nào trong phạm vi đã quét.");
       }
     };
     w.onerror = (e) => { if (job === me) { job = null; progress(null); toast("Quét lỗi: " + (e.message || "không rõ")); } };
@@ -129,6 +129,7 @@ export function initAutofix(ctx) {
     const p = act(), v = p.ed.view, b = e.target.closest("button[data-a]");
     if (!b) { afx.select(v, x.issue); if (!ctx.COARSE) v.focus(); return; }
     const a = b.dataset.a;
+    if (a !== "bm") ctx.ai()?.handled(x.issue);
     if (a === "ap") afx.apply(v, x.issue, +b.dataset.k);
     else if (a === "ig") afx.drop(v, [x.issue]);
     else if (a === "igf") {
@@ -145,7 +146,12 @@ export function initAutofix(ctx) {
     }
   });
   $("#afxF").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filt[b.dataset.f] = !filt[b.dataset.f]; render(); });
-  $("#afxScan").addEventListener("click", () => { const p = act(), r = rangeFor(p, $("#afxScope").value); if (r) scan(p, r[0], r[1]); });
+  $("#afxScan").addEventListener("click", () => {
+    const p = act(), r = rangeFor(p, $("#afxScope").value); if (!r) return;
+    prefs.afxAi = $("#afxAi").checked; savePrefs();
+    scan(p, r[0], r[1], false, prefs.afxAi ? () => ctx.ai().startFor(p, r[0], r[1]) : null);
+  });
+  $("#afxAi").checked = !!prefs.afxAi;
   $("#afxStop").addEventListener("click", () => stop());
 
   /* ---------- Áp dụng tất cả nhóm Chắc chắn ---------- */
@@ -177,7 +183,7 @@ export function initAutofix(ctx) {
   /* ---------- Cài đặt ---------- */
   function paintCfg() {
     const o = prefs.afx, sel = (id, val, opts) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-    $("#afxCfg").innerHTML = `<table><thead><tr><th>Quy tắc</th><th title="Văn xuôi">Văn</th><th title="Lời thoại">Thoại</th></tr></thead><tbody>${Object.entries(RULES).map(([k, r]) => `<tr><td>${k} · ${r.name}</td><td><input type="checkbox" data-r="${k}" data-c="p"${o.rules[k].p ? " checked" : ""} aria-label="${r.name} trong văn xuôi"></td><td><input type="checkbox" data-r="${k}" data-c="d"${o.rules[k].d ? " checked" : ""} aria-label="${r.name} trong lời thoại"></td></tr>`).join("")}</tbody></table>
+    $("#afxCfg").innerHTML = `<table><thead><tr><th>Quy tắc</th><th title="Văn xuôi">Văn</th><th title="Lời thoại">Thoại</th></tr></thead><tbody>${Object.entries(RULES).filter(([, r]) => !r.ai).map(([k, r]) => `<tr><td>${k} · ${r.name}</td><td><input type="checkbox" data-r="${k}" data-c="p"${o.rules[k].p ? " checked" : ""} aria-label="${r.name} trong văn xuôi"></td><td><input type="checkbox" data-r="${k}" data-c="d"${o.rules[k].d ? " checked" : ""} aria-label="${r.name} trong lời thoại"></td></tr>`).join("")}</tbody></table>
       <label>Dấu ba chấm ${sel("afxEll", o.ellipsis, [["...", "... (ba dấu chấm)"], ["…", "… (một ký tự)"]])}</label>
       <label>Ngoặc kép ${sel("afxQ", o.quote, [["curly", "“…” (cong)"], ["straight", "\"…\" (thẳng)"], ["keep", "Giữ nguyên"]])}</label>
       <label>Gạch thoại ${sel("afxDash", o.dash, [["-", "- (gạch nối)"], ["–", "– (gạch ngắn)"], ["—", "— (gạch dài)"]])}</label>
@@ -185,11 +191,12 @@ export function initAutofix(ctx) {
       <label class="col">Hư từ (A9), cách nhau bằng dấu phẩy<textarea id="afxFunc" rows="2">${esc(o.func.join(", "))}</textarea></label>
       <div class="ud">Từ điển riêng: <b>${fmt(ud.words.size)}</b> từ · Luôn bỏ qua: <b>${fmt(ud.ignore.size)}</b><br>
       <button type="button" id="udEdit">Xem / sửa</button><button type="button" id="udImp">Nhập file</button><button type="button" id="udExp">Xuất</button><button type="button" id="udClr">Xoá danh sách bỏ qua</button></div>
-      <p class="hint">Đổi cài đặt xong hãy bấm Quét lại.</p>`;
+      <p class="hint">Đổi cài đặt xong hãy bấm Quét lại.</p>${ctx.ai() ? ctx.ai().cfgHtml() : ""}`;
   }
   $("#afxCfgB").addEventListener("click", () => { const c = $("#afxCfg"); c.hidden = !c.hidden; if (!c.hidden) paintCfg(); });
   $("#afxCfg").addEventListener("change", (e) => {
     const t = e.target, o = prefs.afx;
+    if (ctx.ai() && ctx.ai().cfgChange(t)) return;
     if (t.dataset.r) o.rules[t.dataset.r][t.dataset.c] = t.checked;
     else if (t.id === "afxEll") o.ellipsis = t.value; else if (t.id === "afxQ") o.quote = t.value;
     else if (t.id === "afxDash") o.dash = t.value; else if (t.id === "afxTone") o.tone = t.value;
@@ -198,6 +205,7 @@ export function initAutofix(ctx) {
   });
   $("#afxCfg").addEventListener("click", async (e) => {
     const id = e.target.id;
+    if (e.target.dataset.ai && ctx.ai()) { ctx.ai().cfgClick(e.target); return; }
     if (id === "udEdit") { $("#udTa").value = [...ud.words].sort((a, b) => a.localeCompare(b, "vi")).join("\n"); $("#udDlg").returnValue = ""; $("#udDlg").showModal(); }
     else if (id === "udExp") { const blob = new Blob([JSON.stringify({ schemaVersion: 1, words: [...ud.words], ignore: [...ud.ignore] }, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tu-dien-rieng.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
     else if (id === "udImp") $("#udFile").click();
@@ -230,7 +238,13 @@ export function initAutofix(ctx) {
     if (prefs.afxOpen) render();
   }
   paint();
+  function addWords(list) {
+    let n = 0;
+    list.filter(Boolean).forEach((s) => String(s).split(/[\s,;/|]+/).forEach((w) => { w = w.trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ""); if (w && !ud.words.has(w)) { ud.words.add(w); n++; } }));
+    saveUd(); if (!$("#afxCfg").hidden) paintCfg(); return n;
+  }
   return {
+    addWords, userWords: () => ud.words,
     toggle() { prefs.afxOpen = !prefs.afxOpen; savePrefs(); paint(); },
     refresh: schedule,
     reset(p) { if (job && job.p === p) stop(true); p.afxOn = false; dirty.delete(p); schedule(); },

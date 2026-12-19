@@ -17,7 +17,7 @@ export const afxField = StateField.define({
       else if (e.is(dropIssues)) deco = deco.update({ filter: (f, t, v) => !e.value.has(v.spec.issue) });
       else if (e.is(addIssues)) {
         const { from, to, list } = e.value;
-        if (from != null) deco = deco.update({ filter: (f, t) => t <= from || f >= to, filterFrom: from, filterTo: to });
+        if (from != null) deco = deco.update({ filter: (f, t, v) => !!v.spec.issue.ai || t <= from || f >= to, filterFrom: from, filterTo: to }); // quét lại offline không xoá gợi ý AI
         const len = tr.state.doc.length;
         const add = list.filter((i) => i.to <= len && i.from < i.to && tr.state.doc.sliceString(i.from, i.to) === i.orig).sort((a, b) => a.from - b.from).map((i) => markOf(i).range(i.from, i.to));
         if (add.length) deco = deco.update({ add, sort: true });
