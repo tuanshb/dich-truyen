@@ -9,6 +9,7 @@ import * as store from "./store.js";
 import * as bm from "./bookmarks.js";
 import * as nav from "./nav.js";
 import { decode } from "./file.js";
+import { initAutofix } from "./autofix/panel.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const PREF_KEY = "bientap:prefs", SESS_KEY = "bientap:session";
@@ -69,13 +70,14 @@ const panes = [1, 2].map((n) => {
   return p;
 });
 let active = panes[0];
+let afxPanel = null;
 
 function setActive(p) {
   if (active === p) return;
   active = p;
   panes.forEach((q) => q.el.classList.toggle("active", q === p));
   $("[data-cmd=lock]").setAttribute("aria-checked", String(p.ed.readOnly));
-  paintStatus(); scheduleSession(); paintToc();
+  paintStatus(); scheduleSession(); paintToc(); afxPanel?.refresh();
 }
 
 function paintHeader(p) {
@@ -457,6 +459,9 @@ function gotoLine(v, n) {
 
 /* ---------- Chia đôi, thanh kéo ---------- */
 const paneBox = $("#panes"), gut = $(".gut");
+afxPanel = initAutofix({ $, panes, active: () => active, toast, fmt, esc, prefs, savePrefs, bm, paneBox, COARSE });
+// Nạp tài liệu mới vào panel thì bỏ kết quả Auto fix cũ của panel đó
+panes.forEach((p) => { const load = p.ed.load.bind(p.ed); p.ed.load = (t) => { load(t); afxPanel.reset(p); }; });
 function applySplit() {
   paneBox.classList.toggle("split", prefs.split);
   $("[data-cmd=split]").setAttribute("aria-pressed", String(prefs.split));
@@ -507,7 +512,7 @@ const CMD = {
   chRe: editChRe,
   sync: () => { prefs.sync = !prefs.sync; savePrefs(); paintMenuChecks(); toast(prefs.sync ? "Đã bật đồng bộ cuộn theo tỉ lệ. Dùng \"Gióng panel kia cùng dòng\" để căn lại." : "Đã tắt đồng bộ cuộn."); },
   align: () => { if (!prefs.split) return toast("Hãy bật chia đôi cửa sổ trước."); const n = alignFrom(active.ed.view); toast(`Đã gióng panel kia tới dòng ${fmt(n)}`); },
-  diff: toggleDiff, folder: folderSearch,
+  diff: toggleDiff, folder: folderSearch, autofix: () => afxPanel.toggle(),
   newDoc: async () => { const p = active; if (!confirmDiscard(p)) return; await openDoc(p, { text: "", name: "", kind: "blank" }); p.ed.view.focus(); },
 };
 document.addEventListener("click", (e) => {

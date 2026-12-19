@@ -131,3 +131,60 @@ dialog.list{width:min(560px,94vw)}
 .cm-diff-ins{background:rgba(34,197,94,.16)!important}
 /* Màn hình rộng: mục lục đẩy panel sang phải thay vì che chữ */
 @media (min-width:1000px){.panes.tocOn{padding-left:300px}.panes.tocOn #toc{width:300px;box-shadow:none}}
+/* Giai đoạn 6: Auto fix */
+.cm-editor .afx{text-decoration:underline wavy;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-skip-ink:none}
+.cm-editor .afx-safe{text-decoration-color:#22c55e}
+.cm-editor .afx-review{text-decoration-color:#eab308}
+.cm-editor .afx-suspect{text-decoration-color:#9ca3af}
+#afx{position:absolute;right:0;top:0;bottom:0;z-index:20;width:min(360px,100vw);display:flex;flex-direction:column;background:var(--pane);border-left:1px solid var(--line);box-shadow:-4px 0 18px rgba(0,0,0,.3);font-size:13px}
+#afx[hidden]{display:none}
+@media (min-width:1000px){.panes.afxOn{padding-right:360px}.panes.afxOn #afx{box-shadow:none}}
+.afx-h{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.afx-h .hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.afx-h button{border:0;background:transparent;cursor:pointer;width:30px;height:30px;border-radius:7px}
+.afx-h button:hover{background:var(--line)}
+.afx-ctl,.afx-act{display:flex;align-items:center;gap:6px;padding:6px 10px}
+.afx-ctl select,.afx-cfg select,.afx-cfg textarea{font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)}
+.afx-ctl select{flex:1}
+#afx button.p,#afxScan,#afxStop,#afxAll,.afx-cfg .ud button{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--hd);cursor:pointer}
+#afxScan{background:var(--acc);border-color:var(--acc);color:#fff}
+#afxAll{flex:1}
+#afxAll:disabled{opacity:.45;cursor:default}
+.afx-act .hint{flex:none}
+.afx-prog{height:4px;margin:0 10px 4px;background:var(--line);border-radius:2px;overflow:hidden}
+.afx-prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.afx-f{display:flex;gap:6px;padding:4px 10px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12px}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.chip.safe b{color:#22c55e}.chip.review b{color:#eab308}.chip.suspect b{color:#9ca3af}
+.afx-list{flex:1;overflow:auto;padding:0 0 12px}
+.afx-list .pad{padding:10px 12px}
+.afx-list details{border-top:1px solid var(--line)}
+.afx-list summary{padding:7px 10px;cursor:pointer;font-weight:600;position:sticky;top:0;background:var(--pane);z-index:1}
+.afx-list summary b{color:var(--mut);font-weight:500;margin-left:4px}
+.it{padding:6px 10px 8px 12px;border-left:3px solid transparent;cursor:pointer}
+.it:hover{background:var(--alin)}
+.it.safe{border-left-color:#22c55e}.it.review{border-left-color:#eab308}.it.suspect{border-left-color:#9ca3af}
+.it .ctx{font-size:13.5px;line-height:1.5;word-break:break-word}
+.it .ln,.pv .ln{display:inline-block;min-width:34px;margin-right:6px;color:var(--cur);font:11px ui-monospace,Consolas,monospace}
+.it del,.afx-prev del{background:rgba(239,68,68,.25);color:inherit;text-decoration:line-through;border-radius:3px;padding:0 1px}
+.it ins,.afx-prev ins{background:rgba(34,197,94,.25);color:inherit;text-decoration:none;border-radius:3px;padding:0 1px;margin-left:1px}
+.it .why{font-size:12px;color:var(--mut);margin:2px 0 4px}
+.it .acts{display:flex;flex-wrap:wrap;gap:4px}
+.it .acts button,.moreb{padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--hd);cursor:pointer;font-size:12px}
+.it .acts button.ok{border-color:#22c55e}
+.moreb{margin:4px 12px}
+.afx-cfg{padding:6px 10px 10px;border-bottom:1px solid var(--line);max-height:55%;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.afx-cfg[hidden]{display:none}
+.afx-cfg table{border-collapse:collapse;width:100%;font-size:12px}
+.afx-cfg td,.afx-cfg th{padding:2px 4px;text-align:left}
+.afx-cfg td:not(:first-child),.afx-cfg th:not(:first-child){text-align:center;width:46px}
+.afx-cfg label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.afx-cfg label.col{flex-direction:column;align-items:stretch}
+.afx-cfg .ud{line-height:2}
+.afx-cfg .ud button{padding:3px 8px;margin-right:4px;font-size:12px}
+.afx-prev{max-height:60vh;overflow:auto;margin-bottom:12px;font-size:13px}
+.pv{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;padding:6px 0;border-bottom:1px solid var(--line);word-break:break-word}
+.pv .ln{grid-row:span 2}
+#udTa{width:100%;font:13px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:6px 0 12px}
+@media (max-width:700px) and (orientation:portrait){#afx{top:auto;height:58%;width:100%;border-left:0;border-top:2px solid var(--acc);box-shadow:0 -6px 18px rgba(0,0,0,.35)}}

@@ -2,11 +2,11 @@
 // - Trang và dữ liệu: ưu tiên mạng (để bản mới hiện ngay), nhưng quá 3 giây thì mở bản đã lưu cho nhanh.
 // - Ảnh bìa (data/covers/): có trong bộ nhớ thì dùng luôn, không hỏi mạng (tên ảnh có ?v=<hash> nên bìa đổi sẽ tự tải lại).
 // Các lệnh gọi API và proxy là cross-origin nên không bao giờ bị cache ở đây.
-const CACHE = "dich-truyen-v22";
+const CACHE = "dich-truyen-v23";
 const COVERS = "covers-v1";
 const FONTS = "fonts-v1";
 const MAX_COVERS = 500;
-const SHELL = ["./", "index.html", "dich-truyen.html", "reader.html", "cao-truyen.html", "bien-tap.html", "bien-tap/app.js", "bien-tap/editor.js", "bien-tap/file.js", "bien-tap/store.js", "bien-tap/search.js", "bien-tap/bookmarks.js", "bien-tap/nav.js", "bien-tap/diff-worker.js", "bien-tap/bien-tap.css", "bien-tap/vendor/codemirror.js", "manifest.webmanifest", "icon.svg", "cover-template.jpg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const SHELL = ["./", "index.html", "dich-truyen.html", "reader.html", "cao-truyen.html", "bien-tap.html", "bien-tap/app.js", "bien-tap/editor.js", "bien-tap/file.js", "bien-tap/store.js", "bien-tap/search.js", "bien-tap/bookmarks.js", "bien-tap/nav.js", "bien-tap/diff-worker.js", "bien-tap/autofix/syllable.js", "bien-tap/autofix/rules.js", "bien-tap/autofix/afx.js", "bien-tap/autofix/panel.js", "bien-tap/autofix/worker.js", "bien-tap/bien-tap.css", "bien-tap/vendor/codemirror.js", "manifest.webmanifest", "icon.svg", "cover-template.jpg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   // Cache từng file riêng, thiếu một file không làm hỏng cả quá trình cài.

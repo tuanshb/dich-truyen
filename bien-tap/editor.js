@@ -8,6 +8,7 @@ import {
 import { searchExtension, searchKeys } from "./search.js";
 import { bookmarkExtension, bookmarkKeys } from "./bookmarks.js";
 import { navExtension, jumpDiff } from "./nav.js";
+import { afxExtension, jumpIssue } from "./autofix/afx.js";
 
 // Chữ tiếng Việt cho các thành phần có sẵn của CodeMirror (thanh tìm kiếm…)
 const VI = {
@@ -24,10 +25,9 @@ export function createEditor(host, { onUpdate, onFocus, keys = [] }) {
   const base = (wrap, ro) => [
     lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), highlightSpecialChars(),
     history(), drawSelection(), dropCursor(),
-    
     EditorState.phrases.of(VI),
-    searchExtension, bookmarkExtension, navExtension,
-    Prec.highest(keymap.of([...keys, ...searchKeys, ...bookmarkKeys, { key: "F7", run: (v) => jumpDiff(v, 1) }, { key: "Shift-F7", run: (v) => jumpDiff(v, -1) }])),
+    searchExtension, bookmarkExtension, navExtension, afxExtension,
+    Prec.highest(keymap.of([...keys, ...searchKeys, ...bookmarkKeys, { key: "F7", run: (v) => jumpDiff(v, 1) }, { key: "Shift-F7", run: (v) => jumpDiff(v, -1) }, { key: "F8", run: (v) => jumpIssue(v, 1) }, { key: "Shift-F8", run: (v) => jumpIssue(v, -1) }])),
     keymap.of([...defaultKeymap, ...historyKeymap, { key: "Mod-d", run: selectNextOccurrence, preventDefault: true }]),
     wrapC.of(wrap ? EditorView.lineWrapping : []),
     roC.of([EditorState.readOnly.of(ro), EditorView.editable.of(!ro)]),
