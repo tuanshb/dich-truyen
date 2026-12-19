@@ -62,6 +62,10 @@ body.bi .sr{display:block}
 .mt button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:12px 8px;font-weight:600;color:var(--mute)}
 .mt button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 #tabSc{max-width:1350px;margin:12px auto 0;padding:0 20px 16px}
+#tabBt{max-width:1600px;margin:8px auto 0;padding:0 12px 12px}
+.btsw{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:13px}
+.btsw button{padding:4px 10px}
+#btFrame{display:block;width:100%;height:calc(100dvh - 150px - var(--bh,0px));min-height:420px;border:1px solid var(--line);border-radius:8px;background:#1b1c1f}
 #scFrame{display:block;width:100%;height:calc(100dvh - 140px - var(--bh,0px));min-height:480px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .it .sm{padding:8px 9px;font-size:13px}.it .sm.d{color:var(--err)}
 .hl-wrap{position:relative}
@@ -140,7 +144,9 @@ body.bi .sr{display:block}
 <div id="ws"><section><p class="hint">Chọn một truyện trong thư viện hoặc thêm truyện mới.</p></section></div>
 </main>
 <div id="tabSc" hidden><iframe id="scFrame" title="Cào truyện"></iframe></div>
+<div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới (đang làm theo đặc tả, giai đoạn 1)</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write"></iframe></div>
 <main id="tabEd" hidden>
+<div class="btsw" style="grid-column:1/-1;margin:0"><button id="btNew" type="button">← Về trình soạn thảo mới</button><span class="hint">Biên tập AI cũ còn giữ tạm cho đến khi trình mới làm xong.</span></div>
 <aside>
 <details open><summary>Dự án biên tập</summary><div id="edLib"></div></details>
 <details open><summary>Tạo dự án mới từ file</summary>
@@ -2506,7 +2512,7 @@ function renderEdLib(){
 }
 async function toEditor(b){
   const old=eds.find(x=>x.from===b.id);
-  if(old&&confirm("Đã có dự án biên tập từ truyện này. Bấm OK để mở lại dự án đó, Hủy để tạo dự án mới.")){showTab("ed");await openEd(old.id);return}
+  if(old&&confirm("Đã có dự án biên tập từ truyện này. Bấm OK để mở lại dự án đó, Hủy để tạo dự án mới.")){showOldEd();await openEd(old.id);return}
   const cs=(book&&book.id===b.id?chunks:await tx("chunks","readonly",s=>s.index("book").getAll(b.id))).slice().sort((x,y)=>x.idx-y.idx);
   const multi=cs.some(x=>x.title!=="Mở đầu"),m=new Map();
   /* Mỗi đoạn dịch mang sẵn số chương của bản gốc, nên ghép lại đúng chương và theo thứ tự đoạn */
@@ -2519,7 +2525,7 @@ async function toEditor(b){
   const rows=[...m.values()].map(g=>({rawTitle:g.rawTitle,trTitle:g.trTitle,raw:joinCs(g.raw,"src"),tr:joinCs(g.tr,"tr"),segs:g.segs}));
   if(!rows.length){alert("Truyện này chưa có đoạn nào đã dịch.");return}
   const st=cleanRows(rows,[]),fixed=fixBoundaries(rows),off=flagOutliers(rows);
-  showTab("ed");
+  showOldEd();
   await createProject({title:b.title+" (biên tập)",sl:b.sl,tl:b.tl,gl:b.gl||"",chars:b.chars||"",styleId:b.styleId||"",extra:"",model:"",junk:"",from:b.id,opts:{spell:true,compare:true,gloss:true,pron:true,notes:true}},rows,st);
   edSay(`Đã chuyển sang biên tập: ${rows.length} chương, ghép đúng chương theo bản gốc. ${cleanLine()}${fixed?` Đã chia lại ranh giới ${fixed} cặp chương theo độ dài bản gốc.`:""}${off?` ${off} chương lệch độ dài cần kiểm tra.`:""}`);
 }
@@ -3302,9 +3308,15 @@ window.importChapters=async o=>{
 function showTab(n){
   const M={tr:["tabTr","mt1"],sc:["tabSc","mt2"],ed:["tabEd","mt3"]};
   for(const k in M){$(M[k][0]).hidden=k!==n;$(M[k][1]).setAttribute("aria-selected",String(k===n))}
+  /* Tab Biên tập: mặc định trình soạn thảo mới (bien-tap.html), có nút chuyển về Biên tập AI cũ */
+  const oldEd=localStorage.getItem("dichtruyen:edold")==="1";
+  $("tabBt").hidden=!(n==="ed"&&!oldEd);if(n==="ed")$("tabEd").hidden=!oldEd;
+  if(n==="ed"&&!oldEd&&!$("btFrame").getAttribute("src"))$("btFrame").setAttribute("src","bien-tap.html");
   if(n==="sc"&&!$("scFrame").getAttribute("src"))$("scFrame").setAttribute("src","cao-truyen.html");
   try{localStorage.setItem("dichtruyen:tab",n)}catch(e){}
 }
+function showOldEd(){try{localStorage.setItem("dichtruyen:edold","1")}catch(e){}showTab("ed")} /* truyện gửi sang biên tập: tạm mở Biên tập AI cũ cho đến giai đoạn 2 */
+$("btOld").onclick=()=>{try{localStorage.setItem("dichtruyen:edold","1")}catch(e){}showTab("ed")};$("btNew").onclick=()=>{try{localStorage.removeItem("dichtruyen:edold")}catch(e){}showTab("ed")};
 $("mt1").onclick=()=>showTab("tr");$("mt2").onclick=()=>showTab("sc");$("mt3").onclick=()=>showTab("ed");
 try{const t=localStorage.getItem("dichtruyen:tab");if(t==="sc"||t==="ed")showTab(t)}catch(e){}
 /* ---------- Cảnh báo toàn cục khi mọi API key đã hết lượt gọi ---------- */
@@ -3348,7 +3360,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="17",APP_DATE="18/12/2026 17:01";
+const APP_VER="18",APP_DATE="19/12/2026 14:47";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
