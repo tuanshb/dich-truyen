@@ -31,6 +31,12 @@
       <button role="menuitem" data-cmd="zoomOut">Chữ nhỏ hơn (Ctrl −)</button>
       <button role="menuitem" data-cmd="zoomReset">Cỡ chữ mặc định (Ctrl 0)</button>
       <button role="menuitem" data-cmd="theme">Đổi giao diện sáng / tối</button>
+      <button role="menuitemcheckbox" data-cmd="toc" aria-checked="false">Mục lục chương</button>
+      <button role="menuitem" data-cmd="chRe">Mẫu nhận diện chương…</button>
+      <button role="menuitemcheckbox" data-cmd="sync" aria-checked="false">Đồng bộ cuộn hai panel</button>
+      <button role="menuitem" data-cmd="align">Gióng panel kia cùng dòng</button>
+      <button role="menuitemcheckbox" data-cmd="diff" aria-checked="false">So sánh hai panel (tô dòng khác, F7 nhảy)</button>
+      <button role="menuitem" data-cmd="folder">Tìm trong thư mục…</button>
       <button role="menuitem" data-cmd="recent">Tài liệu gần đây…</button>
       <button role="menuitem" data-cmd="baks">Bản sao lưu của tài liệu này…</button>
       <button role="menuitem" data-cmd="newDoc">Tài liệu trống ở panel đang chọn</button>
@@ -38,6 +44,7 @@
   </div>
 </header>
 <div id="panes" class="panes split">
+  <aside id="toc" hidden aria-label="Mục lục chương"><div class="toc-h"><b id="tocT">Mục lục</b><button data-cmd="chRe" title="Sửa mẫu nhận diện chương">⚙</button><button data-cmd="toc" title="Đóng mục lục" aria-label="Đóng mục lục">✕</button></div><ol id="tocL"></ol></aside>
   <section class="pane active" id="pane1" aria-label="Panel 1">
     <div class="ph"><span class="pn">1</span><span class="fn">Chưa có file</span><span class="dirty" hidden title="Chưa lưu">●</span><span class="lk" hidden title="Chỉ đọc">🔒</span><button class="cls" data-close="1" hidden title="Đóng file này" aria-label="Đóng file ở panel 1">✕</button></div>
     <div class="host"></div>
@@ -60,6 +67,12 @@
 </dialog>
 <dialog id="listDlg" aria-labelledby="listT" class="list">
   <form method="dialog"><h2 id="listT"></h2><ul id="listBody"></ul><div class="row"><button value="close">Đóng</button></div></form>
+</dialog>
+<dialog id="chDlg" aria-labelledby="chT">
+  <form method="dialog"><h2 id="chT">Mẫu nhận diện tiêu đề chương</h2>
+  <p class="hint">Mỗi dòng một biểu thức chính quy. Dòng văn bản khớp bất kỳ mẫu nào (và ngắn hơn 200 ký tự) được coi là tiêu đề chương.</p>
+  <textarea id="chTa" rows="7" spellcheck="false"></textarea>
+  <div class="row"><button type="button" id="chReset">Mặc định</button><button value="cancel">Huỷ</button><button value="ok" class="p">Lưu</button></div></form>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 <input id="fileIn" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
