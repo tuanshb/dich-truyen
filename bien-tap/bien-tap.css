@@ -1,0 +1,73 @@
+/* Trình biên tập: giao diện tối mặc định, sáng khi html[data-theme=light] */
+:root{--bg:#1b1c1f;--pane:#202124;--hd:#26282c;--hdA:#2f3a4a;--fg:#d7d9dd;--mut:#8b9099;--line:#34363b;--acc:#3b82f6;--cur:#f97316;--bm:#3b82f6;--gut:#1d1e21;--sel:#264f78;--alin:rgba(255,255,255,.035);--fs:16px}
+html[data-theme=light]{--bg:#f3f4f6;--pane:#fff;--hd:#eceef1;--hdA:#dbe7fb;--fg:#1f2328;--mut:#6b7280;--line:#d7dae0;--gut:#f7f8fa;--sel:#cfe2ff;--alin:rgba(0,0,0,.035)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:flex;flex-direction:column;height:100dvh;height:100vh;height:100dvh}
+button{font:inherit;color:inherit}
+/* Toolbar chỉ icon */
+.tb{display:flex;align-items:center;gap:2px;padding:4px 6px;background:var(--hd);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none}
+.tb>button,.menu>button{flex:none;width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.tb button:hover:not(:disabled),.tb button:focus-visible{background:var(--line);outline:none}
+.tb button:disabled{opacity:.35;cursor:default}
+.tb svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb button[aria-pressed=false] .split-line{opacity:.15}
+.sp{flex:1}
+.menu{position:relative}
+.pop[hidden]{display:none}
+.pop{position:fixed;right:6px;top:46px;z-index:50;min-width:240px;background:var(--pane);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:4px;display:flex;flex-direction:column}
+.pop button{text-align:left;padding:9px 12px;border:0;background:transparent;border-radius:6px;cursor:pointer}
+.pop button:hover,.pop button:focus-visible{background:var(--line);outline:none}
+.pop [aria-checked=true]::before{content:"✓ ";color:var(--acc)}
+.pop [aria-checked=false]::before{content:"✓ ";visibility:hidden}
+/* Hai panel: trên-dưới khi màn hình đứng, song song khi màn hình ngang */
+.panes{flex:1;min-height:0;display:flex;flex-direction:column}
+@media (orientation:landscape){.panes{flex-direction:row}}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 50%;background:var(--pane)}
+.panes:not(.split) #pane2,.panes:not(.split) .gut{display:none}
+.panes:not(.split) #pane1{flex-basis:100%!important}
+.ph{flex:none;display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--hd);border-bottom:2px solid transparent;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.pane.active .ph{background:var(--hdA);color:var(--fg);border-bottom-color:var(--acc)}
+.pn{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:var(--line);font-size:11px;font-weight:600}
+.pane.active .pn{background:var(--acc);color:#fff}
+.fn{overflow:hidden;text-overflow:ellipsis}
+.dirty{color:var(--cur)}
+.host{flex:1;min-height:0;position:relative}
+.host>.cm-editor{position:absolute;inset:0}
+.gut{flex:none;background:var(--line);touch-action:none}
+.panes .gut{height:6px;cursor:row-resize}
+@media (orientation:landscape){.panes .gut{width:6px;height:auto;cursor:col-resize}}
+.gut:hover,.gut:focus-visible,.gut.drag{background:var(--acc);outline:none}
+/* CodeMirror: cột số dòng bên phải, số dòng hiện tại màu cam */
+.cm-editor{height:100%;font-size:var(--fs);background:var(--pane);color:var(--fg)}
+.cm-editor.cm-focused{outline:none}
+.cm-editor .cm-scroller{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;line-height:1.65}
+.cm-content{padding:6px 0;caret-color:var(--fg)}
+.cm-line{padding:0 12px}
+.cm-gutters{order:2;inset-inline-start:auto!important;left:auto!important;right:0;inset-inline-end:0;background:var(--gut)!important;border-right:0!important;border-left:1px solid var(--line)!important;color:var(--mut)!important}
+.cm-content,.cm-line{flex-grow:1}
+.cm-lineNumbers .cm-gutterElement{font-family:ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;font-size:.8em;padding:0 10px 0 8px!important;min-width:4ch;text-align:right;line-height:2.0625}
+.cm-lineNumbers .cm-gutterElement.cm-activeLineGutter{color:var(--cur);font-weight:700;background:transparent}
+.cm-activeLineGutter{background:transparent!important}
+.cm-activeLine{background:var(--alin)!important}
+.cm-cursor{border-left-color:var(--fg)!important;border-left-width:2px!important}
+.cm-selectionBackground,.cm-focused .cm-selectionBackground,::selection{background:var(--sel)!important}
+.cm-panels{background:var(--hd)!important;color:var(--fg)!important;border-color:var(--line)!important}
+.cm-panels input,.cm-panels button{font:inherit;color:var(--fg);background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.cm-searchMatch{background:rgba(250,204,21,.28)!important;outline:1px solid rgba(250,204,21,.5)}
+.cm-searchMatch-selected{background:rgba(249,115,22,.55)!important}
+/* Thanh trạng thái */
+.sb{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 10px;padding-bottom:max(4px,env(safe-area-inset-bottom));background:var(--hd);border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
+.sb b{color:var(--fg);font-weight:600}
+.sb .cur{color:var(--cur)}
+/* Hộp thoại, thông báo */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--pane);color:var(--fg);padding:16px 18px;min-width:280px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 8px;font-size:16px}
+dialog input{width:100%;font:inherit;font-size:18px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:6px 0 12px}
+.row{display:flex;gap:8px;justify-content:flex-end}
+.row button{padding:7px 16px;border-radius:8px;border:1px solid var(--line);background:var(--hd);cursor:pointer}
+.row button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.hint{font-size:12px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);max-width:92vw;background:#111827;color:#fff;padding:9px 14px;border-radius:9px;font-size:13px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+@media (max-width:520px){.tb>button,.menu>button{width:34px;height:36px}.ph{font-size:12px}.cm-line{padding:0 8px}}
