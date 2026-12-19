@@ -1,0 +1,3 @@
+# Không đưa file sao lưu chứa khoá API lên Git
+*.sao-luu*.json
+dich-truyen-sao-luu-*.json

@@ -424,6 +424,39 @@ async function openBook(book) {
   return true;
 }
 
+/* ---------- Chuyển dự án của Biên tập AI cũ (CSDL "dichtruyen", kho eds/edch) sang trình mới ---------- */
+// Chỉ đọc, không sửa hay xoá dữ liệu cũ. Panel 1: bản đã biên tập (hoặc bản dịch), panel 2: bản gốc.
+function oldDb() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open("dichtruyen"); // không truyền phiên bản: mở đúng phiên bản hiện có, không nâng cấp
+    r.onupgradeneeded = () => { r.transaction.abort(); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error || new Error("Không có dữ liệu cũ"));
+  });
+}
+async function oldGet(store, index, key) {
+  const d = await oldDb();
+  try {
+    if (!d.objectStoreNames.contains(store)) return [];
+    return await new Promise((ok, no) => { const s = d.transaction(store).objectStore(store), r = index ? s.index(index).getAll(key) : s.getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); });
+  } finally { d.close(); }
+}
+async function showOldEds() {
+  let eds = [];
+  try { eds = await oldGet("eds"); } catch (e) { eds = []; }
+  eds.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  showList("Dự án của Biên tập AI cũ", eds.map((p) => ({
+    html: `<div class="li-main"><b>${esc(p.name || p.title || p.id)}</b><span class="hint">${fmt(p.n || 0)} chương${p.done ? ` · đã biên tập ${fmt(p.done)}` : ""}${p.updated ? " · " + hhmm(p.updated) : ""}</span></div><button data-a="o">Mở</button>`,
+    on: { o: async () => {
+      const rows = (await oldGet("edch", "pid", p.id)).sort((a, b) => a.idx - b.idx);
+      const join = (pick, title) => rows.map((r) => { const t = (title(r) || "").trim(), b = String(pick(r) || "").trim(); return t ? t + "\n\n" + b : b; }).join("\n\n");
+      const tr = join((r) => r.out || r.out2 || r.out1 || r.tr || "", (r) => r.trTitle || r.rawTitle);
+      const src = join((r) => r.raw || "", (r) => r.rawTitle);
+      listDlg.close();
+      await openBook({ id: "ed-" + p.id, title: p.name || p.title || "Dự án cũ", tr, src: src.trim() ? src : "" });
+    } },
+  })), "Không có dự án nào trong Biên tập AI cũ.");
+}
+
 /* ---------- Sao chép / Dán ---------- */
 async function copy() {
   const v = active.ed.view, s = v.state.selection.main;
@@ -516,7 +549,7 @@ const CMD = {
   chRe: editChRe,
   sync: () => { prefs.sync = !prefs.sync; savePrefs(); paintMenuChecks(); toast(prefs.sync ? "Đã bật đồng bộ cuộn theo tỉ lệ. Dùng \"Gióng panel kia cùng dòng\" để căn lại." : "Đã tắt đồng bộ cuộn."); },
   align: () => { if (!prefs.split) return toast("Hãy bật chia đôi cửa sổ trước."); const n = alignFrom(active.ed.view); toast(`Đã gióng panel kia tới dòng ${fmt(n)}`); },
-  diff: toggleDiff, folder: folderSearch, autofix: () => afxPanel.toggle(),
+  diff: toggleDiff, folder: folderSearch, oldEds: showOldEds, autofix: () => afxPanel.toggle(),
   newDoc: async () => { const p = active; if (!confirmDiscard(p)) return; await openDoc(p, { text: "", name: "", kind: "blank" }); p.ed.view.focus(); },
 };
 document.addEventListener("click", (e) => {
@@ -695,6 +728,11 @@ async function folderSearch() {
   })), "Không có kết quả.");
 }
 if (!window.showDirectoryPicker) $("[data-cmd=folder]").hidden = true;
+// Mở file .txt / .md bằng "Mở bằng" của hệ điều hành khi ứng dụng được cài (PWA, Chrome/Edge máy tính)
+if ("launchQueue" in window) window.launchQueue.setConsumer(async (lp) => {
+  await ready;
+  for (const [i, h] of (lp.files || []).slice(0, 2).entries()) { const p = panes[i] || active; if (confirmDiscard(p)) await loadInto(p, await h.getFile(), h); }
+});
 
 /* ---------- Khởi động ---------- */
 applyLook(); applySplit(); paintMenuChecks();

@@ -1,1 +1,53 @@
 # dich-truyen
+
+Ứng dụng web tĩnh (GitHub Pages) để dịch truyện bằng AI, đọc sách và biên tập bản dịch. Mọi dữ liệu (sách, bản dịch, khoá API) nằm trong trình duyệt của bạn; không có máy chủ riêng.
+
+## Các trang
+
+| Trang | Việc |
+| --- | --- |
+| `dich-truyen.html` | Trang chính: tab Dịch truyện, Cào truyện, Biên tập. Đây là đường dẫn mà các file khác liên kết tới, không đổi tên. |
+| `bien-tap.html` | Trình biên tập (nhúng trong tab Biên tập, hoặc mở ở tab riêng). |
+| `reader.html`, `library.html`, `cao-truyen.html` | Đọc sách, thư viện, cào truyện. |
+| `hanviet/`, `thuatngu/` | Bảng Hán-Việt và thuật ngữ, kèm script dựng lại. |
+
+## Trình biên tập
+
+Hai panel (trên-dưới khi màn hình đứng, song song khi xoay ngang), cột số dòng bên phải với dòng hiện tại màu cam, file 30 MB vẫn mượt. Tự lưu nháp 5 giây một lần, giữ 5 bản sao lưu, mở lại đúng phiên làm việc. Mở / lưu file thật trên Chrome và Edge máy tính; trình duyệt khác thì tải về.
+
+### Phím tắt
+
+| Phím | Việc |
+| --- | --- |
+| Ctrl+O / Ctrl+S | Mở / lưu file |
+| Ctrl+G | Đi đến dòng |
+| Ctrl+F / Ctrl+H | Tìm / tìm và thay (regex, phân biệt hoa thường, nguyên từ, trong vùng chọn) |
+| F3 / Shift+F3 | Kết quả tìm kế / trước |
+| Ctrl+Enter (trong ô thay) | Thay tất cả (một bước hoàn tác) |
+| Ctrl+D | Chọn thêm chỗ giống chữ đang chọn |
+| Ctrl+F2 | Đặt / gỡ bookmark ở dòng hiện tại |
+| F2 / Shift+F2 | Bookmark kế / trước |
+| F7 / Shift+F7 | Chỗ khác nhau kế / trước (khi bật So sánh hai panel) |
+| F8 / Shift+F8 | Lỗi Auto fix kế / trước |
+| Ctrl + / Ctrl − / Ctrl 0 | Cỡ chữ |
+| Esc | Đóng thanh tìm, thoát toàn màn hình |
+
+Menu ⋯ có thêm: wrap, khoá chỉ đọc, giao diện sáng / tối, mục lục chương (sửa được mẫu nhận diện), đồng bộ cuộn, so sánh hai panel, tìm trong thư mục, tài liệu gần đây, bản sao lưu, mở dự án từ Biên tập AI cũ.
+
+### Auto fix
+
+Soát offline, không gửi dữ liệu đi đâu. Nhóm **Chắc chắn** (áp dụng hàng loạt được, một bước hoàn tác): A1 khoảng trắng thừa, A2 khoảng trắng quanh dấu câu, A3 dấu ba chấm và dấu câu lặp, A4 ngoặc và ngoặc kép, A5 gạch thoại, A6 chuẩn hoá Unicode NFC, A7 kiểu đặt dấu thanh (hòa / hoà), A8 viết hoa đầu câu, A9 hư từ lặp. Nhóm **Nên xem**: B1 âm tiết không hợp lệ (bảng âm tiết sinh bằng luật ngữ âm, có gợi ý), B2 chữ dính. Mỗi quy tắc bật / tắt riêng cho văn xuôi và lời thoại; từ điển riêng để tên nhân vật, từ ngoại lai không bị báo.
+
+Tick ô **AI** để soát thêm bằng AI, dùng chung khoá và mô hình với tab Dịch truyện. AI chỉ gợi ý, không tự sửa; có ước lượng token trước khi chạy, nhật ký, theo dõi khoá, và chạy tiếp được sau khi đóng trang hay mất mạng.
+
+## Phát hành
+
+Mỗi lần đổi giao diện: tăng `APP_VER` / `APP_DATE` trong `dich-truyen.html` và `CACHE` trong `sw.js`, thêm file mới vào `SHELL` của `sw.js`. Thư viện CodeMirror được đóng gói sẵn ở `bien-tap/vendor/codemirror.js` (cách dựng lại ghi ở đầu `bien-tap/vendor/build.mjs`); repo không có bước build.
+
+## Bảo mật
+
+Không đưa file sao lưu (`dich-truyen-sao-luu-*.json`) lên Git hay chia sẻ: file chứa khoá API dạng văn bản thường. Nếu lỡ chia sẻ, hãy thu hồi và tạo khoá mới.
+
+## Nguồn dữ liệu bên thứ ba
+
+Xem [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
