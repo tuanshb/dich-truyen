@@ -1,0 +1,214 @@
+// Quy tắc Auto fix offline (§8.2 nhóm A, B1–B2). Module thuần: chạy được trong Web Worker và luồng chính.
+// Mỗi vấn đề: { rule, sev: "safe"|"review"|"suspect", from, to, orig, sugg: [chuỗi…], reason }
+import { isSyllable, restyle, suggest, splitStuck, fromTelex, VN_LETTERS, VN_MARKED } from "./syllable.js";
+
+export const RULES = {
+  A1: { sev: "safe", name: "Khoảng trắng thừa" },
+  A2: { sev: "safe", name: "Khoảng trắng quanh dấu câu" },
+  A3: { sev: "safe", name: "Dấu ba chấm, dấu câu lặp" },
+  A4: { sev: "safe", name: "Dấu ngoặc, ngoặc kép" },
+  A5: { sev: "safe", name: "Gạch đầu lời thoại" },
+  A6: { sev: "safe", name: "Chuẩn hoá Unicode (NFC)" },
+  A7: { sev: "safe", name: "Kiểu đặt dấu thanh" },
+  A8: { sev: "safe", name: "Viết hoa đầu câu" },
+  A9: { sev: "safe", name: "Hư từ lặp liền nhau" },
+  B1: { sev: "review", name: "Âm tiết không hợp lệ" },
+  B2: { sev: "review", name: "Chữ dính nhau" },
+};
+// Mặc định: lời thoại không bị sửa hư từ lặp (nhấn mạnh, nói lắp), còn lại bật cả hai ngữ cảnh
+export function defaultOpts() {
+  const rules = {}; for (const k of Object.keys(RULES)) rules[k] = { p: true, d: k !== "A9" };
+  return { rules, ellipsis: "...", quote: "curly", dash: "-", tone: "old" };
+}
+export const FUNC_WORDS = ["của", "và", "là", "những", "các", "để", "thì", "mà", "với", "cho", "đã", "sẽ", "đang", "bị", "được", "rằng", "nhưng", "hoặc", "tại", "vì", "nên", "từng", "cũng", "vẫn", "này", "ấy", "kia", "trong", "ngoài", "trên", "dưới"];
+const FUNC = new Set(FUNC_WORDS);
+const ABBR = new Set(["mr", "mrs", "ms", "dr", "st", "jr", "sr", "tp", "tr", "v.v", "vv", "ths", "ts", "gs", "pgs", "bs", "ks", "no", "vol", "ch", "q", "p", "tx"]);
+const WS = "[ \\t\\u00a0\\u3000]";
+const TOKEN = /[\p{L}\p{M}]+/gu;
+const URL_RE = /\b(?:https?:\/\/|www\.)\S+|[\w.+-]+@[\w-]+\.[\w.]+/g;
+const DASHES = "-–—―";
+
+// Giữ kiểu hoa/thường của chữ gốc khi thay bằng gợi ý
+function keepCase(orig, sug) {
+  if (orig === orig.toUpperCase() && orig.length > 1) return sug.toUpperCase();
+  if (orig[0] !== orig[0].toLowerCase()) return sug[0].toUpperCase() + sug.slice(1);
+  return sug;
+}
+
+// Phạm vi lời thoại trong một dòng: dòng mở bằng gạch thoại, hoặc phần nằm trong ngoặc kép
+function dialogueMask(line) {
+  if (new RegExp(`^${WS}*[${DASHES}]`).test(line)) return () => true;
+  const spans = []; let open = -1, straight = -1;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === "“" || c === "«") open = i;
+    else if ((c === "”" || c === "»") && open >= 0) { spans.push([open, i]); open = -1; }
+    else if (c === '"') { if (straight < 0) straight = i; else { spans.push([straight, i]); straight = -1; } }
+  }
+  if (open >= 0) spans.push([open, line.length]);
+  if (!spans.length) return () => false;
+  return (pos) => spans.some(([a, b]) => pos > a && pos <= b);
+}
+
+// Quét một mảng dòng. off: vị trí đầu dòng đầu tiên trong tài liệu; prev: dòng ngay trước (null nếu là đầu văn bản)
+export function scanLines(lines, off, prev, o, out = []) {
+  for (const line of lines) { scanLine(line, off, prev, o, out); off += line.length + 1; prev = line; }
+  return out;
+}
+
+export function scanLine(line, off, prev, o, out) {
+  if (!line) return out;
+  const found = [];
+  const dlg = dialogueMask(line);
+  const on = (rule, pos) => { const r = o.rules[rule]; return r && (dlg(pos) ? r.d : r.p); };
+  const add = (rule, from, to, sugg, reason, sev) => {
+    const orig = line.slice(from, to);
+    if (!on(rule, from)) return;
+    if (o.ignore && o.ignore.has(rule + "|" + orig.toLowerCase())) return;
+    found.push({ rule, sev: sev || RULES[rule].sev, from, to, orig, sugg: Array.isArray(sugg) ? sugg : [sugg], reason });
+  };
+  // A6: chưa ở dạng NFC thì chỉ báo A6 cho dòng này, các quy tắc khác chạy lại sau khi sửa
+  if (line.normalize("NFC") !== line) {
+    for (const m of line.matchAll(TOKEN)) { const t = m[0], n = t.normalize("NFC"); if (n !== t) add("A6", m.index, m.index + t.length, n, "Chữ đang ở dạng tổ hợp (dấu tách rời), chuyển về dạng dựng sẵn NFC để tìm kiếm và hiển thị đúng"); }
+    return flush();
+  }
+  const urls = []; for (const m of line.matchAll(URL_RE)) urls.push([m.index, m.index + m[0].length]);
+  const inUrl = (i) => urls.some(([a, b]) => i >= a && i < b);
+
+  // A1 khoảng trắng thừa
+  const lead = line.match(new RegExp(`^${WS}+`));
+  if (lead && lead[0].length < line.length) add("A1", 0, lead[0].length, "", "Khoảng trắng đầu dòng");
+  const trail = line.match(new RegExp(`${WS}+$`));
+  if (trail) add("A1", trail.index, line.length, "", lead && lead[0].length === line.length ? "Dòng chỉ có khoảng trắng" : "Khoảng trắng cuối dòng");
+  for (const m of line.matchAll(new RegExp(`(?<=\\S)(?:[ \\u00a0\\u3000]{2,}|[ \\u00a0\\u3000]*\\t${WS}*)(?=\\S)`, "g")))
+    add("A1", m.index, m.index + m[0].length, " ", m[0].includes("\t") ? "Ký tự tab giữa dòng" : "Nhiều khoảng trắng liên tiếp");
+
+  // A2 khoảng trắng quanh dấu câu
+  for (const m of line.matchAll(/(?<=[\p{L}\p{N}”’)\]])[ \u00a0]+(?=[,.;:!?…])/gu)) {
+    const nx = line.slice(m.index + m[0].length);
+    if (/^\.\d/.test(nx) || inUrl(m.index)) continue;
+    add("A2", m.index, m.index + m[0].length, "", "Không đặt khoảng trắng trước dấu câu");
+  }
+  for (const m of line.matchAll(/(?<=[\p{L}][”’)]?)([,;:])(?=[“«"]?\p{L})/gu)) {
+    if (inUrl(m.index)) continue;
+    add("A2", m.index, m.index + 1, m[1] + " ", "Thiếu khoảng trắng sau dấu câu");
+  }
+  for (const m of line.matchAll(/(?<=[\p{Ll}][”’)]?)(\.\.\.|[.!?…]+)(?=\p{Lu})/gu)) {
+    if (inUrl(m.index)) continue;
+    const w = line.slice(0, m.index).match(/([\p{L}.]+)[”’)]?$/u);
+    const wl = w ? w[1].toLowerCase().replace(/^\.+/, "") : "", last = wl.split(".").pop();
+    if (w && (ABBR.has(wl) || ABBR.has(last) || last.length === 1)) continue;
+    add("A2", m.index, m.index + m[1].length, m[1] + " ", "Thiếu khoảng trắng sau dấu kết câu");
+  }
+
+  // A3 dấu ba chấm, dấu câu lặp
+  const ell = o.ellipsis === "…" ? "…" : "...";
+  for (const m of line.matchAll(/\.(?:[ ]?\.){2,}|…+/g)) if (m[0] !== ell) add("A3", m.index, m.index + m[0].length, ell, `Thống nhất dấu ba chấm thành "${ell}"`);
+  for (const m of line.matchAll(/([!?,;:])\1+/g)) add("A3", m.index, m.index + m[0].length, m[1], "Dấu câu lặp");
+  for (const m of line.matchAll(/(?<![.\d])\.\.(?![.\d])/g)) add("A3", m.index, m.index + 2, ".", "Hai dấu chấm liền nhau");
+
+  // A4 ngoặc
+  for (const m of line.matchAll(/([(\[])[ \u00a0]+(?=\S)/g)) add("A4", m.index + 1, m.index + m[0].length, "", "Không có khoảng trắng ngay sau dấu mở ngoặc");
+  for (const m of line.matchAll(/(?<=\S)[ \u00a0]+(?=[)\]])/g)) add("A4", m.index, m.index + m[0].length, "", "Không có khoảng trắng ngay trước dấu đóng ngoặc");
+  if (o.quote === "curly" || o.quote === "straight") {
+    const [qo, qc] = o.quote === "curly" ? ["“", "”"] : ['"', '"'];
+    const st = [...line.matchAll(/"/g)];
+    if (o.quote === "curly" && st.length >= 2 && st.length % 2 === 0) st.forEach((m, i) => add("A4", m.index, m.index + 1, i % 2 ? qc : qo, "Thống nhất kiểu ngoặc kép “…”"));
+    for (const m of line.matchAll(o.quote === "curly" ? /[«»]/g : /[“”«»]/g)) add("A4", m.index, m.index + 1, /[“«]/.test(m[0]) ? qo : qc, `Thống nhất kiểu ngoặc kép ${qo}…${qc}`);
+    for (const m of line.matchAll(/([“«])[ \u00a0]+(?=\S)/g)) add("A4", m.index + 1, m.index + m[0].length, "", "Không có khoảng trắng ngay sau ngoặc kép mở");
+    for (const m of line.matchAll(/(?<=\S)[ \u00a0]+(?=[”»])/g)) add("A4", m.index, m.index + m[0].length, "", "Không có khoảng trắng ngay trước ngoặc kép đóng");
+  }
+
+  // A5 gạch đầu lời thoại
+  const dm = line.match(new RegExp(`^(${WS}*)([${DASHES}])(${WS}*)(?=[^\\s\\d${DASHES}])`));
+  if (dm && DASHES.includes(o.dash)) {
+    const want = o.dash + " ", got = dm[2] + dm[3];
+    if (got !== want) add("A5", dm[1].length, dm[0].length, want, `Thống nhất gạch đầu lời thoại thành "${o.dash}" và một khoảng trắng`);
+  }
+
+  // Chữ trong dòng
+  const toks = [];
+  for (const m of line.matchAll(TOKEN)) toks.push({ t: m[0], a: m.index, b: m.index + m[0].length });
+  const user = o.user || new Set();
+  const func = o.func ? (o._fs || (o._fs = new Set(o.func))) : FUNC;
+  const marked = toks.filter((k) => [...k.t.toLowerCase()].some((c) => VN_MARKED.has(c))).length;
+  const vnLine = marked >= 3 && marked / toks.length >= 0.4;
+
+  // A8 viết hoa đầu câu
+  const capAt = (i, why) => {
+    const k = toks.find((x) => x.a === i); if (!k || user.has(k.t) || inUrl(i)) return;
+    add("A8", i, i + 1, line[i].toUpperCase(), why);
+  };
+  const first = line.match(new RegExp(`^${WS}*(?:[${DASHES}]${WS}*)?[“"«(]?(\\p{Ll})`, "u"));
+  if (first && (prev == null || !prev.trim() || /[.!?…:”"»)]\s*$/.test(prev))) capAt(first[0].length - 1, "Viết hoa chữ đầu đoạn");
+  for (const m of line.matchAll(/:\s*[“"«](\p{Ll})/gu)) capAt(m.index + m[0].length - 1, "Viết hoa chữ đầu lời dẫn trong ngoặc kép");
+  for (const m of line.matchAll(/(?<!\.)([.!?])([”"’)»]?)(\s+)([“"«(]?)(\p{Ll})/gu)) {
+    const before = line.slice(0, m.index).match(/([\p{L}.]+)$/u);
+    if (before && (ABBR.has(before[1].toLowerCase()) || before[1].length === 1)) continue;
+    capAt(m.index + m[0].length - 1, "Viết hoa sau dấu kết câu");
+  }
+
+  // A7, A9, B1, B2
+  for (let i = 0; i < toks.length; i++) {
+    const k = toks[i], lw = k.t.toLowerCase();
+    // A9 hư từ lặp liền nhau
+    if (i > 0) {
+      const p = toks[i - 1];
+      if (p.t.toLowerCase() === lw && func.has(lw) && /^[ \u00a0]+$/.test(line.slice(p.b, k.a))) add("A9", p.b, k.b, "", `Hư từ "${lw}" lặp liền nhau, xoá một lần`);
+    }
+    const raw = rawAround(line, k.a, k.b);
+    if (/[\d@\/\\_]/.test(raw) || inUrl(k.a) || user.has(k.t) || user.has(lw)) continue;
+    if (/[fjwz]/.test(lw) || [...lw].some((c) => !VN_LETTERS.has(c) && c !== "đ")) continue;
+    if (k.t.length > 1 && k.t === k.t.toUpperCase()) continue;
+    const hasMark = [...lw].some((c) => VN_MARKED.has(c));
+    // A7 kiểu đặt dấu
+    if (o.tone === "old" || o.tone === "new") {
+      const r = restyle(lw, o.tone);
+      if (r !== lw && isSyllable(lw)) add("A7", k.a, k.b, keepCase(k.t, r), o.tone === "old" ? "Đặt dấu kiểu cũ (hòa, thúy)" : "Đặt dấu kiểu mới (hoà, thuý)");
+    }
+    // B2c chữ thường liền chữ hoa giữa từ: bạnAnh
+    const up = [...k.t].findIndex((c, j) => j > 0 && c !== c.toLowerCase() && k.t[j - 1] === k.t[j - 1].toLowerCase());
+    if (up > 0 && (hasMark || vnLine)) {
+      const a = k.t.slice(0, up), b = k.t.slice(up);
+      if (isSyllable(a.toLowerCase()) && isSyllable(b.toLowerCase())) { add("B2", k.a, k.b, a + " " + b, "Chữ thường dính liền chữ hoa, có thể thiếu khoảng trắng"); continue; }
+    }
+    if (isSyllable(lw)) continue;
+    if (!hasMark) {
+      // Chữ không dấu: chỉ bắt lỗi gõ Telex còn sót trên dòng rõ ràng là tiếng Việt (tránh báo nhầm tiếng Anh)
+      if (!vnLine) continue;
+      const tx = fromTelex(lw, o.tone === "new" ? "new" : "old");
+      if (tx) add("B1", k.a, k.b, keepCase(k.t, tx), "Có vẻ là lỗi gõ Telex còn sót");
+      continue;
+    }
+    const splits = splitStuck(lw);
+    const sg = suggest(lw, o.tone === "new" ? "new" : "old").map((s) => keepCase(k.t, s));
+    // Chỉ sai dấu (cùng khung chữ không dấu) thì ưu tiên sửa dấu hơn là tách chữ
+    const sameFrame = sg.filter((s) => plain(s) === plain(k.t));
+    if (sameFrame.length) { add("B1", k.a, k.b, sameFrame, sameFrame.length === 1 ? "Sai dấu, có một cách sửa" : "Sai dấu, chọn cách sửa"); continue; }
+    if (splits.length) {
+      add("B2", k.a, k.b, splits.map((s) => { const j = s.indexOf(" "); return k.t.slice(0, j) + " " + k.t.slice(j); }), splits.length > 1 ? "Hai âm tiết dính nhau, có nhiều cách tách" : "Hai âm tiết dính nhau");
+      continue;
+    }
+    if (sg.length) add("B1", k.a, k.b, sg, sg.length === 1 ? "Âm tiết không hợp lệ, có một cách sửa" : "Âm tiết không hợp lệ trong tiếng Việt, chọn cách sửa");
+    else add("B1", k.a, k.b, [], "Âm tiết không hợp lệ, không có gợi ý", "suspect");
+  }
+  return flush();
+
+  function flush() {
+    // Bỏ các vấn đề chồng nhau trong cùng dòng (giữ cái được báo trước), rồi đổi sang vị trí trong tài liệu
+    found.sort((x, y) => x.from - y.from || x.to - y.to);
+    let end = -1;
+    for (const f of found) {
+      if (f.from < end || (f.from === end && f.from === f.to)) continue;
+      end = f.to; f.from += off; f.to += off; out.push(f);
+    }
+    return out;
+  }
+}
+const plain = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+// Chuỗi liền mạch (không khoảng trắng) chứa chữ, để nhận ra mã, số, đường dẫn
+function rawAround(line, a, b) {
+  while (a > 0 && !/\s/.test(line[a - 1])) a--;
+  while (b < line.length && !/\s/.test(line[b])) b++;
+  return line.slice(a, b);
+}
