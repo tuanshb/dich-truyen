@@ -71,3 +71,15 @@ dialog input{width:100%;font:inherit;font-size:18px;padding:8px 10px;border:1px 
 .hint{font-size:12px;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);max-width:92vw;background:#111827;color:#fff;padding:9px 14px;border-radius:9px;font-size:13px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 @media (max-width:520px){.tb>button,.menu>button{width:34px;height:36px}.ph{font-size:12px}.cm-line{padding:0 8px}}
+/* Giai đoạn 2: thanh khôi phục nháp, nút ở thanh trạng thái, danh sách */
+.rec{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;background:#3b2f12;color:#fde68a;font-size:13px}
+html[data-theme=light] .rec{background:#fef3c7;color:#78350f}
+.rec button{padding:3px 10px;border-radius:6px;border:1px solid currentColor;background:transparent;cursor:pointer;font-size:12px}
+.sbb{border:0;background:transparent;color:inherit;font:inherit;padding:0 2px;cursor:pointer;text-decoration:underline dotted}
+.sbb:hover{color:var(--fg)}
+dialog.list{width:min(560px,94vw)}
+#listBody{list-style:none;margin:0 0 12px;padding:0;max-height:60vh;overflow:auto}
+#listBody li{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.li-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.li-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#listBody button{padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--hd);cursor:pointer;flex:none}
