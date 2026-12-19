@@ -29,6 +29,8 @@
       <button role="menuitem" data-cmd="zoomOut">Chữ nhỏ hơn (Ctrl −)</button>
       <button role="menuitem" data-cmd="zoomReset">Cỡ chữ mặc định (Ctrl 0)</button>
       <button role="menuitem" data-cmd="theme">Đổi giao diện sáng / tối</button>
+      <button role="menuitem" data-cmd="recent">Tài liệu gần đây…</button>
+      <button role="menuitem" data-cmd="baks">Bản sao lưu của tài liệu này…</button>
       <button role="menuitem" data-cmd="newDoc">Tài liệu trống ở panel đang chọn</button>
     </div>
   </div>
@@ -53,6 +55,9 @@
     <input id="gotoN" type="number" min="1" inputmode="numeric" autocomplete="off">
     <div class="row"><button value="cancel" type="submit">Huỷ</button><button value="ok" type="submit" class="p">Đi</button></div>
   </form>
+</dialog>
+<dialog id="listDlg" aria-labelledby="listT" class="list">
+  <form method="dialog"><h2 id="listT"></h2><ul id="listBody"></ul><div class="row"><button value="close">Đóng</button></div></form>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 <input id="fileIn" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>

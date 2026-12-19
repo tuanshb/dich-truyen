@@ -1,13 +1,17 @@
-// Trình biên tập — giai đoạn 1: khung, 2 panel, toolbar, thanh trạng thái, đi đến dòng, mở/lưu cơ bản.
+// Trình biên tập — giai đoạn 1–2: khung, 2 panel, toolbar, thanh trạng thái, đi đến dòng,
+// mở/lưu (giữ encoding, CRLF/LF), nháp tự động, bản sao lưu xoay vòng, nhớ phiên, khôi phục sau sự cố,
+// phát hiện file bị sửa bên ngoài, mở truyện từ tab Dịch truyện.
 import { EditorView, EditorSelection, openSearchPanel } from "./vendor/codemirror.js";
 import { createEditor, countText } from "./editor.js";
 import { pickFile, readFile, saveFile, canWriteBack } from "./file.js";
+import * as store from "./store.js";
 
 const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const PREF_KEY = "bientap:prefs";
+const PREF_KEY = "bientap:prefs", SESS_KEY = "bientap:session";
 const COARSE = matchMedia("(pointer:coarse)").matches;
 const LIGHT_MB = COARSE ? 15 : 50; // từ ngưỡng này bật chế độ nhẹ
+const DRAFT_MS = 5000, DOC_KEEP = 20;
+const ENCS = ["UTF-8", "UTF-8 BOM", "UTF-16 LE", "UTF-16 BE"];
 
 const prefs = Object.assign({ split: true, ratio: 50, wrap: true, fs: 16, theme: "dark" }, safeJSON(localStorage.getItem(PREF_KEY)));
 function safeJSON(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
@@ -15,15 +19,24 @@ const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(pr
 
 let toastT = 0;
 function toast(msg, ms = 3500) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
+const fmt = (n) => n.toLocaleString("vi-VN");
+const hhmm = (t) => new Date(t).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+const kchars = (n) => (n < 1000 ? fmt(n) + " ký tự" : fmt(Math.round(n / 1000)) + " nghìn ký tự");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /* ---------- Panel ---------- */
+const blankMeta = () => ({ docId: null, name: "", kind: "blank", handle: null, enc: "UTF-8", eol: "LF", mixed: false, dirty: false, light: false, fileMtime: 0, bookId: null });
 const panes = [1, 2].map((n) => {
   const el = $("#pane" + n);
-  const p = { n, el, name: "", handle: null, enc: "UTF-8", eol: "LF", mixed: false, dirty: false, light: false, counts: null, countT: 0 };
+  const p = { n, el, ...blankMeta(), counts: null, countT: 0, draftT: 0 };
   p.ed = createEditor($(".host", el), {
     onUpdate: (u) => {
-      if (u.docChanged) { if (!p.dirty) { p.dirty = true; paintHeader(p); } p.counts = null; scheduleCount(p); }
+      if (u.docChanged) {
+        if (!p.dirty) { p.dirty = true; paintHeader(p); }
+        p.counts = null; scheduleCount(p); scheduleDraft(p);
+      }
       if (u.docChanged || u.selectionSet || u.focusChanged) { if (p === active) paintStatus(); }
+      if (u.selectionSet || u.viewportChanged) scheduleSession();
     },
     onFocus: () => setActive(p),
     keys: [
@@ -42,13 +55,14 @@ function setActive(p) {
   if (active === p) return;
   active = p;
   panes.forEach((q) => q.el.classList.toggle("active", q === p));
-  $('[data-cmd=lock]').setAttribute("aria-checked", String(p.ed.readOnly));
-  paintStatus();
+  $("[data-cmd=lock]").setAttribute("aria-checked", String(p.ed.readOnly));
+  paintStatus(); scheduleSession();
 }
 
 function paintHeader(p) {
-  $(".fn", p.el).textContent = p.name || "Chưa có file";
-  $(".fn", p.el).title = p.name || "";
+  const fn = $(".fn", p.el);
+  fn.textContent = p.name || "Chưa có file";
+  fn.title = p.name ? p.name + (p.kind === "book" ? " (từ tab Dịch truyện)" : p.handle ? "" : " (lưu bằng cách tải về)") : "";
   $(".dirty", p.el).hidden = !p.dirty;
   $(".lk", p.el).hidden = !p.ed.readOnly;
 }
@@ -64,7 +78,6 @@ function scheduleCount(p) {
   }, big ? 1500 : 400);
 }
 
-const fmt = (n) => n.toLocaleString("vi-VN");
 function paintStatus() {
   const p = active, st = p.ed.view.state, doc = st.doc, sel = st.selection.main;
   const line = doc.lineAt(sel.head), col = sel.head - line.from + 1;
@@ -75,45 +88,242 @@ function paintStatus() {
   ];
   if (!sel.empty) {
     const t = st.sliceDoc(sel.from, sel.to);
-    const w = (t.match(/\S+/g) || []).length;
-    parts.push(`<span>Đang chọn <b>${fmt(w)}</b> từ · <b>${fmt(t.replace(/\n/g, "").length)}</b> ký tự</span>`);
+    parts.push(`<span>Đang chọn <b>${fmt((t.match(/\S+/g) || []).length)}</b> từ · <b>${fmt(t.replace(/\n/g, "").length)}</b> ký tự</span>`);
   }
-  parts.push(`<span>${p.enc}</span>`, `<span title="${p.mixed ? "File gốc lẫn lộn CRLF và LF; khi lưu sẽ thống nhất" : "Kiểu xuống dòng"}">${p.eol}${p.mixed ? "*" : ""}</span>`);
-  parts.push(`<span>${p.ed.readOnly ? "Chỉ đọc · " : ""}${p.dirty ? "Chưa lưu" : p.name ? "Đã lưu" : "Tài liệu trống"}</span>`);
+  parts.push(`<button class="sbb" data-sb="enc" title="Bấm để đổi encoding khi lưu">${p.enc}</button>`,
+    `<button class="sbb" data-sb="eol" title="${p.mixed ? "File gốc lẫn lộn CRLF và LF; khi lưu sẽ thống nhất. " : ""}Bấm để đổi kiểu xuống dòng khi lưu">${p.eol}${p.mixed ? "*" : ""}</button>`);
+  parts.push(`<span>${p.ed.readOnly ? "Chỉ đọc · " : ""}${p.dirty ? "Chưa lưu · có nháp tự động" : p.name ? "Đã lưu" : "Tài liệu trống"}</span>`);
   $("#sb").innerHTML = parts.join("");
 }
+$("#sb").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sb]"); if (!b) return;
+  const p = active;
+  if (b.dataset.sb === "enc") p.enc = ENCS[(ENCS.indexOf(p.enc) + 1) % ENCS.length] || "UTF-8";
+  else { p.eol = p.eol === "CRLF" ? "LF" : "CRLF"; p.mixed = false; }
+  p.dirty = true; paintHeader(p); paintStatus(); scheduleDraft(p);
+  toast(b.dataset.sb === "enc" ? `Khi lưu sẽ dùng ${p.enc}` : `Khi lưu sẽ dùng xuống dòng ${p.eol}`);
+});
 
-/* ---------- Mở / lưu ---------- */
+/* ---------- Tài liệu: tạo, nháp, lưu, sao lưu ---------- */
+const metaOf = (p, extra) => ({ id: p.docId, name: p.name, kind: p.kind, handle: p.handle, enc: p.enc, eol: p.eol, mixed: p.mixed, dirty: p.dirty, fileMtime: p.fileMtime, bookId: p.bookId, ...extra });
+
+// Nạp văn bản vào panel như một tài liệu mới (lưu bản gốc làm bản sao lưu đầu tiên)
+async function openDoc(p, { text, name, kind, handle = null, enc = "UTF-8", eol = "LF", mixed = false, fileMtime = 0, bookId = null, size = text.length }) {
+  p.light = size / 1048576 >= LIGHT_MB;
+  p.ed.load(text);
+  p.ed.setWrap(p.light ? false : prefs.wrap);
+  Object.assign(p, { docId: store.newId(), name, kind, handle, enc, eol, mixed, fileMtime, bookId, dirty: false, counts: null });
+  clearTimeout(p.draftT); p.draftT = 0; hideRecover(p);
+  paintHeader(p); scheduleCount(p); setActive(p); paintStatus(); scheduleSession();
+  try {
+    await store.putDoc(metaOf(p, { text, savedAt: Date.now(), draftAt: 0 }));
+    if (text) await store.addBak(p.docId, text, "Bản gốc khi mở");
+    pruneDocs();
+  } catch (e) { toast("Không ghi được vào bộ nhớ trình duyệt (có thể đã đầy): " + (e.message || e), 6000); }
+}
+
+function scheduleDraft(p) {
+  clearTimeout(p.draftT);
+  if (!p.docId) p.docId = store.newId();
+  p.draftT = setTimeout(() => writeDraft(p), p.light ? DRAFT_MS * 3 : DRAFT_MS);
+}
+async function writeDraft(p) {
+  clearTimeout(p.draftT); p.draftT = 0;
+  if (!p.docId) return;
+  try { const old = await store.getDoc(p.docId); await store.putDoc(metaOf(p, { text: p.ed.view.state.doc.toString(), savedAt: old ? old.savedAt : 0, draftAt: Date.now() })); scheduleSession(); }
+  catch (e) { toast("Không lưu được nháp: " + (e.message || e), 6000); }
+}
+
 async function loadInto(p, file, handle) {
-  const mb = file.size / 1048576;
   toast(`Đang mở ${file.name}…`, 60000);
   await new Promise((r) => setTimeout(r, 30)); // cho thông báo kịp hiện
   const t0 = performance.now();
   const r = await readFile(file);
-  p.light = mb >= LIGHT_MB;
-  p.ed.load(r.text);
-  if (p.light) p.ed.setWrap(false); else p.ed.setWrap(prefs.wrap);
-  Object.assign(p, { name: file.name, handle, enc: r.enc, eol: r.eol, mixed: r.mixed, dirty: false, counts: null });
-  paintHeader(p); scheduleCount(p); setActive(p); paintStatus();
+  await openDoc(p, { text: r.text, name: file.name, kind: "file", handle, enc: r.enc, eol: r.eol, mixed: r.mixed, fileMtime: file.lastModified, size: file.size });
   p.ed.view.focus();
-  const ms = Math.round(performance.now() - t0);
-  toast(`Đã mở ${file.name} (${mb.toFixed(1)} MB, ${fmt(p.ed.view.state.doc.lines)} dòng, ${ms} ms)${p.light ? " · chế độ nhẹ" : ""}${r.enc !== "UTF-8" ? " · " + r.enc : ""}`);
+  toast(`Đã mở ${file.name} (${(file.size / 1048576).toFixed(1)} MB, ${fmt(p.ed.view.state.doc.lines)} dòng, ${Math.round(performance.now() - t0)} ms)${p.light ? " · chế độ nhẹ" : ""}${r.enc !== "UTF-8" ? " · " + r.enc : ""}`);
 }
 
+const confirmDiscard = (p) => !p.dirty || confirm(`Panel ${p.n} có thay đổi chưa lưu (${p.name || "tài liệu trống"}). Bản nháp vẫn nằm trong "Tài liệu gần đây". Mở tài liệu khác?`);
 async function open() {
-  try { const r = await pickFile($("#fileIn")); if (r) await loadInto(active, r.file, r.handle); }
+  const p = active;
+  if (!confirmDiscard(p)) return;
+  try { const r = await pickFile($("#fileIn")); if (r) await loadInto(p, r.file, r.handle); }
   catch (e) { toast("Không mở được file: " + (e.message || e)); }
 }
 
 async function save() {
   const p = active;
   try {
-    const r = await saveFile(p.ed.view.state.doc.toString(), { name: p.name || "van-ban.txt", handle: p.handle, enc: p.enc, eol: p.eol });
+    const text = p.ed.view.state.doc.toString();
+    const r = await saveFile(text, { name: p.name || "van-ban.txt", handle: p.handle, enc: p.enc, eol: p.eol });
     const changedEnc = r.enc !== p.enc;
     p.enc = r.enc; p.mixed = false; p.dirty = false; if (!p.name) p.name = "van-ban.txt";
-    paintHeader(p); paintStatus();
+    if (r.how === "write") { try { p.fileMtime = (await p.handle.getFile()).lastModified; } catch (e) { /* bỏ qua */ } }
+    clearTimeout(p.draftT); p.draftT = 0;
+    if (!p.docId) p.docId = store.newId();
+    await store.putDoc(metaOf(p, { text, savedAt: Date.now(), draftAt: 0 }));
+    await store.addBak(p.docId, text, r.how === "write" ? "Đã lưu" : "Đã tải về");
+    hideRecover(p); paintHeader(p); paintStatus();
     toast((r.how === "write" ? "Đã lưu vào " + p.name : "Đã tải về " + p.name + (canWriteBack ? "" : " (trình duyệt này không cho ghi đè file gốc)")) + (changedEnc ? " · lưu dạng UTF-8" : ""));
   } catch (e) { toast("Không lưu được: " + (e.message || e)); }
+}
+
+// Giữ tối đa DOC_KEEP tài liệu trong bộ nhớ (bỏ tài liệu cũ nhất không nằm trong panel và không có nháp chưa lưu)
+const lastAt = (d) => Math.max(d.savedAt || 0, d.draftAt || 0);
+async function pruneDocs() {
+  const list = (await store.allDocsMeta()).sort((a, b) => lastAt(b) - lastAt(a));
+  const inPane = new Set(panes.map((p) => p.docId));
+  for (const d of list.slice(DOC_KEEP)) if (!inPane.has(d.id) && !d.dirty) { await store.delDoc(d.id); await store.delBaksOf(d.id); }
+}
+
+/* ---------- Khôi phục nháp sau khi mở lại ---------- */
+function showRecover(p, at) {
+  hideRecover(p);
+  const bar = document.createElement("div");
+  bar.className = "rec"; bar.setAttribute("role", "status");
+  bar.innerHTML = `<span>Đã khôi phục bản nháp chưa lưu (${hhmm(at)}).</span><button data-rec="keep">Giữ nháp</button><button data-rec="drop">Bỏ nháp</button>`;
+  bar.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-rec]"); if (!b) return;
+    if (b.dataset.rec === "drop") {
+      const last = (await store.listBaks(p.docId))[0];
+      const text = last ? await store.getBakText(last.id) : "";
+      p.ed.load(text ?? ""); p.dirty = false; clearTimeout(p.draftT); p.draftT = 0;
+      paintHeader(p); scheduleCount(p); paintStatus();
+      await store.putDoc(metaOf(p, { text: text ?? "", savedAt: Date.now(), draftAt: 0 }));
+      toast(last ? `Đã quay về bản "${last.label}" lúc ${hhmm(last.at)}` : "Đã bỏ nháp");
+    }
+    hideRecover(p);
+  });
+  p.el.insertBefore(bar, $(".host", p.el));
+}
+function hideRecover(p) { const r = $(".rec", p.el); if (r) r.remove(); }
+
+/* ---------- Phiên làm việc ---------- */
+let sessT = 0;
+function scheduleSession() { clearTimeout(sessT); sessT = setTimeout(saveSession, 800); }
+function saveSession() {
+  const s = {
+    active: active.n,
+    panes: panes.map((p) => {
+      const v = p.ed.view;
+      let top = 0; try { top = v.lineBlockAtHeight(v.scrollDOM.scrollTop).from; } catch (e) { /* chưa vẽ */ }
+      return { docId: p.docId, anchor: v.state.selection.main.head, top, ro: p.ed.readOnly };
+    }),
+  };
+  try { localStorage.setItem(SESS_KEY, JSON.stringify(s)); } catch (e) { /* đầy */ }
+}
+function applyDoc(p, d) {
+  p.light = (d.text || "").length / 1048576 >= LIGHT_MB;
+  p.ed.load(d.text || "");
+  p.ed.setWrap(p.light ? false : prefs.wrap);
+  Object.assign(p, { docId: d.id, name: d.name, kind: d.kind, handle: d.handle || null, enc: d.enc, eol: d.eol, mixed: !!d.mixed, dirty: !!d.dirty, fileMtime: d.fileMtime || 0, bookId: d.bookId || null, counts: null });
+  clearTimeout(p.draftT); p.draftT = 0;
+}
+async function restoreSession() {
+  const s = safeJSON(localStorage.getItem(SESS_KEY));
+  if (!s.panes) return;
+  for (let i = 0; i < 2; i++) {
+    const ps = s.panes[i], p = panes[i];
+    if (!ps || !ps.docId) continue;
+    let d; try { d = await store.getDoc(ps.docId); } catch (e) { d = null; }
+    if (!d) continue;
+    applyDoc(p, d);
+    if (ps.ro) p.ed.setReadOnly(true);
+    const v = p.ed.view, len = v.state.doc.length;
+    v.dispatch({ selection: EditorSelection.cursor(Math.min(ps.anchor || 0, len)), effects: EditorView.scrollIntoView(Math.min(ps.top || 0, len), { y: "start" }) });
+    paintHeader(p); scheduleCount(p);
+    if (d.dirty) showRecover(p, d.draftAt || Date.now());
+  }
+  const a = panes[(s.active || 1) - 1]; if (a) { active = null; setActive(a); }
+  paintStatus();
+}
+const flushAll = () => { saveSession(); panes.forEach((p) => { if (p.draftT) writeDraft(p); }); };
+addEventListener("pagehide", flushAll);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); else checkExternal(); });
+addEventListener("focus", checkExternal);
+// Chỉ cảnh báo khi rời trang mà bản nháp mới nhất chưa kịp ghi
+addEventListener("beforeunload", (e) => { if (panes.some((p) => p.draftT)) { flushAll(); e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- File bị sửa bên ngoài ---------- */
+let checking = false;
+async function checkExternal() {
+  if (checking) return; checking = true;
+  try {
+    for (const p of panes) {
+      if (!p.handle || !p.fileMtime) continue;
+      let f; try { if ((await p.handle.queryPermission?.({ mode: "read" })) !== "granted") continue; f = await p.handle.getFile(); } catch (e) { continue; }
+      if (f.lastModified <= p.fileMtime + 1000) continue;
+      p.fileMtime = f.lastModified;
+      const msg = `File "${p.name}" vừa bị sửa bởi chương trình khác.\n\nOK = tải lại bản trên ổ đĩa${p.dirty ? " (bản đang sửa được cất vào Bản sao lưu)" : ""}.\nHuỷ = giữ bản đang mở.`;
+      if (confirm(msg)) {
+        if (p.dirty) await store.addBak(p.docId, p.ed.view.state.doc.toString(), "Trước khi tải lại");
+        const r = await readFile(f);
+        p.ed.load(r.text); Object.assign(p, { enc: r.enc, eol: r.eol, mixed: r.mixed, dirty: false });
+        clearTimeout(p.draftT); p.draftT = 0;
+        await store.putDoc(metaOf(p, { text: r.text, savedAt: Date.now(), draftAt: 0 }));
+        paintHeader(p); scheduleCount(p); paintStatus(); toast("Đã tải lại " + p.name);
+      } else await store.putDoc(metaOf(p, { text: p.ed.view.state.doc.toString(), savedAt: Date.now(), draftAt: p.dirty ? Date.now() : 0 }));
+    }
+  } finally { checking = false; }
+}
+
+/* ---------- Tài liệu gần đây & bản sao lưu ---------- */
+const listDlg = $("#listDlg");
+function showList(title, rows, empty) {
+  $("#listT").textContent = title;
+  const ul = $("#listBody"); ul.innerHTML = rows.length ? "" : `<li class="hint">${empty}</li>`;
+  rows.forEach((r) => { const li = document.createElement("li"); li.innerHTML = r.html; Object.entries(r.on || {}).forEach(([k, fn]) => li.querySelector(`[data-a=${k}]`)?.addEventListener("click", fn)); ul.appendChild(li); });
+  if (!listDlg.open) listDlg.showModal();
+}
+async function showRecent() {
+  const inPane = new Map(panes.map((p) => [p.docId, p.n]));
+  const docs = (await store.allDocsMeta()).sort((a, b) => lastAt(b) - lastAt(a));
+  showList("Tài liệu gần đây", docs.map((d) => ({
+    html: `<div class="li-main"><b>${esc(d.name || "Tài liệu trống")}</b><span class="hint">${d.kind === "book" ? "Từ tab Dịch truyện · " : ""}${kchars(d.size)} · ${hhmm(lastAt(d))}${d.dirty ? " · có nháp chưa lưu" : ""}${inPane.has(d.id) ? " · đang mở ở panel " + inPane.get(d.id) : ""}</span></div><button data-a="o">Mở</button><button data-a="x" title="Xoá khỏi bộ nhớ trình duyệt">Xoá</button>`,
+    on: {
+      o: async () => { listDlg.close(); await reopenDoc(active, d.id); },
+      x: async () => { if (inPane.has(d.id)) return toast("Tài liệu đang mở, hãy mở tài liệu khác ở panel đó trước."); if (d.dirty && !confirm("Tài liệu có nháp chưa lưu. Xoá hẳn?")) return; await store.delDoc(d.id); await store.delBaksOf(d.id); showRecent(); },
+    },
+  })), "Chưa có tài liệu nào.");
+}
+async function reopenDoc(p, id) {
+  if (p.docId === id) return;
+  if (!confirmDiscard(p)) return;
+  const d = await store.getDoc(id); if (!d) return toast("Không tìm thấy tài liệu.");
+  applyDoc(p, d);
+  hideRecover(p); paintHeader(p); scheduleCount(p); setActive(p); paintStatus(); scheduleSession(); p.ed.view.focus();
+}
+async function showBaks() {
+  const p = active;
+  if (!p.docId) return toast("Panel này chưa có tài liệu.");
+  const list = await store.listBaks(p.docId);
+  showList(`Bản sao lưu: ${p.name || "tài liệu"}`, list.map((b) => ({
+    html: `<div class="li-main"><b>${esc(b.label)}</b><span class="hint">${hhmm(b.at)} · ${kchars(b.size)}</span></div><button data-a="r">Khôi phục</button>`,
+    on: {
+      r: async () => {
+        const text = await store.getBakText(b.id); if (text == null) return;
+        const v = p.ed.view;
+        v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }); // một bước, Ctrl+Z để hoàn tác
+        listDlg.close(); toast(`Đã khôi phục bản "${b.label}" lúc ${hhmm(b.at)}. Ctrl+Z để hoàn tác.`);
+      },
+    },
+  })), "Chưa có bản sao lưu.");
+}
+
+/* ---------- Mở truyện từ tab Dịch truyện (trang chính gọi vào) ---------- */
+// book: { id, title, tr, src } — tr là bản dịch (panel 1), src là bản gốc (panel 2, nếu có)
+async function openBook(book) {
+  await ready;
+  if (!confirmDiscard(panes[0]) || (book.src && !confirmDiscard(panes[1]))) return false;
+  await openDoc(panes[0], { text: book.tr, name: book.title + ".txt", kind: "book", bookId: book.id });
+  if (book.src) {
+    await openDoc(panes[1], { text: book.src, name: book.title + " (bản gốc).txt", kind: "book", bookId: book.id });
+    if (!prefs.split) { prefs.split = true; applySplit(); savePrefs(); }
+  }
+  setActive(panes[0]); panes[0].ed.view.focus();
+  toast(`Đã mở "${book.title}"${book.src ? ": bản dịch ở panel 1, bản gốc ở panel 2" : ""}. Lưu sẽ tải về file .txt.`, 6000);
+  return true;
 }
 
 /* ---------- Sao chép / Dán ---------- */
@@ -146,7 +356,7 @@ $("#gotoDlg").addEventListener("close", () => {
   if (d.returnValue === "ok") gotoLine(v, parseInt($("#gotoN").value, 10));
   v.focus();
 });
-export function gotoLine(v, n) {
+function gotoLine(v, n) {
   if (!Number.isFinite(n)) return;
   const doc = v.state.doc, line = doc.line(Math.min(Math.max(1, n), doc.lines));
   v.dispatch({ selection: EditorSelection.cursor(line.from), effects: EditorView.scrollIntoView(line.from, { y: "center" }) });
@@ -156,10 +366,10 @@ export function gotoLine(v, n) {
 const paneBox = $("#panes"), gut = $(".gut");
 function applySplit() {
   paneBox.classList.toggle("split", prefs.split);
-  $('[data-cmd=split]').setAttribute("aria-pressed", String(prefs.split));
+  $("[data-cmd=split]").setAttribute("aria-pressed", String(prefs.split));
   $("#pane1").style.flexBasis = prefs.ratio + "%";
   $("#pane2").style.flexBasis = 100 - prefs.ratio + "%";
-  if (!prefs.split && active === panes[1]) { setActive(panes[0]); }
+  if (!prefs.split && active === panes[1]) setActive(panes[0]);
 }
 const landscape = () => getComputedStyle(paneBox).flexDirection === "row";
 gut.addEventListener("pointerdown", (e) => {
@@ -182,13 +392,13 @@ gut.addEventListener("keydown", (e) => {
 function applyLook() {
   document.documentElement.dataset.theme = prefs.theme;
   document.documentElement.style.setProperty("--fs", prefs.fs + "px");
-  $('[data-cmd=wrap]').setAttribute("aria-checked", String(prefs.wrap));
+  $("[data-cmd=wrap]").setAttribute("aria-checked", String(prefs.wrap));
   panes.forEach((p) => p.ed.view.requestMeasure());
 }
 function zoom(d) { prefs.fs = d === 0 ? 16 : Math.min(30, Math.max(11, prefs.fs + d)); applyLook(); savePrefs(); }
 
 /* ---------- Toolbar và menu ---------- */
-const pop = $(".pop"), menuBtn = $('[data-cmd=menu]');
+const pop = $(".pop"), menuBtn = $("[data-cmd=menu]");
 const closeMenu = () => { pop.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); };
 const CMD = {
   open, save, copy, paste, goto: openGoto,
@@ -196,15 +406,11 @@ const CMD = {
   split: () => { prefs.split = !prefs.split; applySplit(); savePrefs(); },
   menu: () => { pop.hidden = !pop.hidden; menuBtn.setAttribute("aria-expanded", String(!pop.hidden)); if (!pop.hidden) pop.querySelector("button").focus(); },
   wrap: () => { prefs.wrap = !prefs.wrap; panes.forEach((p) => { if (!p.light) p.ed.setWrap(prefs.wrap); }); applyLook(); savePrefs(); if (active.light) toast("Panel này đang ở chế độ nhẹ nên luôn tắt wrap."); },
-  lock: () => { const p = active; p.ed.setReadOnly(!p.ed.readOnly); $('[data-cmd=lock]').setAttribute("aria-checked", String(p.ed.readOnly)); paintHeader(p); paintStatus(); },
+  lock: () => { const p = active; p.ed.setReadOnly(!p.ed.readOnly); $("[data-cmd=lock]").setAttribute("aria-checked", String(p.ed.readOnly)); paintHeader(p); paintStatus(); scheduleSession(); },
   zoomIn: () => zoom(1), zoomOut: () => zoom(-1), zoomReset: () => zoom(0),
   theme: () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; applyLook(); savePrefs(); },
-  newDoc: () => {
-    const p = active;
-    if (p.dirty && !confirm("Panel này có thay đổi chưa lưu. Vẫn mở tài liệu trống?")) return;
-    p.ed.load(""); Object.assign(p, { name: "", handle: null, enc: "UTF-8", eol: "LF", mixed: false, dirty: false, light: false, counts: null });
-    p.ed.setWrap(prefs.wrap); paintHeader(p); scheduleCount(p); paintStatus(); p.ed.view.focus();
-  },
+  recent: showRecent, baks: showBaks,
+  newDoc: async () => { const p = active; if (!confirmDiscard(p)) return; await openDoc(p, { text: "", name: "", kind: "blank" }); p.ed.view.focus(); },
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-cmd]");
@@ -236,15 +442,14 @@ panes.forEach((p) => {
     e.preventDefault(); e.stopPropagation();
     let handle = null;
     try { const it = e.dataTransfer.items[0]; if (it && it.getAsFileSystemHandle) { const h = await it.getAsFileSystemHandle(); if (h && h.kind === "file") handle = h; } } catch (er) { /* không có handle thì lưu bằng tải về */ }
-    if (p.dirty && !confirm("Panel này có thay đổi chưa lưu. Vẫn mở file mới?")) return;
+    if (!confirmDiscard(p)) return;
     await loadInto(p, f, handle);
   });
 });
 
-// Cảnh báo khi rời trang mà còn thay đổi chưa lưu (giai đoạn 2 sẽ có nháp tự động)
-addEventListener("beforeunload", (e) => { if (panes.some((p) => p.dirty)) { e.preventDefault(); e.returnValue = ""; } });
-
+/* ---------- Khởi động ---------- */
 applyLook(); applySplit();
 panes.forEach((p) => { p.ed.setWrap(prefs.wrap); paintHeader(p); scheduleCount(p); });
 paintStatus();
-window.bientap = { panes, get active() { return active; }, gotoLine, loadInto }; // để kiểm thử và để trang chính gọi sau này
+const ready = restoreSession().catch((e) => toast("Không mở lại được phiên trước: " + (e.message || e)));
+window.bientap = { panes, get active() { return active; }, gotoLine, loadInto, openBook, ready, store, flush: () => Promise.all(panes.map((p) => (p.draftT ? writeDraft(p) : null))) };

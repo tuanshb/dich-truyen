@@ -144,7 +144,7 @@ body.bi .sr{display:block}
 <div id="ws"><section><p class="hint">Chọn một truyện trong thư viện hoặc thêm truyện mới.</p></section></div>
 </main>
 <div id="tabSc" hidden><iframe id="scFrame" title="Cào truyện"></iframe></div>
-<div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới (đang làm theo đặc tả, giai đoạn 1)</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write"></iframe></div>
+<div id="tabBt" hidden><div class="btsw"><span>Trình soạn thảo mới</span><button id="btOld" type="button">Mở Biên tập AI (cũ)</button><a href="bien-tap.html" target="_blank" rel="noopener">Mở toàn màn hình ↗</a></div><iframe id="btFrame" title="Trình biên tập" allow="clipboard-read; clipboard-write"></iframe></div>
 <main id="tabEd" hidden>
 <div class="btsw" style="grid-column:1/-1;margin:0"><button id="btNew" type="button">← Về trình soạn thảo mới</button><span class="hint">Biên tập AI cũ còn giữ tạm cho đến khi trình mới làm xong.</span></div>
 <aside>
@@ -2511,6 +2511,18 @@ function renderEdLib(){
     el("button",{cls:"sm d",textContent:"Xoá",on:{click:()=>deleteEd(p)}}))));
 }
 async function toEditor(b){
+  /* Trình biên tập mới: mở bản dịch ở panel 1, bản gốc ở panel 2 */
+  if(localStorage.getItem("dichtruyen:edold")!=="1"){
+    const cs=(book&&book.id===b.id?chunks:await tx("chunks","readonly",s=>s.index("book").getAll(b.id))).slice().sort((x,y)=>x.idx-y.idx);
+    const chs=chapters(cs).filter(c=>c.cs.some(isTr)&&!(c.cs[0].title==="Mở đầu"&&cs.some(x=>x.title!=="Mở đầu")));
+    if(!chs.length){alert("Truyện này chưa có đoạn nào đã dịch.");return}
+    const keep=book;book=b;let tr;try{tr=chs.map(c=>c.title+"\n\n"+postProc(joinCs(c.cs.filter(isTr),"tr"))).join("\n\n\n")}finally{book=keep}
+    const src=chs.map(c=>c.cs[0].title+"\n\n"+joinCs(c.cs,"src")).join("\n\n\n");
+    showTab("ed");const fr=$("btFrame");
+    const go=()=>fr.contentWindow.bientap.openBook({id:b.id,title:b.title,tr,src});
+    if(fr.contentWindow&&fr.contentWindow.bientap)go();else fr.addEventListener("load",()=>setTimeout(go,50),{once:true});
+    return;
+  }
   const old=eds.find(x=>x.from===b.id);
   if(old&&confirm("Đã có dự án biên tập từ truyện này. Bấm OK để mở lại dự án đó, Hủy để tạo dự án mới.")){showOldEd();await openEd(old.id);return}
   const cs=(book&&book.id===b.id?chunks:await tx("chunks","readonly",s=>s.index("book").getAll(b.id))).slice().sort((x,y)=>x.idx-y.idx);
@@ -3315,7 +3327,7 @@ function showTab(n){
   if(n==="sc"&&!$("scFrame").getAttribute("src"))$("scFrame").setAttribute("src","cao-truyen.html");
   try{localStorage.setItem("dichtruyen:tab",n)}catch(e){}
 }
-function showOldEd(){try{localStorage.setItem("dichtruyen:edold","1")}catch(e){}showTab("ed")} /* truyện gửi sang biên tập: tạm mở Biên tập AI cũ cho đến giai đoạn 2 */
+function showOldEd(){showTab("ed")} /* chỉ gọi khi đang ở chế độ Biên tập AI cũ */
 $("btOld").onclick=()=>{try{localStorage.setItem("dichtruyen:edold","1")}catch(e){}showTab("ed")};$("btNew").onclick=()=>{try{localStorage.removeItem("dichtruyen:edold")}catch(e){}showTab("ed")};
 $("mt1").onclick=()=>showTab("tr");$("mt2").onclick=()=>showTab("sc");$("mt3").onclick=()=>showTab("ed");
 try{const t=localStorage.getItem("dichtruyen:tab");if(t==="sc"||t==="ed")showTab(t)}catch(e){}
@@ -3360,7 +3372,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="18",APP_DATE="19/12/2026 14:47";
+const APP_VER="19",APP_DATE="19/12/2026 14:55";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
