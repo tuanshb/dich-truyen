@@ -1,11 +1,11 @@
 // Tạo EditorView CodeMirror 6 cho mỗi panel: cột số dòng (đặt bên phải bằng CSS), số dòng hiện tại màu cam,
-// lịch sử undo, tìm/thay có sẵn của CodeMirror (giai đoạn 3 sẽ thay bằng thanh tìm riêng), wrap và chỉ-đọc bật tắt được.
+// lịch sử undo, thanh tìm/thay riêng (search.js), wrap và chỉ-đọc bật tắt được.
 import {
   EditorState, Compartment, Prec,
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightActiveLine, drawSelection, dropCursor, highlightSpecialChars,
-  defaultKeymap, history, historyKeymap,
-  search, searchKeymap,
+  defaultKeymap, history, historyKeymap, selectNextOccurrence,
 } from "./vendor/codemirror.js";
+import { searchExtension, searchKeys } from "./search.js";
 
 // Chữ tiếng Việt cho các thành phần có sẵn của CodeMirror (thanh tìm kiếm…)
 const VI = {
@@ -22,11 +22,11 @@ export function createEditor(host, { onUpdate, onFocus, keys = [] }) {
   const base = (wrap, ro) => [
     lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), highlightSpecialChars(),
     history(), drawSelection(), dropCursor(),
-    EditorState.allowMultipleSelections.of(false),
+    
     EditorState.phrases.of(VI),
-    search({ top: true }),
-    Prec.highest(keymap.of(keys)),
-    keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+    searchExtension,
+    Prec.highest(keymap.of([...keys, ...searchKeys])),
+    keymap.of([...defaultKeymap, ...historyKeymap, { key: "Mod-d", run: selectNextOccurrence, preventDefault: true }]),
     wrapC.of(wrap ? EditorView.lineWrapping : []),
     roC.of([EditorState.readOnly.of(ro), EditorView.editable.of(!ro)]),
     EditorView.contentAttributes.of({ spellcheck: "false", autocorrect: "off", autocapitalize: "off", lang: "vi" }),
