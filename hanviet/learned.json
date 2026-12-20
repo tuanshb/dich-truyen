@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -7914,6 +7914,11 @@
   "en:Post-Traumatic Stress Disorder": {
    "Rối loạn căng thẳng sau sang chấn": [
     "7661519666"
+   ]
+  },
+  "en:Judge Noose": {
+   "Thẩm phán Noose": [
+    "7725087064"
    ]
   }
  },
