@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-20",
+ "updated": "2026-12-21",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -7908,7 +7908,8 @@
   },
   "en:Met": {
    "Sở Cảnh sát Metropolitan": [
-    "7661519666"
+    "7661519666",
+    "7841028349"
    ]
   },
   "en:Post-Traumatic Stress Disorder": {
@@ -8069,6 +8070,141 @@
   "en:Lafayette County Courthouse": {
    "Tòa án Hạt Lafayette": [
     "7725087064"
+   ]
+  },
+  "en:University of Juba": {
+   "Đại học Juba": [
+    "7841028349"
+   ]
+  },
+  "en:Kent State": {
+   "Đại học Kent State": [
+    "7841028349"
+   ]
+  },
+  "en:Texas Tech": {
+   "Đại học Texas Tech": [
+    "7841028349"
+   ]
+  },
+  "en:South Sudan": {
+   "Nam Sudan": [
+    "7841028349"
+   ]
+  },
+  "en:Africa": {
+   "Châu Phi": [
+    "7841028349"
+   ]
+  },
+  "en:Europe": {
+   "Châu Âu": [
+    "7841028349"
+   ]
+  },
+  "en:United Nations": {
+   "Liên hợp quốc": [
+    "7841028349"
+   ]
+  },
+  "en:France": {
+   "Pháp": [
+    "7841028349"
+   ]
+  },
+  "en:United States": {
+   "Hoa Kỳ": [
+    "7841028349"
+   ]
+  },
+  "en:Ukraine": {
+   "Ukraina": [
+    "7841028349"
+   ]
+  },
+  "en:U.K.": {
+   "Vương quốc Anh": [
+    "7841028349"
+   ]
+  },
+  "en:Miss Ida": {
+   "cô Ida": [
+    "7841028349"
+   ]
+  },
+  "en:Ms. Keyser": {
+   "cô Keyser": [
+    "7841028349"
+   ]
+  },
+  "en:Durham County": {
+   "hạt Durham": [
+    "7841028349"
+   ]
+  },
+  "en:U.S. Immigration": {
+   "Cơ quan Di trú Mỹ": [
+    "7841028349"
+   ]
+  },
+  "en:Doctors Without Borders": {
+   "Bác sĩ Không Biên giới": [
+    "7841028349"
+   ]
+  },
+  "en:Rhino Camp": {
+   "Trại Rhino": [
+    "7841028349"
+   ]
+  },
+  "en:Bison": {
+   "Bầy Bò Xám": [
+    "7841028349"
+   ]
+  },
+  "en:Selection Sunday": {
+   "Chủ nhật Chọn lựa": [
+    "7841028349"
+   ]
+  },
+  "en:The Big Dance": {
+   "Vũ điệu lớn": [
+    "7841028349"
+   ]
+  },
+  "en:First Four": {
+   "Bộ tứ đầu tiên": [
+    "7841028349"
+   ]
+  },
+  "en:University of Phoenix Stadium": {
+   "Sân vận động Đại học Phoenix": [
+    "7841028349"
+   ]
+  },
+  "en:Barclays Center": {
+   "Trung tâm Barclays": [
+    "7841028349"
+   ]
+  },
+  "en:Latitude Hotel": {
+   "Khách sạn Latitude": [
+    "7841028349"
+   ]
+  },
+  "en:Combine": {
+   "buổi kiểm tra thể lực Combine": [
+    "7841028349"
+   ]
+  },
+  "en:Green Room": {
+   "Phòng Xanh": [
+    "7841028349"
+   ]
+  },
+  "en:McDougald-McLendon Arena": {
+   "nhà thi đấu McDougald-McLendon": [
+    "7841028349"
    ]
   }
  },
