@@ -101,8 +101,19 @@ export function initAutofix(ctx) {
 
   /* ---------- Danh sách ---------- */
   function schedule() { if (box.hidden) return; clearTimeout(renderT); renderT = setTimeout(render, 150); }
+  // Giữ khung nhìn danh sách khi vẽ lại: neo vào mục vừa thao tác (hoặc mục đầu đang thấy), sửa xong thì mục kế tiếp
+  // nằm đúng chỗ mục cũ, không nhảy về đầu panel. Nhớ cả nhóm đang thu gọn.
+  let anchor = null; const closed = new Set();
+  function takeAnchor(el) {
+    const lt = list.getBoundingClientRect().top;
+    const it = el || [...list.querySelectorAll(".it")].find((x) => x.getBoundingClientRect().bottom > lt + 4);
+    if (!it) return null;
+    const i = +it.dataset.i; return { order: cur.map((x) => x.issue), i, issue: cur[i]?.issue, off: it.getBoundingClientRect().top - lt };
+  }
   function render() {
     if (box.hidden) return;
+    const an = anchor || takeAnchor(); anchor = null;
+    list.querySelectorAll("details[data-r]").forEach((d) => (d.open ? closed.delete(d.dataset.r) : closed.add(d.dataset.r)));
     const p = act(), v = p.ed.view, st = v.state, all = afx.listIssues(st);
     $("#afxWho").textContent = `panel ${p.n}${p.name ? " · " + p.name : ""}`;
     const cnt = { safe: 0, review: 0, suspect: 0 }; all.forEach((x) => cnt[x.issue.sev]++);
@@ -115,12 +126,20 @@ export function initAutofix(ctx) {
     for (const rule of Object.keys(RULES)) {
       const g = groups.get(rule); if (!g) continue;
       const lim = more[rule] || 50;
-      parts.push(`<details open data-r="${rule}"><summary>${RULES[rule].name} <b>${fmt(g.length)}</b></summary>`);
+      parts.push(`<details${closed.has(rule) ? "" : " open"} data-r="${rule}"><summary>${RULES[rule].name} <b>${fmt(g.length)}</b></summary>`);
       for (const i of g.slice(0, lim)) parts.push(itemHtml(st, cur[i], i));
       if (g.length > lim) parts.push(`<button type="button" class="moreb" data-more="${rule}">Xem thêm ${fmt(Math.min(100, g.length - lim))} / còn ${fmt(g.length - lim)}</button>`);
       parts.push("</details>");
     }
     list.innerHTML = parts.join("");
+    if (an && an.issue) {
+      // Mục neo còn thì giữ nó; đã sửa / bỏ qua thì lấy mục kế tiếp theo thứ tự cũ
+      const pos = new Map(cur.map((x, k) => [x.issue, k])); let k = pos.get(an.issue);
+      for (let j = an.i + 1; k == null && j < an.order.length; j++) k = pos.get(an.order[j]);
+      for (let j = an.i - 1; k == null && j >= 0; j--) k = pos.get(an.order[j]);
+      const el = k == null ? null : list.querySelector(`.it[data-i="${k}"]`);
+      if (el) list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - an.off;
+    }
   }
   function itemHtml(st, x, i) {
     const { issue } = x, line = st.doc.lineAt(x.from), col = x.from - line.from, end = x.to - line.from;
@@ -138,7 +157,7 @@ export function initAutofix(ctx) {
     const p = act(), v = p.ed.view, b = e.target.closest("button[data-a]");
     if (!b) { afx.select(v, x.issue); if (!ctx.COARSE) v.focus(); return; }
     const a = b.dataset.a;
-    if (a !== "bm") ctx.ai()?.handled(x.issue);
+    if (a !== "bm") { ctx.ai()?.handled(x.issue); anchor = takeAnchor(it); }
     if (a === "ap") afx.apply(v, x.issue, +b.dataset.k);
     else if (a === "own") ownApply(v, x.issue, it);
     else if (a === "ig") afx.drop(v, [x.issue]);
@@ -181,10 +200,13 @@ export function initAutofix(ctx) {
   $("#afxF").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filt[b.dataset.f] = !filt[b.dataset.f]; render(); });
   $("#afxScan").addEventListener("click", () => {
     const p = act(), r = rangeFor(p, $("#afxScope").value); if (!r) return;
-    prefs.afxAi = $("#afxAi").checked; savePrefs();
+    prefs.afxAi = $("#afxAi").checked; prefs.afxAiOnly = prefs.afxAi && $("#afxAiOnly").checked; savePrefs();
+    // Chỉ AI: không chạy bộ soát offline, giữ nguyên các kết quả offline đã có, gửi thẳng cho AI
+    if (prefs.afxAiOnly) { p.afxOn = true; ctx.ai().startFor(p, r[0], r[1], true); return; }
     scan(p, r[0], r[1], false, prefs.afxAi ? () => ctx.ai().startFor(p, r[0], r[1]) : null);
   });
-  $("#afxAi").checked = !!prefs.afxAi;
+  $("#afxAi").checked = !!prefs.afxAi; $("#afxAiOnly").checked = !!prefs.afxAiOnly; $("#afxAiOnlyL").hidden = !prefs.afxAi;
+  $("#afxAi").addEventListener("change", () => { $("#afxAiOnlyL").hidden = !$("#afxAi").checked; });
   $("#afxStop").addEventListener("click", () => stop());
 
   /* ---------- Áp dụng tất cả nhóm Chắc chắn ---------- */
