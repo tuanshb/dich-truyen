@@ -184,6 +184,35 @@ export function scanLine(line, off, prev, o, out) {
   const D = o.dict || null, style = o.tone === "new" ? "new" : "old";
   const names = o.names || EMPTY, terms = o.terms || EMPTY;
   const nonVN = (x) => x && /^[a-z]+$/i.test(x.t) && !isSyllable(x.t.toLowerCase());
+  const sp = (x, y) => /^[ \u00a0]+$/.test(line.slice(x.b, y.a));
+  const prevW = (i) => (i > 0 && sp(toks[i - 1], toks[i]) ? toks[i - 1].t.toLowerCase() : "");
+  const nextW = (i) => (i + 1 < toks.length && sp(toks[i], toks[i + 1]) ? toks[i + 1].t.toLowerCase() : "");
+  // Các cách sửa một chữ sai (một âm tiết, hoặc tách đôi, có thể kèm sửa một chữ cái ở một nửa) mà ghép với chữ bên cạnh
+  // thành từ có trong từ điển. Xếp theo số cụm khớp rồi theo tần suất.
+  function byContext(lw, i) {
+    const pw = prevW(i), nw = nextW(i), W = D.words, F = D.freq;
+    const hits = (c) => {
+      const ps = c.split(" "), f = ps[0], l = ps[ps.length - 1];
+      return (ps.length > 1 && W.has(c) ? 1 : 0) + (pw && W.has(pw + " " + f) ? 1 : 0) + (nw && W.has(l + " " + nw) ? 1 : 0);
+    };
+    const pool = new Set(suggest(lw, style, 40, F));
+    const dd = lw.replace(/(.)\1+/gu, "$1"); if (dd !== lw && isSyllable(dd)) pool.add(dd);
+    const cs = [...lw];
+    for (let j = 1; j < cs.length; j++) {
+      const a = cs.slice(0, j).join(""), b = cs.slice(j).join(""), va = isSyllable(a), vb = isSyllable(b);
+      if (va && vb && a.length + b.length >= 3) pool.add(a + " " + b);
+      if (va && b.length >= 2) for (const x of suggest(b, style, 30)) if (W.has(a + " " + x)) pool.add(a + " " + x);
+      if (vb && a.length >= 1) for (const x of suggest(a, style, 30)) if (W.has(x + " " + b)) pool.add(x + " " + b);
+    }
+    const fr = (c) => Math.min(...c.split(" ").map((w) => F.get(w) || 0));
+    // Số chỗ phải sửa: tách đúng chỗ hoặc bỏ chữ gõ thừa = 0, còn lại = 1. Tách ra chữ một ký tự ít gặp cũng tính 1.
+    const edits = (c) => (c === dd || (c.replace(/ /g, "") === lw && !c.split(" ").some((w) => [...w].length === 1 && !"ởàạừơôêáảýồ".includes(w))) ? 0 : 1);
+    const sc = [...pool].map((c) => [c, hits(c) * 2 - edits(c)]).filter((x) => hits(x[0]) > 0);
+    if (!sc.length) return [];
+    // Chỉ giữ các cách sửa có điểm cao nhất, để không đề xuất cách tách / sửa ra cụm vô nghĩa
+    const best = Math.max(...sc.map((x) => x[1]));
+    return sc.filter((x) => x[1] === best).sort((x, y) => fr(y[0]) - fr(x[0])).slice(0, 4).map((x) => x[0]);
+  }
   const marked = toks.filter((k) => [...k.t.toLowerCase()].some((c) => VN_MARKED.has(c))).length;
   const vnLine = marked >= 3 && marked / toks.length >= 0.4;
 
@@ -252,6 +281,16 @@ export function scanLine(line, off, prev, o, out) {
       const tx = fromTelex(lw, o.tone === "new" ? "new" : "old");
       if (tx) add("B1", k.a, k.b, keepCase(k.t, tx), "Có vẻ là lỗi gõ Telex còn sót");
       continue;
+    }
+    // Có từ điển: chọn cách sửa theo cụm từ với chữ đứng trước, đứng sau (că ghét → căm ghét, lànhiệm vụ → là nhiệm vụ).
+    // Có cách sửa tạo thành từ có nghĩa thì chỉ đề xuất những cách đó.
+    if (D) {
+      const ctx = byContext(lw, i);
+      if (ctx.length) {
+        const multi = ctx[0].includes(" ");
+        add(multi ? "B2" : "B1", k.a, k.b, ctx.map((s) => keepCase(k.t, s)), multi ? (ctx.length > 1 ? "Chữ dính nhau, chọn cách tách theo cụm từ" : "Chữ dính nhau, tách theo cụm từ") : ctx.length > 1 ? "Sai chính tả, chọn cách sửa theo cụm từ" : "Sai chính tả, sửa theo cụm từ");
+        continue;
+      }
     }
     let splits = splitStuck(lw);
     if (D && splits.length > 1) { const sc = (s) => { const [a, b] = s.split(" "); return (D.words.has(s) ? 1e12 : 0) + Math.min(D.freq.get(a) || 0, D.freq.get(b) || 0); }; splits = splits.sort((x, y) => sc(y) - sc(x)); }
