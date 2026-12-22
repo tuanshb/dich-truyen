@@ -414,6 +414,8 @@ findHooks.openSaved = showSaved;
 async function openBook(book) {
   await ready;
   if (!confirmDiscard(panes[0]) || (book.src && !confirmDiscard(panes[1]))) return false;
+  // Bảng thuật ngữ của truyện: Auto fix bỏ qua tên riêng, thuật ngữ có trong đó
+  try { if (book.gl) localStorage.setItem("bientap:gl:" + book.id, String(book.gl).slice(0, 300000)); else localStorage.removeItem("bientap:gl:" + book.id); } catch (e) { /* đầy bộ nhớ thì thôi */ }
   await openDoc(panes[0], { text: book.tr, name: book.title + ".txt", kind: "book", bookId: book.id });
   if (book.src) {
     await openDoc(panes[1], { text: book.src, name: book.title + " (bản gốc).txt", kind: "book", bookId: book.id });
