@@ -8,4 +8,4 @@
 | Unicode CLDR `cldr-localenames-full` | `thuatngu/en-vi.json` | 49.0.0 | Unicode-3.0 |
 | i18n-iso-countries | `thuatngu/en-vi.json` | 7.14.0 | MIT |
 
-Nguồn từ điển cho Auto fix (giai đoạn 6–7) sẽ được bổ sung vào bảng này kèm giấy phép trước khi đưa vào repo.
+Auto fix giai đoạn 6 không dùng dữ liệu ngoài: bảng âm tiết tiếng Việt được sinh bằng luật ngữ âm ngay trong `bien-tap/autofix/syllable.js`. Nguồn từ điển cho giai đoạn 7 sẽ được bổ sung vào bảng này kèm giấy phép sau khi được duyệt.

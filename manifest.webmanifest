@@ -39,6 +39,22 @@
       "name": "Dịch truyện",
       "short_name": "Dịch truyện",
       "url": "dich-truyen.html"
+    },
+    {
+      "name": "Biên tập",
+      "short_name": "Biên tập",
+      "url": "bien-tap.html"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./bien-tap.html",
+      "accept": {
+        "text/plain": [
+          ".txt",
+          ".md"
+        ]
+      }
     }
   ]
 }
