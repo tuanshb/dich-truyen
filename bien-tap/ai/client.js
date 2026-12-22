@@ -9,13 +9,15 @@ export function readCfg() {
   try { Object.assign(c, JSON.parse(localStorage.getItem(CFG_KEY) || "{}")); } catch (e) { /* cài đặt hỏng */ }
   return c;
 }
-export const keysOf = (c) => [...new Set(String(c.key || "").split(/[;\n]+/).map((x) => x.trim()).filter(Boolean))];
+const allKeysOf = (c) => [...new Set(String(c.key || "").split(/[;\n]+/).map((x) => x.trim()).filter(Boolean))];
+// Key tạm tắt ở tab Dịch truyện (cfg.off) cũng không dùng khi soát lỗi bằng AI
+export const keysOf = (c) => allKeysOf(c).filter((k) => !(c.off && c.off[k]));
 export const tail = (k) => "…" + String(k).slice(-4);
 export const labelOf = (c, k, i) => ((c.names && c.names[k]) || "Khoá #" + (i + 1)) + " " + tail(k);
 // Thêm khoá vào cài đặt chung (dùng cho "Nhập từ file sao lưu"), giữ nguyên các trường khác
 export function addKeys(list, names) {
   let c = {}; try { c = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch (e) { c = {}; }
-  const have = keysOf(c), add = list.filter((k) => !have.includes(k));
+  const have = allKeysOf(c), add = list.filter((k) => !have.includes(k));
   c.key = [...have, ...add].join("\n");
   c.names = Object.assign({}, names || {}, c.names || {});
   localStorage.setItem(CFG_KEY, JSON.stringify(c));
