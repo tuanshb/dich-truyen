@@ -1,7 +1,7 @@
 // Panel Auto fix (§8.5): quét nền bằng Worker, danh sách nhóm theo quy tắc, áp dụng / bỏ qua / thêm từ điển / bookmark,
 // áp dụng hàng loạt nhóm Chắc chắn có xem trước (một bước undo), quét lại dòng vừa sửa, từ điển riêng (§8.3 tầng 3).
 import * as afx from "./afx.js";
-import { RULES, defaultOpts, FUNC_WORDS, scanLines } from "./rules.js";
+import { RULES, defaultOpts, FUNC_WORDS, scanLines, collectNames, glossaryTerms } from "./rules.js";
 import { loadDict } from "./dict.js";
 
 const UD_KEY = "bientap:userdict";
@@ -21,6 +21,10 @@ export function initAutofix(ctx) {
   const optsPlain = () => ({ ...prefs.afx, user: [...ud.words], ignore: [...ud.ignore] });
   let dict = null; loadDict().then((d) => { dict = d; });
   const optsSets = () => { const o = optsPlain(); o.user = new Set(o.user); o.ignore = new Set(o.ignore); o.dict = dict; return o; };
+  // Bảng thuật ngữ của truyện mở từ tab Dịch truyện (lưu theo mã truyện) và tên riêng học được ở lần quét gần nhất
+  const glOf = (p) => { try { return p.bookId ? localStorage.getItem("bientap:gl:" + p.bookId) || "" : ""; } catch (e) { return ""; } };
+  const termCache = new Map();
+  const termsOf = (p) => { const g = glOf(p); if (!termCache.has(g)) { termCache.clear(); termCache.set(g, glossaryTerms(g)); } return termCache.get(g); };
 
   const filt = { safe: true, review: true, suspect: true };
   const more = {};
@@ -52,7 +56,8 @@ export function initAutofix(ctx) {
     const me = job;
     w.onmessage = (e) => {
       if (job !== me) return;
-      const { issues, done, pct } = e.data;
+      const { issues, done, pct, names } = e.data;
+      if (names) p.afxNames = new Set(names);
       if (me.changes) issues.forEach((i) => { i.from = me.changes.mapPos(i.from, 1); i.to = me.changes.mapPos(i.to, -1); });
       me.n += issues.length;
       if (issues.length) afx.setIssues(v, issues);
@@ -63,7 +68,7 @@ export function initAutofix(ctx) {
       }
     };
     w.onerror = (e) => { if (job === me) { job = null; progress(null); toast("Quét lỗi: " + (e.message || "không rõ")); } };
-    w.postMessage({ id: 1, text: doc.sliceString(a.from, b.to), base: a.from, prev: l1 > 1 ? doc.line(l1 - 1).text : null, opts: optsPlain() });
+    w.postMessage({ id: 1, text: doc.sliceString(a.from, b.to), base: a.from, prev: l1 > 1 ? doc.line(l1 - 1).text : null, opts: optsPlain(), gl: glOf(p), full: l1 > 1 || l2 < doc.lines ? doc.toString() : null });
     progress(0);
   }
   function stop(silent) {
@@ -81,7 +86,8 @@ export function initAutofix(ctx) {
     const v = p.ed.view, doc = v.state.doc, l1 = Math.max(1, Math.min(r[0], doc.lines)), l2 = Math.max(l1, Math.min(r[1], doc.lines));
     if (l2 - l1 > 3000) return scan(p, l1, l2, true);
     const a = doc.line(l1), b = doc.line(l2), lines = doc.sliceString(a.from, b.to).split("\n");
-    afx.setIssues(v, scanLines(lines, a.from, l1 > 1 ? doc.line(l1 - 1).text : null, optsSets()), a.from, b.to);
+    const o = optsSets(); o.names = collectNames(lines, new Set(p.afxNames || [])); o.terms = termsOf(p);
+    afx.setIssues(v, scanLines(lines, a.from, l1 > 1 ? doc.line(l1 - 1).text : null, o), a.from, b.to);
   }
   afx.hooks.onEdited = (view, l1, l2) => {
     const p = paneOf(view); if (!p || !p.afxOn) return;

@@ -75,11 +75,37 @@ function dialogueMask(line) {
 }
 
 // Quét một mảng dòng. off: vị trí đầu dòng đầu tiên trong tài liệu; prev: dòng ngay trước (null nếu là đầu văn bản)
+// Tên riêng, địa danh, thuật ngữ: chữ viết hoa giữa câu (hoặc đã gặp viết hoa giữa câu ở chỗ khác trong tài liệu)
+// thì không bắt lỗi chính tả tiếng Việt. Đầu câu là đầu dòng hoặc sau dấu kết câu, ngoặc kép, gạch thoại.
+const START_GAP = /[.!?…:;“”"«»()\[\]\u2013\u2014-]|^\s*$/;
+const atStart = (line, toks, i) => i === 0 ? !/\p{L}/u.test(line.slice(0, toks[0].a)) || START_GAP.test(line.slice(0, toks[0].a)) : START_GAP.test(line.slice(toks[i - 1].b, toks[i].a));
+export function collectNames(lines, set = new Set()) {
+  for (const line of lines) {
+    if (!line || !/\p{Lu}/u.test(line)) continue;
+    const toks = []; for (const m of line.matchAll(TOKEN)) toks.push({ t: m[0], a: m.index, b: m.index + m[0].length });
+    for (let i = 1; i < toks.length; i++) {
+      const t = toks[i].t, lw = t.toLowerCase();
+      if (t[0] !== lw[0] && !(t.length > 1 && t === t.toUpperCase()) && !atStart(line, toks, i)) set.add(lw);
+    }
+  }
+  return set;
+}
+// Từ trong bảng thuật ngữ của truyện (dòng "gốc = dịch"): lấy các chữ ở vế dịch, và chữ Latin ở vế gốc
+export function glossaryTerms(text, set = new Set()) {
+  for (const l of String(text || "").split(/\r?\n/)) {
+    const i = l.indexOf("="); if (i <= 0) continue;
+    const left = l.slice(0, i), right = l.slice(i + 1).replace(/^\s*giữ nguyên\b/i, "");
+    for (const m of (right + " " + (/[a-z]/i.test(left) ? left : "")).matchAll(/[\p{L}\p{M}]+/gu)) set.add(m[0].toLowerCase().normalize("NFC"));
+  }
+  return set;
+}
+
 export function scanLines(lines, off, prev, o, out = []) {
   for (const line of lines) { scanLine(line, off, prev, o, out); off += line.length + 1; prev = line; }
   return out;
 }
 
+const EMPTY = new Set();
 export function scanLine(line, off, prev, o, out) {
   if (!line) return out;
   const found = [];
@@ -156,6 +182,8 @@ export function scanLine(line, off, prev, o, out) {
   const user = o.user || new Set();
   const func = o.func ? (o._fs || (o._fs = new Set(o.func))) : FUNC;
   const D = o.dict || null, style = o.tone === "new" ? "new" : "old";
+  const names = o.names || EMPTY, terms = o.terms || EMPTY;
+  const nonVN = (x) => x && /^[a-z]+$/i.test(x.t) && !isSyllable(x.t.toLowerCase());
   const marked = toks.filter((k) => [...k.t.toLowerCase()].some((c) => VN_MARKED.has(c))).length;
   const vnLine = marked >= 3 && marked / toks.length >= 0.4;
 
@@ -197,6 +225,9 @@ export function scanLine(line, off, prev, o, out) {
       const a = k.t.slice(0, up), b = k.t.slice(up);
       if (isSyllable(a.toLowerCase()) && isSyllable(b.toLowerCase())) { add("B2", k.a, k.b, a + " " + b, "Chữ thường dính liền chữ hoa, có thể thiếu khoảng trắng"); continue; }
     }
+    // Tên riêng, địa danh, thuật ngữ, phiên âm có gạch nối (Mát-xcơ-va): không bắt lỗi chính tả tiếng Việt
+    if (terms.has(lw) || /\p{L}-\p{L}/u.test(raw)) continue;
+    if (k.t[0] !== lw[0] && (names.has(lw) || !atStart(line, toks, i))) continue;
     if (isSyllable(lw)) {
       // Tầng 2 (cần từ điển): B4 âm tiết hiếm gần âm phổ biến, C1 nghi nhầm theo cặp từ trong từ điển
       if (D && k.t === lw && (hasMark || vnLine)) {
@@ -216,6 +247,8 @@ export function scanLine(line, off, prev, o, out) {
     if (!hasMark) {
       // Chữ không dấu: chỉ bắt lỗi gõ Telex còn sót trên dòng rõ ràng là tiếng Việt (tránh báo nhầm tiếng Anh)
       if (!vnLine) continue;
+      // Từ tiếng Anh trùng dạng lỗi Telex (bus, max, Thor), hoặc nằm cạnh chữ nước ngoài khác: bỏ qua
+      if ((D && D.en && D.en.has(lw)) || nonVN(toks[i - 1]) || nonVN(toks[i + 1])) continue;
       const tx = fromTelex(lw, o.tone === "new" ? "new" : "old");
       if (tx) add("B1", k.a, k.b, keepCase(k.t, tx), "Có vẻ là lỗi gõ Telex còn sót");
       continue;
