@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-21",
+ "updated": "2026-12-22",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -8823,6 +8823,156 @@
   },
   "en:Back Bay": {
    "vịnh Back Bay": [
+    "7850267499"
+   ]
+  },
+  "en:STARTERS": {
+   "nhà \"khởi đầu\"": [
+    "7850267499"
+   ]
+  },
+  "en:FIXUPS": {
+   "căn \"cần sửa chữa\"": [
+    "7850267499"
+   ]
+  },
+  "en:MOTIVATED SELLERS": {
+   "căn \"cần bán gấp\"": [
+    "7850267499"
+   ]
+  },
+  "en:Scope": {
+   "Scope (nước súc miệng)": [
+    "7850267499"
+   ]
+  },
+  "en:KLX Property Group": {
+   "Tập đoàn Bất động sản KLX": [
+    "7850267499"
+   ]
+  },
+  "en:Party Room": {
+   "Phòng Tiệc": [
+    "7850267499"
+   ]
+  },
+  "en:Planned Unit Development": {
+   "Khu Quy hoạch Tổng thể": [
+    "7850267499"
+   ]
+  },
+  "en:Hancock County": {
+   "Quận Hancock": [
+    "7850267499"
+   ]
+  },
+  "en:Surgeon General": {
+   "Tổng Y sĩ": [
+    "7850267499"
+   ]
+  },
+  "en:Planning": {
+   "Quy hoạch, phân vùng, đánh giá kiến trúc, xói mòn đất": [
+    "7850267499"
+   ]
+  },
+  "en:Rotary Club": {
+   "Câu lạc bộ Rotary": [
+    "7850267499"
+   ]
+  },
+  "en:Rochelle Group": {
+   "Tập đoàn Rochelle": [
+    "7850267499"
+   ]
+  },
+  "en:Colonial Hotel": {
+   "Khách sạn Colonial": [
+    "7850267499"
+   ]
+  },
+  "en:Presidential Suite": {
+   "Phòng Tổng thống": [
+    "7850267499"
+   ]
+  },
+  "en:Canal Street": {
+   "phố Canal": [
+    "7850267499"
+   ]
+  },
+  "en:Magazine": {
+   "phố Magazine": [
+    "7850267499"
+   ]
+  },
+  "en:Decatur": {
+   "phố Decatur": [
+    "7850267499"
+   ]
+  },
+  "en:Jackson Square": {
+   "Quảng trường Jackson": [
+    "7850267499"
+   ]
+  },
+  "en:Bourbon": {
+   "phố Bourbon": [
+    "7850267499"
+   ]
+  },
+  "en:Mr. Moke": {
+   "ông Moke": [
+    "7850267499"
+   ]
+  },
+  "en:Dr. Art Kallison": {
+   "Tiến sĩ Art Kallison": [
+    "7850267499"
+   ]
+  },
+  "en:Tobacco Focus Council": {
+   "Hội đồng Tiêu điểm Thuốc lá": [
+    "7850267499"
+   ]
+  },
+  "en:Calvary Baptist Church": {
+   "Nhà thờ Calvary Baptist": [
+    "7850267499"
+   ]
+  },
+  "en:Women’s Mission Union": {
+   "Hội Phụ nữ Truyền giáo": [
+    "7850267499"
+   ]
+  },
+  "en:Main Street": {
+   "phố Chính": [
+    "7850267499"
+   ]
+  },
+  "en:Investigator": {
+   "Điều tra viên": [
+    "7850267499"
+   ]
+  },
+  "en:Dictaphone": {
+   "máy ghi âm": [
+    "7850267499"
+   ]
+  },
+  "en:Switzerland": {
+   "Thụy Sĩ": [
+    "7850267499"
+   ]
+  },
+  "en:Runners": {
+   "tay chạy việc": [
+    "7850267499"
+   ]
+  },
+  "en:The Colonel": {
+   "Đại tá": [
     "7850267499"
    ]
   }
