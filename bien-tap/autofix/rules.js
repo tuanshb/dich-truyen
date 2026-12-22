@@ -1,6 +1,6 @@
 // Quy tắc Auto fix offline (§8.2 nhóm A, B1–B2). Module thuần: chạy được trong Web Worker và luồng chính.
 // Mỗi vấn đề: { rule, sev: "safe"|"review"|"suspect", from, to, orig, sugg: [chuỗi…], reason }
-import { isSyllable, restyle, suggest, splitStuck, fromTelex, VN_LETTERS, VN_MARKED } from "./syllable.js";
+import { isSyllable, restyle, suggest, splitStuck, fromTelex, splitTone, placeTone, VN_LETTERS, VN_MARKED } from "./syllable.js";
 
 export const RULES = {
   A1: { sev: "safe", name: "Khoảng trắng thừa" },
@@ -14,15 +14,38 @@ export const RULES = {
   A9: { sev: "safe", name: "Hư từ lặp liền nhau" },
   B1: { sev: "review", name: "Âm tiết không hợp lệ" },
   B2: { sev: "review", name: "Chữ dính nhau" },
+  B3: { sev: "review", name: "Từ lặp gần nhau" },
+  B4: { sev: "review", name: "Âm tiết hiếm, có thể gõ nhầm" },
+  C1: { sev: "suspect", name: "Nghi nhầm phụ âm, dấu hỏi ngã" },
   AI: { sev: "review", name: "Gợi ý của AI", ai: true },
 };
 // Mặc định: lời thoại không bị sửa hư từ lặp (nhấn mạnh, nói lắp), còn lại bật cả hai ngữ cảnh
 export function defaultOpts() {
-  const rules = {}; for (const k of Object.keys(RULES).filter((k) => !RULES[k].ai)) rules[k] = { p: true, d: k !== "A9" };
+  const rules = {}; for (const k of Object.keys(RULES).filter((k) => !RULES[k].ai)) rules[k] = { p: true, d: k !== "A9" && k !== "B3" };
   return { rules, ellipsis: "...", quote: "curly", dash: "-", tone: "old" };
 }
 export const FUNC_WORDS = ["của", "và", "là", "những", "các", "để", "thì", "mà", "với", "cho", "đã", "sẽ", "đang", "bị", "được", "rằng", "nhưng", "hoặc", "tại", "vì", "nên", "từng", "cũng", "vẫn", "này", "ấy", "kia", "trong", "ngoài", "trên", "dưới"];
 const FUNC = new Set(FUNC_WORDS);
+// Tiếng đệm, thán từ, từ tượng thanh hay lặp có chủ ý
+const INTERJ = new Set("ha hà há hì hi hí he hê hề hu hú hừ ừ ờ à á ồ ô ơ ối ui úi chà ôi ê hử hả rầm ầm bùm tách cộp lộp bộp đùng oà oa meo gâu ò e xoẹt vù ào".split(" "));
+// Cặp dễ nhầm (C1): phụ âm đầu, âm cuối, dấu hỏi / ngã
+const ONSET_PAIRS = [["s", "x"], ["ch", "tr"], ["gi", "d"], ["r", "d"], ["gi", "r"], ["l", "n"]];
+const VCACHE = new Map();
+function variants(lw, style) {
+  const key = style + lw; let v = VCACHE.get(key);
+  if (!v) { if (VCACHE.size > 30000) VCACHE.clear(); v = variants0(lw, style); VCACHE.set(key, v); }
+  return v;
+}
+function variants0(lw, style) {
+  const st = splitTone(lw); if (!st) return [];
+  const [b, t] = st, out = new Set(), put = (bb, tt) => { const v = placeTone(bb, tt, style); if (v !== lw && isSyllable(v)) out.add(v); };
+  const startsOn = (x, on) => x.startsWith(on) && !(on === "d" && x.startsWith("đ")) && !(on === "n" && /^n[gh]/.test(x)) && !(on === "c" && x.startsWith("ch"));
+  for (const [a, c] of ONSET_PAIRS) { if (startsOn(b, a)) put(c + b.slice(a.length), t); if (startsOn(b, c)) put(a + b.slice(c.length), t); }
+  if (t === 3) put(b, 4); else if (t === 4) put(b, 3);
+  if (/ng$/.test(b)) put(b.slice(0, -1), t); else if (/[^h]n$|^n$/.test(b) && !/nh$/.test(b)) put(b + "g", t);
+  if (/[^h]c$/.test(b)) put(b.slice(0, -1) + "t", t); else if (/t$/.test(b)) put(b.slice(0, -1) + "c", t);
+  return [...out];
+}
 const ABBR = new Set(["mr", "mrs", "ms", "dr", "st", "jr", "sr", "tp", "tr", "v.v", "vv", "ths", "ts", "gs", "pgs", "bs", "ks", "no", "vol", "ch", "q", "p", "tx"]);
 const WS = "[ \\t\\u00a0\\u3000]";
 const TOKEN = /[\p{L}\p{M}]+/gu;
@@ -132,6 +155,7 @@ export function scanLine(line, off, prev, o, out) {
   for (const m of line.matchAll(TOKEN)) toks.push({ t: m[0], a: m.index, b: m.index + m[0].length });
   const user = o.user || new Set();
   const func = o.func ? (o._fs || (o._fs = new Set(o.func))) : FUNC;
+  const D = o.dict || null, style = o.tone === "new" ? "new" : "old";
   const marked = toks.filter((k) => [...k.t.toLowerCase()].some((c) => VN_MARKED.has(c))).length;
   const vnLine = marked >= 3 && marked / toks.length >= 0.4;
 
@@ -173,7 +197,22 @@ export function scanLine(line, off, prev, o, out) {
       const a = k.t.slice(0, up), b = k.t.slice(up);
       if (isSyllable(a.toLowerCase()) && isSyllable(b.toLowerCase())) { add("B2", k.a, k.b, a + " " + b, "Chữ thường dính liền chữ hoa, có thể thiếu khoảng trắng"); continue; }
     }
-    if (isSyllable(lw)) continue;
+    if (isSyllable(lw)) {
+      // Tầng 2 (cần từ điển): B4 âm tiết hiếm gần âm phổ biến, C1 nghi nhầm theo cặp từ trong từ điển
+      if (D && k.t === lw && (hasMark || vnLine)) {
+        const gap = (x, y) => /^[ \u00a0]+$/.test(line.slice(x.b, y.a));
+        const pw = i > 0 && gap(toks[i - 1], k) ? toks[i - 1].t.toLowerCase() : "", nw = i + 1 < toks.length && gap(k, toks[i + 1]) ? toks[i + 1].t.toLowerCase() : "";
+        const inWord = (w) => (pw && D.words.has(pw + " " + w)) || (nw && D.words.has(w + " " + nw));
+        if (!inWord(lw)) {
+          if ((D.freq.get(lw) || 0) < 5 && variants(lw, style).length >= 0) {
+            const c = suggest(lw, style, 12, D.freq).filter((s) => (D.freq.get(s) || 0) >= 2000).slice(0, 3);
+            if (c.length) { add("B4", k.a, k.b, c, `"${lw}" rất hiếm gặp, có thể gõ nhầm`); continue; }
+          }
+          if (pw || nw) for (const v of variants(lw, style)) if (inWord(v)) { add("C1", k.a, k.b, [v], `Có thể nhầm: "${pw && D.words.has(pw + " " + v) ? pw + " " + v : v + " " + nw}" là từ có trong từ điển`); break; }
+        }
+      }
+      continue;
+    }
     if (!hasMark) {
       // Chữ không dấu: chỉ bắt lỗi gõ Telex còn sót trên dòng rõ ràng là tiếng Việt (tránh báo nhầm tiếng Anh)
       if (!vnLine) continue;
@@ -181,8 +220,9 @@ export function scanLine(line, off, prev, o, out) {
       if (tx) add("B1", k.a, k.b, keepCase(k.t, tx), "Có vẻ là lỗi gõ Telex còn sót");
       continue;
     }
-    const splits = splitStuck(lw);
-    const sg = suggest(lw, o.tone === "new" ? "new" : "old").map((s) => keepCase(k.t, s));
+    let splits = splitStuck(lw);
+    if (D && splits.length > 1) { const sc = (s) => { const [a, b] = s.split(" "); return (D.words.has(s) ? 1e12 : 0) + Math.min(D.freq.get(a) || 0, D.freq.get(b) || 0); }; splits = splits.sort((x, y) => sc(y) - sc(x)); }
+    const sg = suggest(lw, style, 5, D ? D.freq : null).map((s) => keepCase(k.t, s));
     // Chỉ sai dấu (cùng khung chữ không dấu) thì ưu tiên sửa dấu hơn là tách chữ
     const sameFrame = sg.filter((s) => plain(s) === plain(k.t));
     // Gõ thừa một chữ lặp (mớii, ngườii, đii): bỏ chữ lặp là cách sửa hợp lý nhất
@@ -195,6 +235,30 @@ export function scanLine(line, off, prev, o, out) {
     }
     if (sg.length) add("B1", k.a, k.b, sg, sg.length === 1 ? "Âm tiết không hợp lệ, có một cách sửa" : "Âm tiết không hợp lệ trong tiếng Việt, chọn cách sửa");
     else add("B1", k.a, k.b, [], "Âm tiết không hợp lệ, không có gợi ý", "suspect");
+  }
+  // B3 từ lặp gần nhau trong cùng câu (cần từ điển để bỏ qua từ láy hợp lệ)
+  if (D) for (let i = 1; i < toks.length; i++) {
+    const w = toks[i].t.toLowerCase();
+    if (user.has(toks[i].t) || toks[i].t[0] !== w[0] || !isSyllable(w)) continue;
+    if (i >= 3 && /^[ \u00a0]+$/.test(line.slice(toks[i - 1].b, toks[i].a)) && /^[ \u00a0]+$/.test(line.slice(toks[i - 2].b, toks[i - 1].a)) && /^[ \u00a0]+$/.test(line.slice(toks[i - 3].b, toks[i - 2].a))
+      && toks[i - 3].t.toLowerCase() === toks[i - 1].t.toLowerCase() && toks[i - 2].t.toLowerCase() === w && toks[i - 3].t.toLowerCase() !== w) {
+      add("B3", toks[i - 2].b, toks[i].b, "", `Cụm "${toks[i - 1].t.toLowerCase()} ${w}" lặp liền nhau`); continue;
+    }
+    if (func.has(w)) continue;
+    for (let dist = 1; dist <= 3 && i - dist >= 0; dist++) {
+      const p = toks[i - dist]; if (p.t.toLowerCase() !== w) continue;
+      if (/[.!?…;:”"»\n]/.test(line.slice(p.b, toks[i].a)) || (dist > 1 && line.slice(p.b, toks[i].a).includes(","))) break;
+      // Kiểu láy AABB (đi đi lại lại): bỏ qua
+      const lo = (j) => (toks[j] ? toks[j].t.toLowerCase() : "");
+      if (dist === 1 && (lo(i + 1) === lo(i + 2) && lo(i + 1) || lo(i - 2) === lo(i - 3) && lo(i - 2))) break;
+      // Từ ghép lặp (bánh mì … bánh mì): chỉ xét ở mức từ, không báo từng âm tiết
+      if (dist > 1 && (D.words.has(lo(i - 1) + " " + w) || D.words.has(w + " " + lo(i + 1)))) break;
+      if (dist === 1 && (D.words.has(w + " " + w) || INTERJ.has(w) || !/^[ \u00a0]+$/.test(line.slice(p.b, toks[i].a)))) break;
+      if (dist > 1 && (D.top.has(w) || INTERJ.has(w))) break;
+      if (dist === 1) add("B3", p.b, toks[i].b, "", `"${w}" lặp liền nhau`);
+      else add("B3", toks[i].a, toks[i].b, [], `"${w}" lặp lại sau ${dist - 1} chữ, cân nhắc bỏ hoặc thay từ khác`);
+      break;
+    }
   }
   return flush();
 

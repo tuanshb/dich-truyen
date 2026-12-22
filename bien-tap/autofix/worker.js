@@ -1,7 +1,9 @@
 // Web Worker quét Auto fix theo từng khúc dòng, gửi kết quả dần về luồng chính (§8.1, §8.5). Hủy bằng terminate().
 import { scanLine } from "./rules.js";
-onmessage = (e) => {
+import { loadDict } from "./dict.js";
+onmessage = async (e) => {
   const { id, text, base, prev, opts } = e.data;
+  opts.dict = await loadDict();
   opts.user = new Set(opts.user || []); opts.ignore = new Set(opts.ignore || []);
   const lines = text.split("\n"), BATCH = 4000;
   let off = base, p = prev, out = [];

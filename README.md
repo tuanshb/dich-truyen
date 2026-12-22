@@ -36,7 +36,7 @@ Menu ⋯ có thêm: wrap, khoá chỉ đọc, giao diện sáng / tối, mục l
 
 ### Auto fix
 
-Soát offline, không gửi dữ liệu đi đâu. Nhóm **Chắc chắn** (áp dụng hàng loạt được, một bước hoàn tác): A1 khoảng trắng thừa, A2 khoảng trắng quanh dấu câu, A3 dấu ba chấm và dấu câu lặp, A4 ngoặc và ngoặc kép, A5 gạch thoại, A6 chuẩn hoá Unicode NFC, A7 kiểu đặt dấu thanh (hòa / hoà), A8 viết hoa đầu câu, A9 hư từ lặp. Nhóm **Nên xem**: B1 âm tiết không hợp lệ (bảng âm tiết sinh bằng luật ngữ âm, có gợi ý), B2 chữ dính. Mỗi quy tắc bật / tắt riêng cho văn xuôi và lời thoại; từ điển riêng để tên nhân vật, từ ngoại lai không bị báo.
+Soát offline, không gửi dữ liệu đi đâu. Nhóm **Chắc chắn** (áp dụng hàng loạt được, một bước hoàn tác): A1 khoảng trắng thừa, A2 khoảng trắng quanh dấu câu, A3 dấu ba chấm và dấu câu lặp, A4 ngoặc và ngoặc kép, A5 gạch thoại, A6 chuẩn hoá Unicode NFC, A7 kiểu đặt dấu thanh (hòa / hoà), A8 viết hoa đầu câu, A9 hư từ lặp. Nhóm **Nên xem**: B1 âm tiết không hợp lệ (bảng âm tiết sinh bằng luật ngữ âm, gợi ý xếp theo tần suất), B2 chữ dính, B3 từ lặp gần nhau trong cùng câu (bỏ qua từ láy có trong từ điển, kiểu "đi đi lại lại", thán từ), B4 âm tiết rất hiếm nằm cạnh một âm tiết phổ biến. Nhóm **Nghi ngờ** (chỉ đánh dấu): C1 nhầm s/x, ch/tr, d/gi/r, l/n, hỏi/ngã, -c/-t, -n/-ng khi bản sửa tạo thành từ có trong từ điển (ví dụ "sử lý" → "xử lý"). Mỗi quy tắc bật / tắt riêng cho văn xuôi và lời thoại; từ điển riêng để tên nhân vật, từ ngoại lai không bị báo.
 
 Tick ô **AI** để soát thêm bằng AI, dùng chung khoá và mô hình với tab Dịch truyện. AI chỉ gợi ý, không tự sửa; có ước lượng token trước khi chạy, nhật ký, theo dõi khoá, và chạy tiếp được sau khi đóng trang hay mất mạng.
 

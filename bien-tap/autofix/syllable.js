@@ -118,7 +118,7 @@ export function fromTelex(s, style) {
 // Gợi ý sửa một âm tiết sai (khoảng cách chỉnh sửa 1, ưu tiên giữ khung chữ không dấu)
 const ALPHA = [..."abcdđeghiklmnopqrstuvxy", ...[...BASE.keys()].filter((c) => !"aeiouy".includes(c))];
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-export function suggest(s, style, max = 5) {
+export function suggest(s, style, max = 5, freq = null) {
   const out = new Set(), cs = [...s];
   const tx = fromTelex(s, style); if (tx) out.add(tx);
   // Sai luật chính tả phụ âm đầu: c/k, g/gh, ng/ngh
@@ -133,7 +133,9 @@ export function suggest(s, style, max = 5) {
   for (let i = 0; i <= cs.length; i++) for (const a of ALPHA) add([...cs.slice(0, i), a, ...cs.slice(i)].join(""));
   // Sắp xếp: Telex trước, rồi bản giữ nguyên khung chữ (chỉ khác dấu), rồi cùng độ dài
   const p = plain(s), t0 = (splitTone(s) || [0, 0])[1];
-  return [...out].map((w, k) => [w, (w === tx || sp.includes(w) ? 0 : 10) + (plain(w) === p ? 0 : 3) + ((splitTone(w) || [0, 0])[1] === t0 ? 0 : 2) + (w.length === s.length ? 0 : 1) + k / 1000])
+  // Có bảng tần suất: âm tiết càng phổ biến càng được ưu tiên (mỗi bậc 10 lần ≈ 1,2 điểm)
+  const fr = (w) => (freq ? -Math.log10((freq.get(w) || 0) + 1) * 1.2 : 0);
+  return [...out].map((w, k) => [w, (w === tx || sp.includes(w) ? 0 : 10) + (plain(w) === p ? 0 : 3) + ((splitTone(w) || [0, 0])[1] === t0 ? 0 : 2) + (w.length === s.length ? 0 : 1) + fr(w) + k / 1000])
     .sort((a, b) => a[1] - b[1]).slice(0, max).map((x) => x[0]);
 }
 
