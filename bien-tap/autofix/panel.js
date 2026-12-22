@@ -2,6 +2,7 @@
 // áp dụng hàng loạt nhóm Chắc chắn có xem trước (một bước undo), quét lại dòng vừa sửa, từ điển riêng (§8.3 tầng 3).
 import * as afx from "./afx.js";
 import { RULES, defaultOpts, FUNC_WORDS, scanLines } from "./rules.js";
+import { loadDict } from "./dict.js";
 
 const UD_KEY = "bientap:userdict";
 const SEV = { safe: "Chắc chắn", review: "Nên xem", suspect: "Nghi ngờ" };
@@ -18,7 +19,8 @@ export function initAutofix(ctx) {
   const ud = (() => { try { const j = JSON.parse(localStorage.getItem(UD_KEY)); if (j && j.schemaVersion === 1) return { words: new Set(j.words || []), ignore: new Set(j.ignore || []) }; } catch (e) { /* hỏng thì làm lại */ } return { words: new Set(), ignore: new Set() }; })();
   const saveUd = () => { try { localStorage.setItem(UD_KEY, JSON.stringify({ schemaVersion: 1, words: [...ud.words], ignore: [...ud.ignore] })); } catch (e) { toast("Không lưu được từ điển riêng (bộ nhớ trình duyệt đầy?)"); } };
   const optsPlain = () => ({ ...prefs.afx, user: [...ud.words], ignore: [...ud.ignore] });
-  const optsSets = () => { const o = optsPlain(); o.user = new Set(o.user); o.ignore = new Set(o.ignore); return o; };
+  let dict = null; loadDict().then((d) => { dict = d; });
+  const optsSets = () => { const o = optsPlain(); o.user = new Set(o.user); o.ignore = new Set(o.ignore); o.dict = dict; return o; };
 
   const filt = { safe: true, review: true, suspect: true };
   const more = {};
