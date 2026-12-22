@@ -127,11 +127,12 @@ export function initAutofix(ctx) {
     const pre = line.text.slice(Math.max(0, col - 28), col), post = line.text.slice(end, end + 28);
     const ap = issue.sugg.length ? issue.sugg.map((s, k) => `<button type="button" data-a="ap" data-k="${k}" class="ok" title="Áp dụng">✓ ${issue.sugg.length > 1 || issue.rule[0] !== "A" ? esc(vis(s)) : "Sửa"}</button>`).join("") : "";
     const dict = /^(B|A8|A7)/.test(issue.rule) ? `<button type="button" data-a="dict" title="Thêm từ này vào từ điển riêng, không báo nữa">+ Từ điển</button>` : "";
-    return `<div class="it ${issue.sev}" data-i="${i}"><div class="ctx"><span class="ln">${fmt(line.number)}</span>${col > 28 ? "…" : ""}${esc(pre)}<del>${esc(vis(issue.orig))}</del>${issue.sugg.length ? `<ins>${esc(vis(issue.sugg[0]))}</ins>` : ""}${esc(post)}${line.text.length > end + 28 ? "…" : ""}</div><div class="why">${esc(issue.reason)}</div><div class="acts">${ap}<button type="button" data-a="ig" title="Bỏ qua chỗ này">Bỏ qua</button><button type="button" data-a="igf" title="Không báo lại chữ này với quy tắc này">Luôn bỏ qua</button>${dict}<button type="button" data-a="bm" title="Đặt bookmark ở dòng này">🔖</button></div></div>`;
+    return `<div class="it ${issue.sev}" data-i="${i}"><div class="ctx"><span class="ln">${fmt(line.number)}</span>${col > 28 ? "…" : ""}${esc(pre)}<del>${esc(vis(issue.orig))}</del>${issue.sugg.length ? `<ins>${esc(vis(issue.sugg[0]))}</ins>` : ""}${esc(post)}${line.text.length > end + 28 ? "…" : ""}</div><div class="why">${esc(issue.reason)}</div><div class="acts">${ap}<button type="button" data-a="ig" title="Bỏ qua chỗ này">Bỏ qua</button><button type="button" data-a="igf" title="Không báo lại chữ này với quy tắc này">Luôn bỏ qua</button>${dict}<button type="button" data-a="bm" title="Đặt bookmark ở dòng này">🔖</button></div>${/^(B|C|A7|AI)/.test(issue.rule) ? `<div class="own"><input type="text" data-own enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Nhập từ thay thế…" aria-label="Từ thay thế tự nhập" value="${esc(issue.sugg[0] || issue.orig)}"><button type="button" data-a="own" title="Thay bằng từ đã nhập và thêm từ đó vào từ điển riêng">✓ Thay + từ điển</button></div>` : ""}</div>`;
   }
   const wordAt = (st, pos) => { const l = st.doc.lineAt(pos), c = pos - l.from; const m = [...l.text.matchAll(/[\p{L}\p{M}]+/gu)].find((m) => m.index <= c && m.index + m[0].length > c); return m ? m[0] : ""; };
   list.addEventListener("click", (e) => {
     const more1 = e.target.closest("[data-more]"); if (more1) { more[more1.dataset.more] = (more[more1.dataset.more] || 50) + 100; render(); return; }
+    if (e.target.closest("[data-own]")) return;
     const it = e.target.closest(".it"); if (!it) return;
     const x = cur[+it.dataset.i]; if (!x) return;
     const p = act(), v = p.ed.view, b = e.target.closest("button[data-a]");
@@ -139,6 +140,7 @@ export function initAutofix(ctx) {
     const a = b.dataset.a;
     if (a !== "bm") ctx.ai()?.handled(x.issue);
     if (a === "ap") afx.apply(v, x.issue, +b.dataset.k);
+    else if (a === "own") ownApply(v, x.issue, it);
     else if (a === "ig") afx.drop(v, [x.issue]);
     else if (a === "igf") {
       const key = x.issue.rule + "|" + x.issue.orig.toLowerCase(); ud.ignore.add(key); saveUd();
@@ -153,6 +155,29 @@ export function initAutofix(ctx) {
       const r = afx.locate(v.state, x.issue); if (r) { bm.setLabel(v, r.from, "Auto fix: " + RULES[x.issue.rule].name); toast("Đã đặt bookmark."); }
     }
   });
+  // Thay bằng từ tự nhập, đồng thời thêm từ đó vào từ điển riêng để không bị báo lỗi nữa
+  function ownApply(v, issue, it) {
+    const inp = it.querySelector("[data-own]"), val = (inp?.value || "").replace(/\s+/g, " ").trim();
+    if (!val) { toast("Hãy nhập từ muốn thay."); inp?.focus(); return; }
+    issue.sugg = [...issue.sugg, val];
+    if (!afx.apply(v, issue, issue.sugg.length - 1)) { toast("Đoạn văn đã thay đổi, không thay được chỗ này."); return; }
+    const before = ud.words.size;
+    val.split(/[\s,;/|]+/).forEach((w) => { w = w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ""); if (w && /\p{L}/u.test(w)) ud.words.add(w); });
+    const n = ud.words.size - before; if (n) saveUd();
+    toast(n ? `Đã thay bằng "${val}" và thêm vào từ điển riêng.` : `Đã thay bằng "${val}".`);
+  }
+  list.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches("[data-own]")) return;
+    e.preventDefault(); e.target.closest(".own").querySelector("[data-a=own]").click();
+  });
+  // Toàn màn hình
+  const setFull = (on) => {
+    box.classList.toggle("full", on); const b = $("#afxFull");
+    b.classList.toggle("on", on); b.textContent = on ? "✕ Thoát toàn màn hình" : "⛶";
+    b.title = on ? "Thoát toàn màn hình, về chế độ thường" : "Mở Auto fix toàn màn hình"; b.setAttribute("aria-label", b.title);
+  };
+  $("#afxFull").addEventListener("click", () => setFull(!box.classList.contains("full")));
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape" && box.classList.contains("full") && !e.target.matches("[data-own]")) { e.stopPropagation(); setFull(false); } });
   $("#afxF").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filt[b.dataset.f] = !filt[b.dataset.f]; render(); });
   $("#afxScan").addEventListener("click", () => {
     const p = act(), r = rangeFor(p, $("#afxScope").value); if (!r) return;
@@ -241,7 +266,7 @@ export function initAutofix(ctx) {
 
   /* ---------- Mở / đóng panel ---------- */
   function paint() {
-    box.hidden = !prefs.afxOpen; paneBox.classList.toggle("afxOn", !!prefs.afxOpen);
+    box.hidden = !prefs.afxOpen; if (box.hidden) setFull(false); paneBox.classList.toggle("afxOn", !!prefs.afxOpen);
     $("[data-cmd=autofix]").setAttribute("aria-pressed", String(!!prefs.afxOpen));
     if (prefs.afxOpen) render();
   }

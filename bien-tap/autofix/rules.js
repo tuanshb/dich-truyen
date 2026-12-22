@@ -77,8 +77,8 @@ function dialogueMask(line) {
 // Quét một mảng dòng. off: vị trí đầu dòng đầu tiên trong tài liệu; prev: dòng ngay trước (null nếu là đầu văn bản)
 // Tên riêng, địa danh, thuật ngữ: chữ viết hoa giữa câu (hoặc đã gặp viết hoa giữa câu ở chỗ khác trong tài liệu)
 // thì không bắt lỗi chính tả tiếng Việt. Đầu câu là đầu dòng hoặc sau dấu kết câu, ngoặc kép, gạch thoại.
-const START_GAP = /[.!?…:;“”"«»()\[\]\u2013\u2014-]|^\s*$/;
-const atStart = (line, toks, i) => i === 0 ? !/\p{L}/u.test(line.slice(0, toks[0].a)) || START_GAP.test(line.slice(0, toks[0].a)) : START_GAP.test(line.slice(toks[i - 1].b, toks[i].a));
+const START_GAP = /[.!?…:;“”"«»()\[\]\u2013\u2014-]/;
+const atStart = (line, toks, i) => i === 0 || START_GAP.test(line.slice(toks[i - 1].b, toks[i].a));
 export function collectNames(lines, set = new Set()) {
   for (const line of lines) {
     if (!line || !/\p{Lu}/u.test(line)) continue;
@@ -250,7 +250,8 @@ export function scanLine(line, off, prev, o, out) {
     }
     // B2c chữ thường liền chữ hoa giữa từ: bạnAnh
     const up = [...k.t].findIndex((c, j) => j > 0 && c !== c.toLowerCase() && k.t[j - 1] === k.t[j - 1].toLowerCase());
-    if (up > 0 && (hasMark || vnLine)) {
+    // Chỉ khi chữ đầu viết thường (bạnAnh); viết hoa kiểu DeDe, McDonald là tên riêng
+    if (up > 0 && k.t[0] === lw[0] && (hasMark || vnLine)) {
       const a = k.t.slice(0, up), b = k.t.slice(up);
       if (isSyllable(a.toLowerCase()) && isSyllable(b.toLowerCase())) { add("B2", k.a, k.b, a + " " + b, "Chữ thường dính liền chữ hoa, có thể thiếu khoảng trắng"); continue; }
     }
@@ -292,7 +293,8 @@ export function scanLine(line, off, prev, o, out) {
         continue;
       }
     }
-    let splits = splitStuck(lw);
+    // Bỏ cách tách ra chữ một ký tự ít dùng (quáii → "quái i")
+    let splits = splitStuck(lw).filter((x) => !x.split(" ").some((w) => [...w].length === 1 && !"ởàạừơôêáảýồ".includes(w)));
     if (D && splits.length > 1) { const sc = (s) => { const [a, b] = s.split(" "); return (D.words.has(s) ? 1e12 : 0) + Math.min(D.freq.get(a) || 0, D.freq.get(b) || 0); }; splits = splits.sort((x, y) => sc(y) - sc(x)); }
     const sg = suggest(lw, style, 5, D ? D.freq : null).map((s) => keepCase(k.t, s));
     // Chỉ sai dấu (cùng khung chữ không dấu) thì ưu tiên sửa dấu hơn là tách chữ

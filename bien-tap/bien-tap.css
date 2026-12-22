@@ -225,3 +225,13 @@ html[data-theme=light] .rec.ai{background:#dbeafe;color:#1e3a8a}
 .ai-cfg{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
 .ai-cfg input{width:110px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .ai-cfg #aiModel{width:170px}
+
+/* Auto fix toàn màn hình */
+#afx.full{position:fixed;inset:0;width:100%;height:100%;z-index:70;border:0;box-shadow:none;font-size:15px}
+@media (max-width:700px) and (orientation:portrait){#afx.full{top:0;height:100%;border-top:0}}
+#afx.full .afx-list{padding:0 max(10px,calc((100% - 900px)/2))}
+#afx.full .it .ctx{font-size:15px}
+#afxFull.on{background:var(--acc);color:#fff;width:auto;padding:0 10px;font-size:13px}
+.it .own{display:flex;gap:4px;margin-top:5px}
+.it .own input{flex:1;min-width:0;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:13px}
+.it .own button{padding:3px 10px;border-radius:6px;border:1px solid #22c55e;background:var(--hd);cursor:pointer;font-size:12px;white-space:nowrap}
