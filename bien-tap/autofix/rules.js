@@ -14,10 +14,11 @@ export const RULES = {
   A9: { sev: "safe", name: "Hư từ lặp liền nhau" },
   B1: { sev: "review", name: "Âm tiết không hợp lệ" },
   B2: { sev: "review", name: "Chữ dính nhau" },
+  AI: { sev: "review", name: "Gợi ý của AI", ai: true },
 };
 // Mặc định: lời thoại không bị sửa hư từ lặp (nhấn mạnh, nói lắp), còn lại bật cả hai ngữ cảnh
 export function defaultOpts() {
-  const rules = {}; for (const k of Object.keys(RULES)) rules[k] = { p: true, d: k !== "A9" };
+  const rules = {}; for (const k of Object.keys(RULES).filter((k) => !RULES[k].ai)) rules[k] = { p: true, d: k !== "A9" };
   return { rules, ellipsis: "...", quote: "curly", dash: "-", tone: "old" };
 }
 export const FUNC_WORDS = ["của", "và", "là", "những", "các", "để", "thì", "mà", "với", "cho", "đã", "sẽ", "đang", "bị", "được", "rằng", "nhưng", "hoặc", "tại", "vì", "nên", "từng", "cũng", "vẫn", "này", "ấy", "kia", "trong", "ngoài", "trên", "dưới"];
@@ -184,6 +185,9 @@ export function scanLine(line, off, prev, o, out) {
     const sg = suggest(lw, o.tone === "new" ? "new" : "old").map((s) => keepCase(k.t, s));
     // Chỉ sai dấu (cùng khung chữ không dấu) thì ưu tiên sửa dấu hơn là tách chữ
     const sameFrame = sg.filter((s) => plain(s) === plain(k.t));
+    // Gõ thừa một chữ lặp (mớii, ngườii, đii): bỏ chữ lặp là cách sửa hợp lý nhất
+    const dedup = lw.replace(/(.)\1+/gu, "$1");
+    if (dedup !== lw && isSyllable(dedup)) { add("B1", k.a, k.b, [keepCase(k.t, dedup), ...splits.map((s) => { const j = s.indexOf(" "); return k.t.slice(0, j) + " " + k.t.slice(j); })], "Gõ thừa chữ"); continue; }
     if (sameFrame.length) { add("B1", k.a, k.b, sameFrame, sameFrame.length === 1 ? "Sai dấu, có một cách sửa" : "Sai dấu, chọn cách sửa"); continue; }
     if (splits.length) {
       add("B2", k.a, k.b, splits.map((s) => { const j = s.indexOf(" "); return k.t.slice(0, j) + " " + k.t.slice(j); }), splits.length > 1 ? "Hai âm tiết dính nhau, có nhiều cách tách" : "Hai âm tiết dính nhau");
