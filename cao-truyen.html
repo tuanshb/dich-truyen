@@ -44,12 +44,30 @@ button.s:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ep{margin:0 0 8px}.ep textarea{min-height:200px;font:.9rem/1.5 system-ui,sans-serif}
 #t3info{color:var(--mute);font:.85rem system-ui,sans-serif;margin:12px 0 4px}
 @media(max-width:560px){.chr{grid-template-columns:2.2em 1fr}.chr .cb{grid-column:1/-1}}
+/* Giao diện gọn, hiện đại, đồng bộ với tab Dịch truyện */
+:root{--bg:#f3f5f4;--card:#fff;--line:#dde4e2;--acc:#1f6f6b;--radius:14px;--shadow:0 1px 2px rgba(16,24,23,.06),0 4px 14px rgba(16,24,23,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1413;--card:#171e1d;--line:#26302e;--acc:#4fb3ac;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-size:15px}
+h1{font-weight:700;letter-spacing:-.01em}
+.tabs{gap:4px;padding:5px;border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:var(--shadow)}
+.tabs button{border:0;border-radius:999px;padding:9px 8px;font-size:.9rem;transition:background .15s,color .15s}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);border:0}
+section:not([hidden]){background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+input,select,textarea{border-radius:10px;padding:10px 12px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+details{border-radius:12px;background:var(--bg)}
+button.b{border-radius:10px;font-family:inherit;font-weight:600;transition:filter .15s,transform .05s}
+button.b:not(:disabled):hover{filter:brightness(1.07)}button.b:not(:disabled):active{transform:translateY(1px)}
+button.s{border-radius:8px;font-family:inherit}
+pre#log,pre#log2,pre#log3{border-radius:10px;background:var(--bg)}
+.drop{border-radius:12px;background:var(--bg)}
+.chk input{accent-color:var(--acc);width:18px;height:18px}
 </style>
 </head>
 <body>
 <main>
 <h1>Đóng gói truyện</h1>
-<p class="sub">Tải truyện online thành EPUB / TXT, đổi EPUB sang TXT, hoặc ghép một/nhiều file TXT thành EPUB. Chạy hoàn toàn trên trình duyệt.</p>
+<p class="sub">Tải truyện online thành EPUB / TXT / Markdown, đổi EPUB sang TXT, hoặc ghép một/nhiều file TXT thành EPUB. Chạy hoàn toàn trên trình duyệt.</p>
 
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-t="t1">Tải truyện từ link</button>
@@ -122,6 +140,7 @@ button.s:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <div class="btns">
     <button class="b" id="dlEpub" disabled>Tải EPUB (có mục lục)</button>
     <button class="b" id="dlTxt" disabled>Tải TXT</button>
+    <button class="b" id="dlMd" disabled>Tải Markdown</button>
     <button class="b o toTr" id="toTr1" disabled>Đưa vào Dịch truyện</button>
   </div>
   <label for="txtEnc">Mã hóa file TXT</label>
@@ -179,6 +198,7 @@ return new Response(x.body,{status:x.status,headers:h})}}</code></pre>
   <div class="btns">
     <button class="b" id="dlEpub3" disabled>Tải EPUB (có mục lục)</button>
     <button class="b o" id="dlTxt3" disabled>Tải TXT</button>
+    <button class="b o" id="dlMd3" disabled>Tải Markdown</button>
     <button class="b o toTr" id="toTr3" disabled>Đưa vào Dịch truyện</button>
   </div>
 </section>
@@ -394,7 +414,7 @@ $('#stop').onclick=()=>{abort=true};
 $('#go').onclick=async()=>{
   const url=$('#url').value.trim();
   if(!url){log('Hãy nhập link trang mục lục.');return}
-  abort=false; book=null; $('#log').textContent=''; $('#dlEpub').disabled=$('#dlTxt').disabled=$('#toTr1').disabled=true;
+  abort=false; book=null; $('#log').textContent=''; $('#dlEpub').disabled=$('#dlTxt').disabled=$('#dlMd').disabled=$('#toTr1').disabled=true;
   busy(true);
   try{
     log('Đang tải trang mục lục…');
@@ -426,7 +446,7 @@ $('#go').onclick=async()=>{
     await Promise.all(Array.from({length:N},worker));
     if(abort){log('Đã dừng.');return}
     book={title,author:$('#author').value.trim(),lang:$('#lang').value,chapters:links.map((l,i)=>({title:l.title,lines:res[i]||[]}))};
-    $('#dlEpub').disabled=$('#dlTxt').disabled=$('#toTr1').disabled=false;
+    $('#dlEpub').disabled=$('#dlTxt').disabled=$('#dlMd').disabled=$('#toTr1').disabled=false;
     log('✅ Xong. Bấm nút tải bên dưới.');
   }catch(e){
     log('❌ '+e.message+(/Failed to fetch|Load failed|NetworkError/i.test(e.message)?' → Không kết nối được proxy. Có thể: Worker từ chối (sai ALLOW), Worker bị lỗi, hoặc trang nguồn chặn proxy. Mở địa chỉ Worker trực tiếp trong trình duyệt để xem lỗi thật.':''));
@@ -455,6 +475,25 @@ function bookText(b){
   return t+'\n';
 }
 $('#dlTxt').onclick=()=>book&&save(txtBlob(bookText(book),$('#txtEnc').value),safe(book.title)+'.txt');
+/* Markdown: "# Tên truyện", "## Phần/Quyển" (nếu có), "### Chương" (hoặc "## Chương" khi không có phần).
+   Tiêu đề kiểu "Quyển 1 - Chương 3: …" được tách thành phần và chương. Tab Dịch truyện đọc lại được cấu trúc này. */
+const VOL_RE=/^\s*((?:第\s*[\d零〇一二三四五六七八九十百千两兩]+\s*[卷部集]|(?:volume|vol\.?|quyển|tập|phần|part|book)\s+[\dIVXLC]+\b)[^\n]*?)\s*(?:[-–—:·,，、|]\s*|\s+)((?:第\s*[\d零〇一二三四五六七八九十百千两兩]+\s*[章回节節话話]|(?:chapter|chương|chap\.?|hồi)\s+\d+)[\s\S]*)$/i;
+const VOL_ONLY=/^\s*(?:第\s*[\d零〇一二三四五六七八九十百千两兩]+\s*[卷部集]|(?:volume|vol\.?|quyển|tập|phần|part|book)\s+[\dIVXLC]+)(?![\s\S]*(?:章|chapter|chương))/i;
+function mdText(b){
+  const items=b.chapters.map(c=>{const t=String(c.title||'').trim(),m=t.match(VOL_RE);
+    return m?{part:m[1].trim(),title:m[2].trim(),lines:c.lines}:VOL_ONLY.test(t)&&c.lines.join('').trim().length<200?{part:t,title:null,lines:c.lines}:{part:null,title:t,lines:c.lines}});
+  const hasPart=items.some(x=>x.part), ch=hasPart?'### ':'## ';
+  const body=ls=>ls.map(l=>l.trim()).filter(Boolean).map(l=>l.replace(/^(#|>|[-*+]\s)/,'\\$1').replace(/^(\d+)\.(\s)/,'$1\\.$2')).join('\n\n');
+  let out='# '+b.title+'\n\n'+(b.author?'Tác giả: '+b.author+'\n\n':''),part=null;
+  for(const x of items){
+    if(x.part&&x.part!==part){part=x.part;out+='## '+part+'\n\n'}
+    if(x.title!=null)out+=ch+x.title+'\n\n';
+    const t=body(x.lines);if(t)out+=t+'\n\n';
+  }
+  return out.replace(/\n{3,}/g,'\n\n');
+}
+const mdBlob=t=>new Blob([t],{type:'text/markdown;charset=utf-8'});
+$('#dlMd').onclick=()=>book&&save(mdBlob(mdText(book)),safe(book.title)+'.md');
 
 async function buildEpub(b){
   const z=new JSZip(), id='urn:uuid:'+crypto.randomUUID(), n=b.chapters.length;
@@ -901,7 +940,7 @@ function renderT3(){
     }
   });
   if(C.length>t3.show) box.append(mkb(`Hiện thêm (còn ${C.length-t3.show} chương)`,'',()=>{t3.show+=100;renderT3()}));
-  ['#dlEpub3','#dlTxt3','#toTr3'].forEach(s=>$(s).disabled=!C.length);
+  ['#dlEpub3','#dlTxt3','#dlMd3','#toTr3'].forEach(s=>$(s).disabled=!C.length);
 }
 function t3Book(){
   const ch=t3.chapters.map(c=>({title:c.title.trim()||'(không tên)',lines:c.text.split('\n').map(s=>s.trim()).filter(Boolean)})).filter(c=>c.lines.length);
@@ -920,6 +959,7 @@ $('#dlEpub3').onclick=async()=>{
   $('#dlEpub3').disabled=!t3.chapters.length;
 };
 $('#dlTxt3').onclick=()=>{try{const b=t3Book();save(txtBlob(bookText(b),'auto'),safe(b.title)+'.txt')}catch(e){log3('❌ '+e.message)}};
+$('#dlMd3').onclick=()=>{try{const b=t3Book();save(mdBlob(mdText(b)),safe(b.title)+'.md')}catch(e){log3('❌ '+e.message)}};
 $('#toTr3').onclick=()=>{try{toTranslator(t3Book(),log3,$('#toTr3'))}catch(e){log3('❌ '+e.message)}};
 </script>
 <script>

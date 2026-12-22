@@ -54,7 +54,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .sr{background:var(--src);border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:14px;color:var(--mute);white-space:pre-wrap;display:none}
 body.bi .sr{display:block}
 .qa{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}.qa .er{color:var(--err)}.qa .wr{color:#a45f00}@media (prefers-color-scheme:dark){.qa .wr{color:#f0b35a}}
-.kt{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0;font-size:12px}.kt th{text-align:left;font-weight:600;color:var(--mute);padding:4px 3px;border-bottom:1px solid var(--line)}.kt td{padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}.kt input{padding:5px 6px;min-width:0}.kt code{display:block;color:var(--mute);font:11px ui-monospace,Menlo,monospace;margin-top:3px}.kt button{padding:6px 0;width:100%}
+.kt{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0;font-size:12px}.kt th{text-align:left;font-weight:600;color:var(--mute);padding:4px 3px;border-bottom:1px solid var(--line)}.kt td{padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}.kt input{padding:5px 6px;min-width:0}.kt code{display:block;color:var(--mute);font:11px ui-monospace,Menlo,monospace;margin-top:3px}.kt button{padding:6px 0;width:100%}.kt .ka{display:flex;gap:4px}.kt .ka button{flex:1;min-width:0}.kt tr.off td:not(.ka){opacity:.5}
 .kt .st{font-weight:600;color:var(--mute)}.kt .st.ok{color:#1a7f4b}.kt .st.er{color:var(--err)}.kt .st.wr{color:#a45f00}@media (prefers-color-scheme:dark){.kt .st.ok{color:#5fd39a}.kt .st.wr{color:#f0b35a}}
 .it{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.it .bk{margin:0;flex:1 1 100%}.kc{display:flex;gap:6px;align-items:center;margin:4px 0}.kc span{flex:1;font-family:ui-monospace,monospace}
 [hidden]{display:none!important}
@@ -83,6 +83,40 @@ body.bi .sr{display:block}
 #keyBanner button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65);padding:6px 12px;border-radius:6px}
 .docbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.docbar .ctl{margin:0}.docbar .hint{margin:0;flex:1 1 200px}
 @media(max-width:860px){input,select,textarea{font-size:16px}}
+/* ===== Giao diện gọn, hiện đại (bản 31): thẻ bo tròn, bóng nhẹ, thanh tab dạng nút gạt, ô nhập rõ tiêu điểm ===== */
+:root{--bg:#f3f5f4;--panel:#fff;--line:#dde4e2;--src:#eef2f1;--radius:14px;--shadow:0 1px 2px rgba(16,24,23,.06),0 4px 14px rgba(16,24,23,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1413;--panel:#171e1d;--line:#26302e;--src:#1d2524;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.subnote{text-align:center}
+.mt{position:sticky;top:0;z-index:40;gap:4px;padding:6px;margin:10px auto 0;max-width:560px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow)}
+.mt button{border:0;border-radius:999px;padding:9px 10px;font-size:14px;transition:background .15s,color .15s}
+.mt button[aria-selected=true]{background:var(--acc);color:var(--acc-ink);border:0}
+.mt button:not([aria-selected=true]):hover{background:var(--src)}
+section,details{border-radius:var(--radius);box-shadow:var(--shadow);border-color:var(--line)}
+details{padding:12px 16px}
+summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:32px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s;flex:none}
+details[open]>summary::after{transform:rotate(-135deg)}
+.logd summary::after{margin-left:auto}
+h2{font:600 16px Inter,system-ui,sans-serif;letter-spacing:-.01em}
+label{font-weight:500}
+input,select,textarea{border-radius:10px;padding:9px 12px;background:var(--panel);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+button{border-radius:10px;padding:8px 14px;font-weight:500;transition:background .15s,border-color .15s,transform .05s}
+button:not(:disabled):hover{border-color:var(--acc)}
+button:not(:disabled):active{transform:translateY(1px)}
+button.p{box-shadow:0 1px 2px rgba(0,0,0,.15)}
+button.p:not(:disabled):hover{filter:brightness(1.07)}
+.bk{border-radius:12px;padding:10px 12px}
+.bk.on{background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+.bar{height:8px;border-radius:999px}.bar i{border-radius:999px}
+.nt{border-radius:10px}
+.kt button{border-radius:8px}
+.kt tr:last-child td{border-bottom:0}
+#btFrame,#scFrame{border-radius:var(--radius);box-shadow:var(--shadow)}
+.chk input{accent-color:var(--acc);width:18px;height:18px}
+@media(max-width:860px){main{padding:12px}.mt{margin:8px 12px 0}}
 </style>
 </head>
 <body>
@@ -103,8 +137,10 @@ body.bi .sr{display:block}
 <div id="nScope" style="display:none"><label for="nMode">Phạm vi nạp lên ứng dụng</label><select id="nMode"><option value="all">Tạo toàn bộ (giữ nguyên nội dung file)</option><option value="range">Tạo theo khoảng chương (chọn từ chương đến chương)</option></select>
 <div class="row" id="nRg" style="display:none"><div><label for="nFrom">Từ chương</label><input id="nFrom" type="number" min="1" step="1" inputmode="numeric"></div><div><label for="nTo">Đến chương</label><input id="nTo" type="number" min="1" step="1" inputmode="numeric"></div></div>
 <p class="hint" id="nRInfo"></p></div>
-<div class="row" style="margin-top:8px"><button id="nOpen">Mở file .txt</button><button id="nGo" class="p">Tạo truyện</button></div>
-<input id="nFile" type="file" accept=".txt,text/plain" hidden>
+<label for="nGl">Bảng thuật ngữ riêng của truyện (tùy chọn, mỗi dòng "gốc = dịch")</label><textarea id="nGl" style="min-height:70px" placeholder="Lâm Phong = Lâm Phong&#10;Thiên Huyền Tông = Thiên Huyền Tông"></textarea>
+<label class="chk"><input type="checkbox" id="nOwn"> Chỉ dùng bảng thuật ngữ riêng này, không lấy từ kho chung / từ điển đã lưu</label>
+<div class="row" style="margin-top:8px"><button id="nOpen">Mở file .txt / .md</button><button id="nGo" class="p">Tạo truyện</button></div>
+<input id="nFile" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
 </details>
 <details><summary>Kết nối AI và hạn mức</summary>
 <label for="prov">Nhà cung cấp</label>
@@ -260,7 +296,39 @@ function wordSeq(lines){
 const numVal=l=>{const t=l.trim();if(!t||t.length>80||END_P.test(t))return null;const m=t.match(/^(\d{1,3})(?:\s*[.\-–—):]\s*|\s+)?[\p{Lu}\p{Lo}]/u);return m?+m[1]:null};
 function numSeq(lines){return seqRun(lines.map(numVal))}
 /* Tách chương theo tiêu đề. re: mẫu tiêu đề tự đặt (nếu có) */
+/* Markdown: tiêu đề "#…" đánh dấu chương / phần. Cấp có nhiều tiêu đề nhất là chương, các cấp nông hơn là phần
+   (quyển, tập). "# Tên truyện" ở đầu file (chỉ một cái) là tên truyện. Phần không có nội dung riêng thì ghép vào
+   tiêu đề chương đầu của phần đó: "Quyển 1 · Chương 1". */
+const MD_H=/^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+const isMarkdown=t=>{let n=0;for(const l of t.split("\n",4000))if(MD_H.test(l)&&++n>=2)return true;return false};
+function parseMarkdown(text){
+  const lines=text.replace(/\r/g,"").replace(/^\uFEFF/,"").split("\n"),hs=[];
+  lines.forEach((l,k)=>{const m=l.match(MD_H);if(m)hs.push({k,lv:m[1].length,t:m[2].replace(/\\([\\`*_{}\[\]()#+\-.!>])/g,"$1").trim()})});
+  let title="";
+  const first=lines.findIndex(l=>l.trim());
+  if(hs.length>1&&hs[0].k===first&&hs[0].lv===1&&hs.filter(h=>h.lv===1).length===1&&hs.some(h=>h.lv>1)){title=hs[0].t;hs.shift()}
+  const cnt={};hs.forEach(h=>cnt[h.lv]=(cnt[h.lv]||0)+1);
+  const chLv=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||b-a)[0]||2;
+  const unesc=l=>l.replace(/^\\(#|>|[-*+]\s)/,"$1").replace(/^(\d+)\\\./,"$1.");
+  const chs=[];let cur={t:"Mở đầu",b:[]},part="",partFresh=false,parts=0;
+  const startAt=title?(hs.length?hs[0].k:lines.length):0,hk=new Map(hs.map(h=>[h.k,h]));
+  for(let k=startAt;k<lines.length;k++){
+    const h=hk.get(k);
+    if(!h){if(!(title&&k===first))cur.b.push(unesc(lines[k]));continue}
+    if(h.lv<chLv){chs.push(cur);part=h.t;partFresh=true;parts++;cur={t:part,b:[],part:true};continue}
+    if(h.lv>chLv){cur.b.push(h.t);continue}
+    // Phần chưa có nội dung riêng: gộp tên phần vào tiêu đề chương đầu tiên của phần
+    const empty=cur.part&&!cur.b.join("").trim();
+    if(!empty)chs.push(cur);
+    cur={t:(partFresh&&part?part+" · ":"")+h.t,b:[]};partFresh=false;
+  }
+  chs.push(cur);
+  const use=chs.filter(c=>c.b.join("").trim().length>0||(c.t!=="Mở đầu"&&!c.part));
+  const drop=title?lines.slice(first+1,startAt).join("").trim().length:0;
+  return{use,drop,heads:hs.filter(h=>h.lv===chLv).length,words:false,mode:"md",title,parts};
+}
 function parseChapters(text,re){
+  if(!re&&isMarkdown(text))return parseMarkdown(text);
   const lines=text.replace(/\r/g,"").split("\n").filter(l=>!NOISE.test(l));
   const isHead=l=>{const t=l.trim();if(!t||t.length>=120)return false;return re?re.test(t):(CH.test(t)&&!FALSE_HEAD.test(t)&&!END_P.test(t))};
   let sw=null,mode=null;
@@ -613,7 +681,8 @@ function docBar(getTa,kind){
 }
 function glSection(){
   const t=el("textarea",{value:book.gl||"",placeholder:GL_PH,style:"min-height:130px",on:{change:async e=>{book.gl=e.target.value;await put("books",book)}}});
-  return el("section",{},el("h2",{textContent:"Bảng thuật ngữ của truyện"}),t,docBar(()=>t,"gl"),autoNote(),hvBox());
+  const own=el("label",{cls:"chk"},el("input",{type:"checkbox",checked:!!book.ownGl,on:{change:async e=>{book.ownGl=e.target.checked;await put("books",book);renderWs()}}})," Chỉ dùng bảng thuật ngữ riêng của truyện (không tự lấy từ kho chung, không đóng góp vào kho chung)");
+  return el("section",{},el("h2",{textContent:"Bảng thuật ngữ của truyện"}),own,t,docBar(()=>t,"gl"),book.ownGl?el("p",{cls:"hint",textContent:"Đang chỉ dùng bảng riêng: khi dịch, ứng dụng không tự thêm thuật ngữ từ kho chung, bộ tên riêng hay từ điển đã lưu vào bảng này."}):autoNote(),book.ownGl?"":hvBox());
 }
 /* ----- Kho thuật ngữ chung: gom thuật ngữ đã chốt (chữ Hán → bản dịch) từ mọi truyện tiếng Trung -----
    Lưu trong trình duyệt và đồng bộ lên hanviet/learned.json của repo (cần token GitHub để ghi).
@@ -646,7 +715,7 @@ let EN_VI=null;
 async function loadEnVi(){if(EN_VI)return EN_VI;try{const r=await fetch("thuatngu/en-vi.json");EN_VI=r.ok?((await r.json()).n||{}):{}}catch(e){EN_VI={}}return EN_VI}
 /* Ghi các mục của bảng thuật ngữ truyện đang mở vào kho (chỉ mục có nguồn là chữ Hán, bản dịch không còn chữ Hán) */
 function khoLearn(){
-  const lang=srcLang();if(!book||!lang||tlCjk())return 0;
+  const lang=srcLang();if(!book||book.ownGl||!lang||tlCjk())return 0;
   const tag=bTag(book);let n=0;
   for(const [s0,t0] of parseGl(book.gl)){
     const S=khoKeyOf(s0,lang);let T=String(t0).trim();
@@ -672,6 +741,7 @@ async function cleanFlagged(){
   await loadFlag();if(window.HanViet)await HanViet.load().catch(()=>{});
   const rm=[];let nb=0;
   for(const b of books){
+    if(b.ownGl)continue; // bảng thuật ngữ riêng do người dùng cung cấp: không động vào
     const L=flagLines(b),pend=(b.pending||[]).filter(x=>isFlag(x.s,x.t));
     if(!L.length&&!pend.length)continue;
     const bad=new Set(L.map(x=>x.line));b.gl=String(b.gl||"").split("\n").filter(l=>!bad.has(l.replace(/\r/g,"").trim())).join("\n");
@@ -735,7 +805,7 @@ async function khoSuggestOther(lang){
   if(add.length||pp.length){await put("books",book);renderWs();logw("ok",`Kho thuật ngữ chung (${lang}): thêm ${add.length} mục vào bảng thuật ngữ${pp.length?", "+pp.length+" mục vào Thuật ngữ đề xuất để duyệt":""}.`)}
 }
 async function khoSuggest(){
-  if(!book||tlCjk())return;
+  if(!book||book.ownGl||tlCjk())return;
   const lang=srcLang();if(lang&&lang!=="zh"){await khoSuggestOther(lang);return}
   if(!cjkBook()||!window.HanViet)return;
   await loadFlag();
@@ -856,7 +926,10 @@ async function callAI(sys,user,sig,k,mdl,meta={}){
   const r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:cfg.prov==="openrouter"?ms[0]:m,...(cfg.prov==="openrouter"&&ms.length>1?{models:ms}:{}),temperature:meta.temp??.4,messages:[{role:"system",content:sys},{role:"user",content:user}]})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);if(!j.choices||!j.choices[0])throw new Error((j.error&&j.error.message)||"Nhà cung cấp không trả về nội dung.");if(j.choices[0].finish_reason==="content_filter")throw blockErr("content_filter");lastTrunc=meta.trunc=j.choices[0].finish_reason==="length";const uo=j.usage;if(uo)meta.u={i:uo.prompt_tokens||0,o:uo.completion_tokens||0,c:(uo.prompt_tokens_details&&uo.prompt_tokens_details.cached_tokens)||uo.prompt_cache_hit_tokens||0};const mm=j.choices[0].message||{};let ct=mm.content;if(Array.isArray(ct))ct=ct.map(x=>(x&&x.text)||"").join("");return typeof ct==="string"?ct:"";
 }
-const keys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
+/* allKeys: mọi key đã lưu; keys: chỉ key đang bật (key tạm tắt nằm trong cfg.off, giữ nguyên tên và thống kê) */
+const allKeys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
+const keyOff=k=>!!(cfg.off&&cfg.off[k]);
+const keys=()=>allKeys().filter(k=>!keyOff(k));
 const cool={};let ki=0;const TK={i:0,o:0,c:0};
 /* Thời gian chờ do nhà cung cấp báo (RetryInfo của Gemini, "retry in Ns"); không có thì 65 giây */
 const rateSub=e=>{const t=String(e.message||"")+" "+String(e.detail||"");return/token/i.test(t)?"token theo phút":/PerMinute|per minute|RequestsPerMinute/i.test(t)?"lượt theo phút":"gọi quá nhanh"};
@@ -925,9 +998,10 @@ function statView(k){
   return{c:"wr",t:t.code===404?"Lỗi: không thấy model":t.code>=500?"Máy chủ lỗi, chưa rõ":t.code?"Lỗi HTTP "+t.code:"Lỗi mạng, chưa rõ"};
 }
 function paintStat(){
-  const ks=keys();
+  const ks=allKeys();
   document.querySelectorAll("#keyList [data-ki]").forEach(td=>{
     const k=ks[+td.getAttribute("data-ki")];if(!k)return;
+    if(keyOff(k)){td.className="st";td.textContent="Đã tạm tắt";td.title="Không dùng key này khi dịch cho tới khi bật lại";return}
     const v=statView(k);td.className="st "+v.c;td.textContent=v.t;td.title=v.tip||(kstat[k]&&kstat[k].why)||"";
   });
 }
@@ -1787,7 +1861,8 @@ async function run(){
   try{
     if(cfg.rand||liteCap()){if(liteCap())logw("i","Model lite: chia đoạn chưa dịch tối đa 3000 chữ để giữ văn phong.");await rechunk()}
     try{const c=await cleanFlagged();if(c.lines.length||c.kho)logw("ok",`Đã gỡ ${c.lines.length} thuật ngữ gợi ý nhầm khỏi bảng của ${c.books} truyện${c.kho?" và "+c.kho+" mục khỏi kho chung":""} (vd ${c.lines.slice(0,4).map(x=>x.s+"→"+x.t).join(", ")}).`)}catch(e){logw("wr","Không dọn được thuật ngữ gợi ý nhầm: "+e.message)}
-    try{await khoSuggest()}catch(e){logw("wr","Không dò được kho thuật ngữ chung: "+e.message)}
+    if(book.ownGl)logw("i","Truyện này chỉ dùng bảng thuật ngữ riêng: bỏ qua kho chung và từ điển đã lưu.");
+    else try{await khoSuggest()}catch(e){logw("wr","Không dò được kho thuật ngữ chung: "+e.message)}
     if(cfg.prescan&&cfg.auto&&chunks.some(c=>!isTr(c)&&!isSkip(c)))await preScan();
     await translateAll();
     if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.")}
@@ -2177,7 +2252,7 @@ function mdAuto(){if(!mdGet()&&(keys().length||cfg.prov==="openrouter"))mdRefres
 mdRender();setTimeout(mdAuto,1500);
 /* ---------- New book ---------- */
 $("nOpen").onclick=()=>$("nFile").click();
-$("nFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("nText").value=await f.text();if(!$("nTitle").value)$("nTitle").value=f.name.replace(/\.txt$/i,"");e.target.value="";scanNew()};
+$("nFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();$("nText").value=t;if(!$("nTitle").value){const P=isMarkdown(t)?parseMarkdown(t):null;$("nTitle").value=(P&&P.title)||f.name.replace(/\.(txt|md|markdown)$/i,"")}e.target.value="";scanNew()};
 /* Kiểm tra cấu trúc ngay khi nạp file / dán văn bản / đổi mẫu tiêu đề; cho chọn nạp toàn bộ hoặc một khoảng chương */
 let nScan=null,nTimer=0;
 const nShow=(e,v)=>{e.style.display=v?"":"none"};
@@ -2200,6 +2275,7 @@ function scanNew(){
   nScan={titles};
   const L=[`Kiểm tra cấu trúc: nhận diện được ${N} chương (${P.heads} tiêu đề${empty?`, ${empty} tiêu đề không có nội dung sẽ bị bỏ`:""}).`];
   if(!P.heads)L.push("⚠ Không thấy tiêu đề chương nào nên toàn bộ văn bản sẽ thành một chương. Có thể nhập mẫu tiêu đề tự đặt (regex).");
+  else if(P.mode==="md")L.push(`Đọc theo đánh dấu Markdown${P.parts?`: ${P.parts} phần/quyển (tên phần được ghép vào tiêu đề chương đầu của phần)`:""}.`,"Chương đầu: "+titles[0].slice(0,60),"Chương cuối: "+titles[N-1].slice(0,60));
   else{if(P.mode)L.push(P.mode==="num"?"Không đủ tiêu đề chương thông thường, nên nhận diện theo tiêu đề đánh số kiểu \"1 Tên chương\" xuất hiện đúng thứ tự 1, 2, 3…":"Không thấy tiêu đề thông thường, nên nhận diện theo cách đánh số bằng chữ (Một, Hai, Ba…): các dòng chỉ có số xuất hiện đúng thứ tự.");L.push("Chương đầu: "+titles[0].slice(0,60),"Chương cuối: "+titles[N-1].slice(0,60));if(P.drop)L.push(`Bỏ qua ${P.drop} ký tự trước chương đầu (giới thiệu, mục lục...).`)}
   if(seq.length)L.push("⚠ Lưu ý số chương: "+seq.slice(0,4).join("; "));
   info.textContent=L.join("\n");nShow(info,true);
@@ -2217,9 +2293,9 @@ $("nGo").onclick=async()=>{
   scanNew();const rg=nRange();if(rg===false){alert("Khoảng chương không hợp lệ: cần số nguyên, từ chương ≥ 1, đến chương ≥ từ chương và không vượt quá tổng số chương nhận diện được.");return}
   const id="b"+Date.now(),bc=buildChunks(id,text,cfg.max||3000,re,rg),cs=bc.out,inf=bc.info;
   if(!cs.length){alert("Không tìm thấy nội dung nào để dịch. Hãy kiểm tra lại văn bản hoặc mẫu tiêu đề chương.");return}
-  const b={id,title:$("nTitle").value.trim(),sl:$("nSl").value,tl:$("nTl").value,styleId:styles[0].id,gl:"",chars:"",pending:[],updated:Date.now(),done:0,total:cs.length,srcType:"txt",re:rs,check:inf};
+  const b={id,title:$("nTitle").value.trim(),sl:$("nSl").value,tl:$("nTl").value,styleId:styles[0].id,gl:$("nGl").value.trim(),ownGl:$("nOwn").checked,chars:"",pending:[],updated:Date.now(),done:0,total:cs.length,srcType:"txt",re:rs,check:inf};
   await put("books",b);await tx("chunks","readwrite",s=>cs.forEach(v=>s.put(v)));
-  books.push(b);$("nText").value="";$("nTitle").value="";$("nMode").value="all";scanNew();await openBook(id);
+  books.push(b);$("nText").value="";$("nTitle").value="";$("nGl").value="";$("nOwn").checked=false;$("nMode").value="all";scanNew();await openBook(id);
   const w=[];
   if(inf.errors.length)w.push(`⚠ ${inf.errors.length} chương tách chưa khớp nguyên văn`);
   if(inf.empty)w.push(`${inf.empty} tiêu đề không có nội dung nên bị bỏ qua`);
@@ -2227,18 +2303,20 @@ $("nGo").onclick=async()=>{
   say(`Đã tạo truyện: ${inf.kept} chương${rg?` (chương ${rg.from}–${rg.to} trong ${inf.total} chương của file)`:""}, ${cs.length} đoạn (tìm thấy ${inf.heads} tiêu đề).`+(bc.drop?` Đã bỏ qua ${bc.drop} ký tự trước Chương 1.`:"")+(w.length?" Lưu ý: "+w.join("; ")+".":" Tách đoạn khớp nguyên văn."));
 };
 /* ---------- Keys ---------- */
-const setKeys=a=>{cfg.key=[...new Set(a)].join(";");const ks=keys();for(const o of [cfg.names||{},kstat])for(const k in o)if(!ks.includes(k))delete o[k];saveCfg();saveStat();renderKeys();updateBanner()};
+const setKeys=a=>{cfg.key=[...new Set(a)].join(";");const ks=allKeys();for(const o of [cfg.names||{},kstat,cfg.off||{}])for(const k in o)if(!ks.includes(k))delete o[k];saveCfg();saveStat();renderKeys();updateBanner()};
 function renderKeys(){
-  const L=$("keyList");L.textContent="";const ks=keys();
+  const L=$("keyList");L.textContent="";const ks=allKeys();
   if(!ks.length){L.append(el("p",{cls:"hint",textContent:"Chưa có key nào."}));return}
-  const rows=ks.map((k,i)=>el("tr",{},
+  const rows=ks.map((k,i)=>el("tr",{cls:keyOff(k)?"off":""},
     el("td",{},
       el("input",{value:keyName(k),placeholder:"Key "+(i+1),"aria-label":"Tên của key "+(i+1),on:{change:e=>{cfg.names=cfg.names||{};const v=e.target.value.trim();if(v)cfg.names[k]=v;else delete cfg.names[k];saveCfg();logUpd()}}}),
       el("code",{textContent:k.length>10?k.slice(0,4)+"…"+k.slice(-4):"••••"})),
     el("td",{cls:"st","data-ki":String(i)}),
-    el("td",{},el("button",{textContent:"Gỡ",disabled:checking,on:{click:()=>{if(confirm(`Gỡ key "${keyName(k)||"…"+k.slice(-4)}"?`))setKeys(keys().filter(x=>x!==k))}}}))));
+    el("td",{cls:"ka"},
+      el("button",{textContent:keyOff(k)?"Bật":"Tắt",title:keyOff(k)?"Dùng lại key này":"Tạm không dùng key này (giữ lại để bật sau)",disabled:checking,on:{click:()=>{cfg.off=cfg.off||{};if(keyOff(k))delete cfg.off[k];else cfg.off[k]=1;saveCfg();renderKeys();updateBanner();logUpd()}}}),
+      el("button",{textContent:"Gỡ",disabled:checking,on:{click:()=>{if(confirm(`Gỡ key "${keyName(k)||"…"+k.slice(-4)}"?`))setKeys(allKeys().filter(x=>x!==k))}}}))));
   L.append(el("table",{cls:"kt"},
-    el("colgroup",{},el("col",{style:"width:48%"}),el("col",{style:"width:36%"}),el("col",{style:"width:16%"})),
+    el("colgroup",{},el("col",{style:"width:44%"}),el("col",{style:"width:30%"}),el("col",{style:"width:26%"})),
     el("thead",{},el("tr",{},el("th",{textContent:"Tên key"}),el("th",{textContent:"Trạng thái"}),el("th",{}))),
     el("tbody",{},...rows)));
   const bar=el("div",{cls:"row"},el("button",{cls:"p",textContent:checking?"Đang kiểm tra…":"Kiểm tra",disabled:checking,title:"Gọi thử mỗi key một lượt",on:{click:checkKeys}}));
@@ -2250,14 +2328,14 @@ const addKeys=()=>{
   const nm=$("keyName").value.trim(),names=nm.split(";").map(x=>x.trim());
   cfg.names=cfg.names||{};
   nw.forEach((k,i)=>{const v=names.length>1?names[i]:(nm&&nw.length>1?nm+" "+(i+1):nm);if(v)cfg.names[k]=v});
-  setKeys([...keys(),...nw]);$("keyIn").value="";$("keyName").value="";
+  setKeys([...allKeys(),...nw]);$("keyIn").value="";$("keyName").value="";
 };
 $("keyAdd").onclick=addKeys;for(const id of ["keyIn","keyName"])$(id).addEventListener("keydown",e=>{if(e.key==="Enter")addKeys()});
 setInterval(paintStat,5000);
 /* ---------- Backup ---------- */
 $("bk").onclick=async()=>{
   const d={v:1,at:new Date().toISOString(),books:await all("books"),chunks:await all("chunks"),styles:await all("styles"),eds:await all("eds"),edch:await all("edch")};
-  if($("bkKeys").checked){d.keys=keys();d.keyNames=cfg.names||{}}
+  if($("bkKeys").checked){d.keys=allKeys();d.keyNames=cfg.names||{};d.keyOff=cfg.off||{}}
   save(new Blob([JSON.stringify(d)],{type:"application/json"}),"dich-truyen-sao-luu-"+today()+".json");
 };
 $("rs").onclick=()=>{if(running){alert("Hãy dừng lượt dịch trước.");return}$("rsFile").click()};
@@ -2272,7 +2350,7 @@ $("rsFile").onchange=async e=>{
     if(Array.isArray(d.styles))await tx("styles","readwrite",s=>d.styles.forEach(v=>s.put(v)));
     if(Array.isArray(d.eds))await tx("eds","readwrite",s=>d.eds.forEach(v=>s.put(v)));
     if(Array.isArray(d.edch))await tx("edch","readwrite",s=>d.edch.forEach(v=>s.put(v)));
-    if(Array.isArray(d.keys)){cfg.names=Object.assign({},d.keyNames,cfg.names);setKeys([...keys(),...d.keys])}
+    if(Array.isArray(d.keys)){cfg.names=Object.assign({},d.keyNames,cfg.names);cfg.off=Object.assign({},d.keyOff,cfg.off);setKeys([...allKeys(),...d.keys])}
     books=await all("books");styles=await all("styles");books.forEach(b=>b.pending=b.pending||[]);
     eds=await all("eds");ed=null;edRows=[];book=null;chunks=[];renderStyles();renderAll();renderEdLib();renderEd();alert("Đã khôi phục xong.");
   }catch(err){alert("Không khôi phục được: "+err.message)}
@@ -3374,7 +3452,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="30",APP_DATE="22/12/2026 09:27";
+const APP_VER="31",APP_DATE="22/12/2026 19:25";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}

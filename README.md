@@ -11,6 +11,12 @@
 | `reader.html`, `library.html`, `cao-truyen.html` | Đọc sách, thư viện, cào truyện. |
 | `hanviet/`, `thuatngu/` | Bảng Hán-Việt và thuật ngữ, kèm script dựng lại. |
 
+**Markdown**: tab Cào truyện tải được file `.md` với `# Tên truyện`, `## Quyển/Phần` (nếu có) và `### Chương` (hoặc `## Chương` khi không chia phần). Tab Dịch truyện nhận file `.md` khi tạo truyện: cấp tiêu đề có nhiều mục nhất là chương, các cấp nông hơn là phần; tên phần được ghép vào tiêu đề chương đầu của phần ("Quyển 1 · Chương 1").
+
+**Bảng thuật ngữ riêng**: khi tạo truyện có thể dán bảng thuật ngữ và tick "Chỉ dùng bảng thuật ngữ riêng". Truyện đó không tự lấy thuật ngữ từ kho chung / từ điển đã lưu, không bị dọn mục "gợi ý nhầm", và không đóng góp vào kho chung. Bật/tắt lại được ở mục Bảng thuật ngữ của truyện.
+
+**Tạm tắt khoá**: trong danh sách khoá API, nút Tắt / Bật cho từng khoá. Khoá tắt được giữ nguyên tên và thống kê nhưng không dùng khi dịch hay khi soát lỗi bằng AI (lưu ở `cfg.off`, có trong bản sao lưu).
+
 ## Trình biên tập
 
 Hai panel (trên-dưới khi màn hình đứng, song song khi xoay ngang), cột số dòng bên phải với dòng hiện tại màu cam, file 30 MB vẫn mượt. Tự lưu nháp 5 giây một lần, giữ 5 bản sao lưu, mở lại đúng phiên làm việc. Mở / lưu file thật trên Chrome và Edge máy tính; trình duyệt khác thì tải về.
