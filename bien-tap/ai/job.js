@@ -17,11 +17,11 @@ export function hash(s) { // cyrb53
 export const estTok = (s) => Math.ceil(s.length / 3.2); // tiếng Việt có dấu: khoảng 3 ký tự / token
 
 // Chia dòng l1..l2 thành các đoạn ≈ CHUNK_CHARS ký tự, cắt ở ranh giới dòng
-export function buildChunks(doc, l1, l2) {
+export function buildChunks(doc, l1, l2, lim = CHUNK_CHARS) {
   const out = []; let a = l1, size = 0;
   for (let n = l1; n <= l2; n++) {
     size += doc.line(n).length + 1;
-    if (size >= CHUNK_CHARS || n === l2) { out.push({ i: out.length, l1: a, l2: n, h: hash(doc.sliceString(doc.line(a).from, doc.line(n).to)), st: "pending", att: 0, key: "", res: null, err: "" }); a = n + 1; size = 0; }
+    if (size >= lim || n === l2) { out.push({ i: out.length, l1: a, l2: n, h: hash(doc.sliceString(doc.line(a).from, doc.line(n).to)), st: "pending", att: 0, key: "", res: null, err: "" }); a = n + 1; size = 0; }
   }
   return out;
 }
@@ -89,15 +89,17 @@ export class Job {
   constructor(data, ui) {
     this.d = data; this.ui = ui; this.ctrl = null; this.pool = null; this.netFails = 0; this.saveT = 0; this.timer = 0; this.inflight = 0;
   }
-  static async create({ docKey, name, doc, l1, l2, model, rules, conc, minConf }, ui) {
+  static async create({ docKey, name, doc, l1, l2, model, rules, conc, minConf, size, skip }, ui) {
     const id = "j" + hash(docKey + "|" + l1 + "-" + l2 + "|" + PROMPT_VER + "|" + model + "|" + rules);
     const old = await store.jobGet(id);
-    const d = { id, docKey, name, l1, l2, model, conc, minConf, created: Date.now(), at: Date.now(), state: "paused", chunks: buildChunks(doc, l1, l2), handled: [], tok: { i: 0, o: 0 }, calls: 0, clean: false };
+    const d = { id, docKey, name, l1, l2, model, conc, minConf, created: Date.now(), at: Date.now(), state: "paused", chunks: buildChunks(doc, l1, l2, size || CHUNK_CHARS), handled: [], tok: { i: 0, o: 0 }, calls: 0, clean: false };
     if (old) { // cùng tài liệu, cùng phạm vi, cùng mô hình: giữ kết quả các đoạn không đổi
       const byH = new Map(old.chunks.filter((c) => c.st === "done").map((c) => [c.l1 + ":" + c.h, c]));
       d.chunks.forEach((c) => { const o = byH.get(c.l1 + ":" + c.h); if (o) Object.assign(c, { st: "done", res: o.res, key: o.key }); });
       d.handled = old.handled || []; d.tok = old.tok || d.tok; d.calls = old.calls || 0;
     }
+    // Chế độ "chỉ đoạn có nghi vấn offline": đoạn không có nghi vấn nào thì bỏ qua, không gọi API
+    if (skip) d.chunks.forEach((c) => { if (c.st !== "done" && skip(c)) c.st = "skipped"; });
     const j = new Job(d, ui); await j.save(true); await prune(id); return j;
   }
   get done() { return this.d.chunks.filter((c) => c.st === "done" || c.st === "skipped").length; }

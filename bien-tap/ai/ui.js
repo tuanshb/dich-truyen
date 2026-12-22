@@ -10,7 +10,7 @@ const ST_VI = { ready: "Sẵn sàng", busy: "Đang dùng", cool: "Cooldown", day
 
 export function initAI(ctx) {
   const { $, panes, toast, fmt, esc, prefs, savePrefs, bm, docKeyOf } = ctx;
-  prefs.ai = Object.assign({ model: "", conc: 3, minConf: 0.6, budget: 0 }, prefs.ai || {});
+  prefs.ai = Object.assign({ model: "", conc: 3, minConf: 0.6, budget: 0, chunk: 6000, scope: "all" }, prefs.ai || {});
   const box = $("#ailog"), logBox = $("#aiLogBox");
   let job = null, jobPane = null, LOG = [], keyT = 0;
   const modelOf = () => (prefs.ai.model || String(readCfg().model || "")).split(",")[0].trim();
@@ -98,7 +98,7 @@ export function initAI(ctx) {
     getDoc: () => { const p = paneOfJob(job); if (!p) { setTimeout(() => job && job.d.state === "running" && job.pause("paused", "Tài liệu của phiên không còn mở, tạm dừng."), 0); return null; } jobPane = p; return p.ed.view.state.doc; },
     names: (text) => { const out = []; for (const w of ctx.userWords()) { if (out.length >= 60) break; if (w.length > 1 && text.includes(w)) out.push(w); } return out; },
     hints: (c) => {
-      const p = paneOfJob(job); if (!p) return [];
+      const p = paneOfJob(job); if (!p || job.d.aiOnly) return [];
       const st = p.ed.view.state, a = st.doc.line(c.l1).from, b = st.doc.line(Math.min(c.l2, st.doc.lines)).to;
       return afx.listIssues(st).filter((x) => x.from >= a && x.to <= b && (/^B/.test(x.issue.rule) || x.issue.sev === "suspect") && !x.issue.ai).slice(0, 30)
         .map((x) => `- dòng ${st.doc.lineAt(x.from).number}: "${x.issue.orig}"${x.issue.sugg.length ? " → có thể là: " + x.issue.sugg.slice(0, 4).map((s) => `"${s}"`).join(" | ") : ""}`);
@@ -132,18 +132,24 @@ export function initAI(ctx) {
   }
 
   /* ---------- Bắt đầu một lượt quét AI ---------- */
-  async function startFor(p, l1, l2) {
+  async function startFor(p, l1, l2, aiOnly) {
     const c = readCfg(), ks = keysOf(c), model = modelOf(), doc = p.ed.view.state.doc;
     if (job && job.d.state === "running") return toast("Đang có phiên AI chạy. Tạm dừng hoặc huỷ phiên đó trước.");
     if (!ks.length) return toast("Chưa có khoá API. Thêm khoá ở tab Dịch truyện hoặc nhập từ file sao lưu (⚙ của Auto fix).", 6000);
     if (!model) return toast("Chưa chọn mô hình AI (⚙ của Auto fix hoặc tab Dịch truyện).");
     const docKey = docKeyOf(p); if (!docKey) return toast("Hãy mở hoặc lưu tài liệu trước khi quét AI.");
-    const chunks = buildChunks(doc, l1, l2), text = doc.sliceString(doc.line(l1).from, doc.line(l2).to);
-    const tin = estTok(text) + chunks.length * (estTok(SYS) + 200), tout = chunks.length * 300;
+    const size = +prefs.ai.chunk || 6000, chunks = buildChunks(doc, l1, l2, size);
+    // "Chỉ đoạn có nghi vấn offline": bỏ qua đoạn mà bộ soát offline không thấy gì (không áp dụng khi chỉ dùng AI)
+    const flagged = prefs.ai.scope === "flagged" && !aiOnly, st0 = p.ed.view.state;
+    const marks = flagged ? afx.listIssues(st0).filter((x) => /^B|^C/.test(x.issue.rule) && !x.issue.ai).map((x) => st0.doc.lineAt(x.from).number) : null;
+    const skip = flagged ? (c) => !marks.some((n) => n >= c.l1 && n <= c.l2) : null;
+    const send = skip ? chunks.filter((c) => !skip(c)) : chunks;
+    const text = send.map((c) => doc.sliceString(doc.line(c.l1).from, doc.line(c.l2).to)).join("\n");
+    const tin = estTok(text) + send.length * (estTok(SYS) + 200), tout = send.length * 300;
     const over = prefs.ai.budget > 0 && tin > prefs.ai.budget;
     const first = !localStorage.getItem(CONSENT);
     $("#aiDT").textContent = "Quét bằng AI";
-    $("#aiDB").innerHTML = `<p>${fmt(chunks.length)} đoạn, ${fmt(text.length)} ký tự (dòng ${fmt(l1)}–${fmt(l2)}).<br>Ước tính: khoảng <b>${fmt(tin)}</b> token vào, <b>${fmt(tout)}</b> token ra, tối đa <b>${fmt(chunks.length)}</b> lượt gọi (đoạn đã quét và không đổi sẽ dùng lại kết quả cũ).<br>Mô hình <b>${esc(model)}</b> · ${ks.length} khoá · ${prefs.ai.conc} yêu cầu cùng lúc.</p>`
+    $("#aiDB").innerHTML = `<p>${fmt(send.length)}${skip ? ` / ${fmt(chunks.length)}` : ""} đoạn${skip ? " có nghi vấn offline" : ""}, ${fmt(text.length)} ký tự (dòng ${fmt(l1)}–${fmt(l2)}, mỗi đoạn khoảng ${fmt(size)} ký tự).<br>Ước tính: khoảng <b>${fmt(tin)}</b> token vào, <b>${fmt(tout)}</b> token ra, tối đa <b>${fmt(send.length)}</b> lượt gọi (đoạn đã quét và không đổi sẽ dùng lại kết quả cũ).<br>Mô hình <b>${esc(model)}</b> · ${ks.length} khoá · ${prefs.ai.conc} yêu cầu cùng lúc.</p>`
       + (over ? `<p class="warn">Vượt ngưỡng ${fmt(prefs.ai.budget)} token đã đặt. Hãy thu hẹp phạm vi (vùng chọn hoặc chương hiện tại) hoặc tăng ngưỡng trong ⚙.</p>` : "")
       + (first ? `<label class="consent"><input type="checkbox" id="aiOk"> Tôi đồng ý gửi nội dung các đoạn văn này tới nhà cung cấp AI (${c.prov === "gemini" ? "Google Gemini" : esc(c.prov)}) để soát lỗi.</label>` : `<p class="hint">Nội dung các đoạn sẽ được gửi tới ${c.prov === "gemini" ? "Google Gemini" : esc(c.prov)}.</p>`)
       + `<p class="hint">AI chỉ đề xuất, không tự sửa. Gợi ý AI luôn ở nhóm "Nên xem" hoặc "Nghi ngờ".</p>`;
@@ -153,7 +159,8 @@ export function initAI(ctx) {
     if (ans !== "ok") return;
     if (first) localStorage.setItem(CONSENT, String(Date.now()));
     if (job && job.d.docKey !== docKey && /^(paused|paused-net|paused-keys|interrupted)$/.test(job.d.state)) await job.pause("paused", "Chuyển sang phiên mới, phiên cũ vẫn giữ để tiếp tục sau.");
-    job = await Job.create({ docKey, name: p.name || "", doc, l1, l2, model, rules: "v1:" + prefs.ai.minConf, conc: Math.max(1, Math.min(8, +prefs.ai.conc || 3)), minConf: +prefs.ai.minConf || 0.6 }, ui);
+    job = await Job.create({ docKey, name: p.name || "", doc, l1, l2, model, rules: "v1:" + prefs.ai.minConf + ":" + size + (skip ? ":f" : "") + (aiOnly ? ":o" : ""), size, skip, conc: Math.max(1, Math.min(8, +prefs.ai.conc || 3)), minConf: +prefs.ai.minConf || 0.6 }, ui);
+    if (aiOnly) { job.d.aiOnly = true; await job.save(true); }
     jobPane = p; LOG = []; t0 = 0; d0 = 0; hideBanner(p);
     addResults(job, job.d.chunks.filter((x) => x.st === "done"));
     show(); job.start();
@@ -233,12 +240,14 @@ export function initAI(ctx) {
       <label>Mô hình <input id="aiModel" value="${esc(prefs.ai.model)}" placeholder="${esc(String(c.model || "").split(",")[0])} (theo tab Dịch truyện)"></label>
       <label>Yêu cầu cùng lúc <input id="aiConc" type="number" min="1" max="8" value="${prefs.ai.conc}"></label>
       <label>Ngưỡng tin cậy <input id="aiConf" type="number" min="0" max="1" step="0.05" value="${prefs.ai.minConf}"></label>
+      <label>Cỡ mỗi đoạn gửi AI <select id="aiChunk">${[3000, 6000, 10000].map((n) => `<option value="${n}"${+prefs.ai.chunk === n ? " selected" : ""}>${fmt(n)} ký tự${n === 3000 ? " (soát kỹ nhất, tốn nhất)" : n === 10000 ? " (ít lượt gọi nhất)" : ""}</option>`).join("")}</select></label>
+      <label>AI soát <select id="aiScope"><option value="all"${prefs.ai.scope !== "flagged" ? " selected" : ""}>Toàn bộ phạm vi</option><option value="flagged"${prefs.ai.scope === "flagged" ? " selected" : ""}>Chỉ đoạn có nghi vấn offline (tiết kiệm nhất)</option></select></label>
       <label>Trần token vào mỗi lượt quét (0 = không giới hạn) <input id="aiBudget" type="number" min="0" step="1000" value="${prefs.ai.budget}"></label>
       <div class="ud">${keysOf(c).length} khoá (${esc(c.prov || "gemini")}) ·
       <button type="button" data-ai="keys">Nhập khoá từ file sao lưu…</button><button type="button" data-ai="terms">Nhập thuật ngữ từ file sao lưu…</button><button type="button" data-ai="check">Kiểm tra khoá</button>${localStorage.getItem(CONSENT) ? '<button type="button" data-ai="revoke">Rút lại đồng ý gửi dữ liệu</button>' : ""}</div></fieldset>`;
   }
   function cfgChange(t) {
-    const m = { aiModel: ["model", (v) => v.trim()], aiConc: ["conc", (v) => Math.max(1, Math.min(8, +v || 3))], aiConf: ["minConf", (v) => Math.max(0, Math.min(1, +v || 0))], aiBudget: ["budget", (v) => Math.max(0, +v || 0)] }[t.id];
+    const m = { aiModel: ["model", (v) => v.trim()], aiConc: ["conc", (v) => Math.max(1, Math.min(8, +v || 3))], aiConf: ["minConf", (v) => Math.max(0, Math.min(1, +v || 0))], aiBudget: ["budget", (v) => Math.max(0, +v || 0)], aiChunk: ["chunk", (v) => +v || 6000], aiScope: ["scope", (v) => (v === "flagged" ? "flagged" : "all")] }[t.id];
     if (!m) return false; prefs.ai[m[0]] = m[1](t.value); savePrefs(); return true;
   }
   function cfgClick(b) {

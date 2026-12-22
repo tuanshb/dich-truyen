@@ -25,7 +25,7 @@ export function addKeys(list, names) {
 const SAFETY = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"].map((category) => ({ category, threshold: "BLOCK_NONE" }));
 const BLOCK_FR = /^(?:SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII|LANGUAGE|IMAGE_SAFETY)$/;
 const noThink = {};
-const thinkCfg = (m) => (noThink[m] ? {} : /^gemini-2\.5-flash/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : /^gemini-3[\w.-]*flash/.test(m) ? { thinkingConfig: { thinkingLevel: "low" } } : {});
+const thinkCfg = (m) => (noThink[m] ? {} : /^gemini-2\.5-flash/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : /^gemini-3[\w.-]*flash/.test(m) ? { thinkingConfig: { thinkingLevel: "minimal" } } : {});
 const PRESET = { openai: "https://api.openai.com/v1", deepseek: "https://api.deepseek.com/v1", openrouter: "https://openrouter.ai/api/v1", groq: "https://api.groq.com/openai/v1" };
 
 function fail(r, j) {
