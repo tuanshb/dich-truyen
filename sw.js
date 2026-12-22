@@ -2,7 +2,7 @@
 // - Trang và dữ liệu: ưu tiên mạng (để bản mới hiện ngay), nhưng quá 3 giây thì mở bản đã lưu cho nhanh.
 // - Ảnh bìa (data/covers/): có trong bộ nhớ thì dùng luôn, không hỏi mạng (tên ảnh có ?v=<hash> nên bìa đổi sẽ tự tải lại).
 // Các lệnh gọi API và proxy là cross-origin nên không bao giờ bị cache ở đây.
-const CACHE = "dich-truyen-v28";
+const CACHE = "dich-truyen-v29";
 const COVERS = "covers-v1";
 const FONTS = "fonts-v1";
 const MAX_COVERS = 500;
