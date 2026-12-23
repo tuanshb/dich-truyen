@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -7975,7 +7975,8 @@
   "en:His Honor": {
    "Danh Dự": [
     "7725087064",
-    "7850267499"
+    "7850267499",
+    "8029383551"
    ]
   },
   "en:Dr. Robert Samson": {
@@ -8116,7 +8117,8 @@
   "en:United States": {
    "Hoa Kỳ": [
     "7841028349",
-    "7850267499"
+    "7850267499",
+    "8029383551"
    ]
   },
   "en:Ukraine": {
@@ -8308,7 +8310,8 @@
   "en:Texas": {
    "Nhà thờ First Baptist ở Slone, Texas": [
     "7843936375",
-    "7850267499"
+    "7850267499",
+    "8029383551"
    ]
   },
   "en:Sergeant Inman": {
@@ -8648,7 +8651,8 @@
   "en:Security": {
    "bộ phận An ninh": [
     "7843936375",
-    "7850267499"
+    "7850267499",
+    "8029383551"
    ]
   },
   "en:NAME UNKNOWN": {
