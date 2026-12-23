@@ -8291,7 +8291,8 @@
   "en:Oklahoma": {
    "Ardmore, Oklahoma": [
     "7843936375",
-    "7850267499"
+    "7850267499",
+    "8031613647"
    ]
   },
   "en:First Baptist Church": {
@@ -8313,7 +8314,8 @@
    "Nhà thờ First Baptist ở Slone, Texas": [
     "7843936375",
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8031613647"
    ]
   },
   "en:Sergeant Inman": {
@@ -8385,7 +8387,8 @@
   "en:Baptists": {
    "Báp-tít": [
     "7843936375",
-    "8029383551"
+    "8029383551",
+    "8031613647"
    ]
   },
   "en:Methodist": {
@@ -8412,7 +8415,8 @@
   "en:Missouri": {
    "Neosho, Missouri": [
     "7843936375",
-    "7850267499"
+    "7850267499",
+    "8031613647"
    ]
   },
   "en:National Guardsmen": {
@@ -8657,7 +8661,8 @@
    "bộ phận An ninh": [
     "7843936375",
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8031613647"
    ]
   },
   "en:NAME UNKNOWN": {
@@ -8754,7 +8759,8 @@
   "en:China": {
    "Trung Quốc": [
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8031613647"
    ]
   },
   "en:Caribbean": {
@@ -8965,7 +8971,8 @@
   "en:Main Street": {
    "phố Chính": [
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8031613647"
    ]
   },
   "en:Investigator": {
@@ -9120,6 +9127,26 @@
   "en:South America": {
    "Nam Mỹ": [
     "8029383551"
+   ]
+  },
+  "en:Black Oak Baptist Church": {
+   "nhà thờ Baptist Black Oak": [
+    "8031613647"
+   ]
+  },
+  "en:Latchers": {
+   "gia đình Latcher": [
+    "8031613647"
+   ]
+  },
+  "en:Mr. Latcher": {
+   "ông Latcher": [
+    "8031613647"
+   ]
+  },
+  "en:Pyonggang": {
+   "Bình Nhưỡng": [
+    "8031613647"
    ]
   }
  },
