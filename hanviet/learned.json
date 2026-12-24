@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -7976,7 +7976,8 @@
    "Danh Dự": [
     "7725087064",
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8117077657"
    ]
   },
   "en:Dr. Robert Samson": {
@@ -8104,7 +8105,8 @@
   "en:Europe": {
    "Châu Âu": [
     "7841028349",
-    "8029383551"
+    "8029383551",
+    "8117077657"
    ]
   },
   "en:United Nations": {
@@ -8122,7 +8124,8 @@
    "Hoa Kỳ": [
     "7841028349",
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8117077657"
    ]
   },
   "en:Ukraine": {
@@ -8294,7 +8297,8 @@
    "Ardmore, Oklahoma": [
     "7843936375",
     "7850267499",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:First Baptist Church": {
@@ -8317,7 +8321,8 @@
     "7843936375",
     "7850267499",
     "8029383551",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Sergeant Inman": {
@@ -8373,7 +8378,8 @@
   "en:Route": {
    "Quốc lộ": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Capitol": {
@@ -8420,7 +8426,8 @@
    "Neosho, Missouri": [
     "7843936375",
     "7850267499",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:National Guardsmen": {
@@ -8588,7 +8595,8 @@
   "en:Lincoln": {
    "Lincoln, Nebraska": [
     "7843936375",
-    "7850267499"
+    "7850267499",
+    "8117077657"
    ]
   },
   "en:Nebraska": {
@@ -8615,13 +8623,15 @@
   "en:Thirty-second": {
    "Ba mươi hai": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Preston Avenue": {
    "Đại lộ Preston": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Unity Lutheran Church": {
@@ -8648,25 +8658,29 @@
   "en:Quincy Station": {
    "ga Quincy": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Wells Street": {
    "phố Wells": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Adams": {
    "phố Adams": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Trust Tower": {
    "tòa tháp Trust": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Security": {
@@ -8674,19 +8688,22 @@
     "7843936375",
     "7850267499",
     "8029383551",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:NAME UNKNOWN": {
    "TÊN KHÔNG XÁC ĐỊNH": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Cubs": {
    "đội Cubs": [
     "7843936375",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Food Garden": {
@@ -8774,13 +8791,15 @@
    "Trung Quốc": [
     "7850267499",
     "8029383551",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Caribbean": {
    "Ca-ri-bê": [
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8117077657"
    ]
   },
   "en:Mrs. Gladys Card": {
@@ -8841,7 +8860,8 @@
   "en:University of Chicago": {
    "Đại học Chicago": [
     "7850267499",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:University of Stockholm": {
@@ -8987,7 +9007,8 @@
    "phố Chính": [
     "7850267499",
     "8029383551",
-    "8031613647"
+    "8031613647",
+    "8117077657"
    ]
   },
   "en:Investigator": {
@@ -9004,7 +9025,8 @@
   "en:Switzerland": {
    "Thụy Sĩ": [
     "7850267499",
-    "8029383551"
+    "8029383551",
+    "8117077657"
    ]
   },
   "en:Runners": {
@@ -9207,6 +9229,166 @@
   "en:Mr. Carl Durbin": {
    "ông Carl Durbin": [
     "8031613647"
+   ]
+  },
+  "en:Mr. Red Fletcher": {
+   "ông Red Fletcher": [
+    "8031613647"
+   ]
+  },
+  "en:Mrs. Fletcher": {
+   "bà Fletcher": [
+    "8031613647"
+   ]
+  },
+  "en:Mr. Dutch Lamb": {
+   "ông Dutch Lamb": [
+    "8031613647"
+   ]
+  },
+  "en:Mr. Wilber Shifflett": {
+   "ông Wilber Shifflett": [
+    "8031613647"
+   ]
+  },
+  "en:Mrs. Orr": {
+   "bà Orr": [
+    "8031613647"
+   ]
+  },
+  "en:Reverend Vernon Orr": {
+   "Mục sư Vernon Orr": [
+    "8031613647"
+   ]
+  },
+  "en:Pittsburgh Paint": {
+   "sơn Pittsburgh": [
+    "8031613647"
+   ]
+  },
+  "en:Pittsburgh Pirates": {
+   "đội Pittsburgh Pirates": [
+    "8031613647"
+   ]
+  },
+  "en:Co-op": {
+   "cửa hàng hợp tác xã": [
+    "8031613647"
+   ]
+  },
+  "en:Ms. Gibson": {
+   "Bà Gibson": [
+    "8031613647"
+   ]
+  },
+  "en:Massachusetts Avenue": {
+   "Đại lộ Massachusetts": [
+    "8117077657"
+   ]
+  },
+  "en:Palace Hotel": {
+   "khách sạn Palace": [
+    "8117077657"
+   ]
+  },
+  "en:Paraguay River": {
+   "sông Paraguay": [
+    "8117077657"
+   ]
+  },
+  "en:Dr. Sabo": {
+   "Tiến sĩ Sabo": [
+    "8117077657"
+   ]
+  },
+  "en:Ipicas": {
+   "người Ipica": [
+    "8117077657"
+   ]
+  },
+  "en:Cabixa River": {
+   "sông Cabixa": [
+    "8117077657"
+   ]
+  },
+  "en:Cabixa": {
+   "sông Cabixa": [
+    "8117077657"
+   ]
+  },
+  "en:Hay-Adams Hotel": {
+   "khách sạn Hay-Adams": [
+    "8117077657"
+   ]
+  },
+  "en:Xeco River": {
+   "sông Xeco": [
+    "8117077657"
+   ]
+  },
+  "en:Paraguay": {
+   "sông Paraguay": [
+    "8117077657"
+   ]
+  },
+  "en:IRS": {
+   "Sở Thuế vụ": [
+    "8117077657"
+   ]
+  },
+  "en:Northwestern": {
+   "Đại học Northwestern": [
+    "8117077657"
+   ]
+  },
+  "en:Pitt": {
+   "Đại học Pitt": [
+    "8117077657"
+   ]
+  },
+  "en:Post": {
+   "tờ Post": [
+    "8117077657"
+   ]
+  },
+  "en:Bay Bridge": {
+   "cầu Bay Bridge": [
+    "8117077657"
+   ]
+  },
+  "en:Green Street": {
+   "Phố Green": [
+    "8117077657"
+   ]
+  },
+  "en:Main": {
+   "Phố Chính": [
+    "8117077657"
+   ]
+  },
+  "en:Trinity Church": {
+   "Nhà thờ Trinity": [
+    "8117077657"
+   ]
+  },
+  "en:Fairfax County": {
+   "Hạt Fairfax": [
+    "8117077657"
+   ]
+  },
+  "en:Joseph": {
+   "Giuse": [
+    "8117077657"
+   ]
+  },
+  "en:Stafford Memo": {
+   "Bản ghi nhớ Stafford": [
+    "8117077657"
+   ]
+  },
+  "en:Pennsylvania Avenue": {
+   "Đại lộ Pennsylvania": [
+    "8117077657"
    ]
   }
  },
