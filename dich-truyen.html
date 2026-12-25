@@ -1628,7 +1628,16 @@ async function backfillSum(){
   for(let k=0;k<prev.length;k++){const t=String(j[k+1]||"").trim().slice(0,300);if(t){prev[k].sum=t;await put("chunks",prev[k])}}
 }
 async function translateAll(){
-  const byCh=new Map();for(const c of chunks)if(!isTr(c)&&!isSkip(c)){if(!byCh.has(c.ch))byCh.set(c.ch,[]);byCh.get(c.ch).push(c)}
+  // Chỉ mục cục bộ được dựng lại sau mỗi lần chia đoạn hoặc tiếp tục dịch.
+  const selected=active(),byCh=new Map(),index=new Map(),ratios=[];
+  chapters().forEach((group,i)=>index.set(group.cs[0].ch,{group,no:i+1}));
+  let completed=0;
+  for(const c of selected){
+    if(isTr(c)){completed++;qaAddRatio(ratios,c);continue}
+    if(!byCh.has(c.ch))byCh.set(c.ch,[]);
+    byCh.get(c.ch).push(c);
+  }
+  ratios.sort((a,b)=>a-b);
   const text=bookText(),failed=[];
   await backfillSum().catch(()=>{});
   await pool([...byCh.values()],async(list,stopped)=>{
@@ -1641,9 +1650,11 @@ async function translateAll(){
         const r=await translateChunk(c);
         c.tr=r.tr;if(r.sum)c.sum=r.sum;if(r.ttl)c.titleTr=r.ttl;await put("chunks",c);
         if(cfg.extract){if(cfg.auto)settle(collect(r.terms||[],c.ch+1,text));else addTerms(r.terms)}
-        sync();book.updated=Date.now();await put("books",book);renderSoon();
+        if(isTr(c)){completed++;qaAddRatio(ratios,c,true)}
+        book.done=completed;book.total=selected.length;
+        book.updated=Date.now();await put("books",book);renderSoon();
         logw("ok",`Đã lưu đoạn ${c.idx+1} · tiến độ ${book.done}/${book.total}.`);
-        if(chunks.every(x=>x.ch!==c.ch||isTr(x)))qaLog(c.ch);
+        if(i===list.length-1)qaLog(c.ch,index.get(c.ch),qaMedian(ratios));
       }catch(e){if(e.badOutput){failed.push(e);continue}throw e}
       finally{inflight--}
       if(cfg.delay>0&&i<list.length-1)await sleep(cfg.delay*1000,abort.signal);
@@ -1668,17 +1679,36 @@ const qaSent=t=>t.split(/(?:[.!?。！？…]+["'”’」』)]*|\n)+/).filter(x
 const qaTalk=t=>(t.match(/“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|"[^"\n]*"|^\s*[—–]\s*\S/gm)||[]).length;
 const qaLines=t=>t.split("\n").map(x=>x.trim()).filter(Boolean);
 /* Tỉ lệ số từ dịch / số từ gốc: lấy trung vị của chính truyện này khi đã đủ dữ liệu */
+function qaAddRatio(r,c,sorted=false){
+  const units=qaUnits(c.src);
+  if(units<50)return;
+  const ratio=qaUnits(c.tr)/units;
+  if(!sorted){r.push(ratio);return}
+  let lo=0,hi=r.length;
+  while(lo<hi){
+    const mid=Math.floor((lo+hi)/2);
+    if(r[mid]<ratio)lo=mid+1;else hi=mid;
+  }
+  r.splice(lo,0,ratio);
+}
 function qaRho(){
-  const r=chunks.filter(c=>isTr(c)&&!isSkip(c)).map(c=>[qaUnits(c.src),qaUnits(c.tr)]).filter(x=>x[0]>=50).map(x=>x[1]/x[0]).sort((a,b)=>a-b);
+  const ratios=[];
+  for(const c of active())if(isTr(c))qaAddRatio(ratios,c);
+  return qaMedian(ratios.sort((a,b)=>a-b));
+}
+function qaMedian(r){
   if(r.length>=8)return r[Math.floor(r.length/2)];
   const src=chunks.slice(0,5).map(c=>c.src).join("");
   return qaCjk(src)/Math.max(1,src.length)>.3?1.1:1.3;
 }
+function qaNumbers(text){
+  // Chỉ gộp nhóm hàng nghìn đầy đủ, không khớp 12 bên trong 2012.
+  const normalized=text.replace(/\b\d{1,3}(?:[,\.\u00a0\u202f]\d{3})+\b/g,x=>x.replace(/\D/g,""));
+  return new Set(normalized.match(/\d{2,}/g)||[]);
+}
 function qaMissingNumbers(src,tr){
-  const nums=[...new Set(src.match(/\d{2,}/g)||[])];
-  if(!nums.length)return [];
-  const normalized=tr.replace(/(\d)[.,](?=\d{3})/g,"$1");
-  return nums.filter(n=>!normalized.includes(n));
+  const source=qaNumbers(src),target=qaNumbers(tr);
+  return {total:source.size,gone:[...source].filter(n=>!target.has(n))};
 }
 function qaChapter(ch,no,rho){
   const src=joinCs(ch.cs,"src"),tr=joinCs(ch.cs,"tr"),low=src.toLowerCase(),trl=tr.toLowerCase();
@@ -1716,8 +1746,8 @@ function qaChapter(ch,no,rho){
   if(kept)(kept>=3?bad:warn).push(`${kept} đoạn giữ nguyên chữ gốc`);
   const dup=dedupLocal(tr,40,.85).removed-dedupLocal(src,40,.85).removed;
   if(dup>0)(dup>=3?bad:warn).push(`${dup} câu/đoạn bị lặp`);
-  const gone=qaMissingNumbers(src,tr);
-  if(gone.length>=3&&gone.length>nums.length/2)warn.push(`Thiếu số liệu: ${gone.slice(0,5).join(", ")}`);
+  const {gone,total}=qaMissingNumbers(src,tr);
+  if(gone.length>=3&&gone.length>total/2)warn.push(`Thiếu số liệu: ${gone.slice(0,5).join(", ")}`);
   const short=ch.cs.filter(c=>qaUnits(c.src)>=40&&qaUnits(c.tr)<qaUnits(c.src)*rho*.55).map(c=>c.idx+1);
   if(short.length)bad.push(`Đoạn số ${short.join(", ")} quá ngắn so với gốc`);
   return{no,title:ch.title,pct,sa,sb,bad,warn,level:bad.length?2:warn.length?1:0};
@@ -1729,14 +1759,26 @@ function qaAll(){
   return chapters().map((x,i)=>({x,i})).filter(({x})=>x.cs.every(c=>isTr(c)&&!isSkip(c))).map(({x,i})=>qaChapter(x,i+1,rho));
 }
 const qaLine=r=>`Chương ${r.no} · ${r.title.slice(0,60)} · ${QA_LV[r.level]} · độ dài ${r.pct}% · câu ${r.sa}→${r.sb}`;
-function qaLog(ch){
-  const all=chapters(),i=all.findIndex(x=>x.cs[0].ch===ch);if(i<0||!all[i].cs.every(isTr))return;
-  const r=qaChapter(all[i],i+1,qaRho());
+function qaLog(ch,entry,rho){
+  if(!entry){
+    const all=chapters(),i=all.findIndex(x=>x.cs[0].ch===ch);
+    if(i<0)return;
+    entry={group:all[i],no:i+1};
+  }
+  const {group,no}=entry;
+  if(!group.cs.every(isTr))return;
+  const title=group.cs.reduce((t,c)=>c.titleTr||t,group.title);
+  const r=qaChapter({...group,title},no,rho??qaRho());
   logw(["ok","wr","er"][r.level],`Đối chiếu chương ${r.no}: ${r.level?QA_LV[r.level]+" · "+[...r.bad,...r.warn].join("; "):"khớp với bản gốc"}.`);
 }
-async function qaSave(){
+async function qaSave(summary=false){
   if(!book)return;
-  book.report={at:Date.now(),rows:qaAll(),total:chapters().filter(x=>!x.cs.every(isSkip)).length,log:LOG.length?LOG.map(r=>r.t+" ["+r.kind+"] "+r.msg):((book.report||{}).log||[])};
+  const rows=qaAll();
+  if(summary){
+    const f=rows.filter(r=>r.level);
+    logw("ok",`Báo cáo đối chiếu: ${rows.length} chương, ${f.length} chương cần xem${f.length?" ("+f.map(r=>r.no).slice(0,30).join(", ")+")":""}.`);
+  }
+  book.report={at:Date.now(),rows,total:chapters().filter(x=>!x.cs.every(isSkip)).length,log:LOG.length?LOG.map(r=>r.t+" ["+r.kind+"] "+r.msg):((book.report||{}).log||[])};
   await put("books",book);
 }
 function qaText(){
@@ -1914,7 +1956,7 @@ async function run(){
   }
   {const d=chunks.filter(isTr).length-done0,sec=Math.max(1,Math.round((Date.now()-t0run)/1000)),ti=TK.i-tk0.i,to=TK.o-tk0.o,tc=TK.c-tk0.c;
     logw("i",`Kết thúc lượt dịch · ${LS.ok} thành công, ${LS.err} lỗi, ${LS.retry} lần thử lại · ${d} đoạn mới dịch, ${LS.bad||0} kết quả bị loại do không hợp lệ · ${fmtS(sec)}`+(ti+to?` · token vào ${ti} (cache ${ti?Math.round(tc/ti*100):0}%), ra ${to}`:"")+".")}
-  try{await qaSave();const f=book.report.rows.filter(r=>r.level);logw(f.length?"wr":"ok",`Báo cáo đối chiếu: ${book.report.rows.length} chương, ${f.length} chương cần xem${f.length?" ("+f.map(r=>r.no).slice(0,30).join(", ")+")":""}.`);await qaSave()}catch(e){logw("er","Không lập được báo cáo: "+e.message)}
+  try{await qaSave(true)}catch(e){logw("er","Không lập được báo cáo: "+e.message)}
   await khoAfterRun();
   running=false;unlock();renderAll();
 }
@@ -3551,7 +3593,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="33",APP_DATE="26/12/2026";
+const APP_VER="34",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
