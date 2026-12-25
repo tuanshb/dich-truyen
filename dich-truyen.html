@@ -117,6 +117,25 @@ button.p:not(:disabled):hover{filter:brightness(1.07)}
 #btFrame,#scFrame{border-radius:var(--radius);box-shadow:var(--shadow)}
 .chk input{accent-color:var(--acc);width:18px;height:18px}
 @media(max-width:860px){main{padding:12px}.mt{margin:8px 12px 0}}
+/* Văn phong: danh sách có nút xoá, ô chọn có tìm nhanh */
+main>*{min-width:0}
+.stl{max-height:min(46vh,360px);overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:6px;-webkit-overflow-scrolling:touch}
+.stl .hint{padding:10px 12px;margin:0}
+.sti{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}.sti:last-child{border-bottom:0}
+.sti.on{background:color-mix(in srgb,var(--acc) 10%,var(--panel));box-shadow:inset 3px 0 var(--acc)}
+.sti .stn{flex:1;min-width:0;text-align:left;border:0;border-radius:0;background:none;padding:10px 12px;min-height:48px}
+.sti .stn b,.spo b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sti .stn small,.spo small{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sti .stx{flex:none;width:48px;border:0;border-left:1px solid var(--line);border-radius:0;background:none;color:var(--err);font-size:16px}
+.sti .stx:not(:disabled):hover{background:color-mix(in srgb,var(--err) 10%,transparent)}
+.sp{position:relative}
+@media(max-width:560px){.row>div:has(>.sp){flex-basis:100%}}
+.sp .spi{padding-right:34px;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23889' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+.spl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:min(50vh,340px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);-webkit-overflow-scrolling:touch}
+.spo{padding:10px 12px;min-height:48px;cursor:pointer;border-bottom:1px solid var(--line)}.spo:last-child{border-bottom:0}
+.spo.on{box-shadow:inset 3px 0 var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+.spo.hi,.spo:hover{background:var(--src)}
+.spe{padding:12px;color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
@@ -165,7 +184,10 @@ button.p:not(:disabled):hover{filter:brightness(1.07)}
 <p class="hint" id="use"></p>
 </details>
 <details><summary>Thư viện văn phong</summary>
-<label for="stSel">Chọn văn phong</label><select id="stSel"></select>
+<label for="stFind">Văn phong đã lưu</label><input id="stFind" type="search" placeholder="Tìm theo tên hoặc nội dung prompt…" autocomplete="off" data-ctl="off">
+<div id="stList" class="stl" role="listbox" aria-label="Danh sách văn phong"></div>
+<div class="row" style="margin-top:6px"><button id="stReseed" type="button" title="Thêm lại các văn phong mặc định đã xoá">Khôi phục văn phong mặc định</button></div>
+<select id="stSel" hidden aria-hidden="true"></select>
 <label for="stName">Tên / thể loại</label><input id="stName">
 <label for="stPrompt">Prompt chi tiết (xưng hô, từ vựng, nhịp văn, điều cần tránh...)</label><textarea id="stPrompt" style="min-height:200px"></textarea>
 <div class="row" style="margin-top:8px"><button id="stSave" class="p">Lưu thay đổi</button><button id="stNew">Lưu thành mới</button><button id="stDel">Xoá</button></div>
@@ -2107,8 +2129,7 @@ function renderWs(){
   const ws=$("ws");ws.textContent="";
   if(!book){ws.append(el("section",{},el("p",{cls:"hint",textContent:"Chọn một truyện trong thư viện hoặc thêm truyện mới."})));return}
   const chs=chapters(),A=active(),done=A.filter(isTr).length,pct=A.length?done/A.length*100:0;
-  const sel=el("select",{disabled:running,on:{change:async e=>{book.styleId=e.target.value;await put("books",book)}}});
-  styles.forEach(s=>sel.append(el("option",{value:s.id,textContent:s.name,selected:s.id===book.styleId})));
+  const sel=stylePick(book.styleId,async id=>{book.styleId=id;await put("books",book)},{disabled:running});
   const mk=(id,l,fn,cls)=>el("button",{id,cls,textContent:l,on:{click:fn}});
   const head=el("section",{},el("input",{value:book.title,"aria-label":"Tên truyện",style:"font:600 17px Georgia,serif;margin-bottom:6px",on:{change:async e=>{const v=e.target.value.trim();if(!v){e.target.value=book.title;return}book.title=v;await put("books",book);renderLib()}}}),
     el("div",{cls:"bar"},el("i",{style:"width:"+pct+"%"})),
@@ -2161,16 +2182,75 @@ async function openBook(id){
 
 }
 /* ---------- Styles UI ---------- */
+/* Danh sách văn phong có ô tìm, mỗi dòng có nút xoá. Xoá được cả văn phong có sẵn (khôi phục lại bằng nút riêng). */
+const stMatch=(x,q)=>!q||(x.name+"\n"+x.prompt).toLowerCase().normalize("NFC").includes(q);
+const stUses=id=>books.filter(b=>b.styleId===id).length+eds.filter(e=>e.styleId===id).length;
 function renderStyles(keep){
   const s=$("stSel");s.textContent="";
   styles.forEach(x=>s.append(el("option",{value:x.id,textContent:x.name})));
-  if(keep)s.value=keep;showStyle();
+  if(keep&&styles.some(x=>x.id===keep))s.value=keep;else if(!styles.some(x=>x.id===s.value))s.value=styles[0]?styles[0].id:"";
+  paintStList();showStyle();
 }
-function showStyle(){const x=styles.find(s=>s.id===$("stSel").value);$("stName").value=x?x.name:"";$("stPrompt").value=x?x.prompt:""}
+function paintStList(){
+  const L=$("stList"),q=$("stFind").value.trim().toLowerCase().normalize("NFC"),cur=$("stSel").value;L.textContent="";
+  const list=styles.filter(x=>stMatch(x,q));
+  if(!styles.length){L.append(el("p",{cls:"hint",textContent:"Chưa có văn phong nào. Nhập tên và prompt bên dưới rồi bấm \"Lưu thành mới\", hoặc khôi phục văn phong mặc định."}));return}
+  if(!list.length){L.append(el("p",{cls:"hint",textContent:"Không có văn phong nào khớp."}));return}
+  for(const x of list){
+    const n=stUses(x.id);
+    L.append(el("div",{cls:"sti"+(x.id===cur?" on":""),role:"option","aria-selected":String(x.id===cur)},
+      el("button",{type:"button",cls:"stn",on:{click:()=>{$("stSel").value=x.id;paintStList();showStyle();$("stName").scrollIntoView({block:"nearest",behavior:"smooth"})}}},
+        el("b",{textContent:x.name}),el("small",{textContent:(n?`${n} truyện đang dùng · `:"")+String(x.prompt||"").split("\n")[0].slice(0,90)})),
+      el("button",{type:"button",cls:"stx",title:"Xoá văn phong này","aria-label":"Xoá văn phong "+x.name,disabled:running,on:{click:()=>delStyle(x.id)}},"✕")));
+  }
+}
+async function delStyle(id){
+  const x=styles.find(s=>s.id===id);if(!x)return;const n=stUses(id);
+  if(!confirm(`Xoá văn phong "${x.name}"?`+(n?`\n${n} truyện đang dùng văn phong này sẽ chuyển sang văn phong đầu danh sách (hoặc không dùng văn phong nếu không còn văn phong nào).`:"")))return;
+  await tx("styles","readwrite",s=>s.delete(id));styles=styles.filter(s=>s.id!==id);
+  for(const b of books)if(b.styleId===id){b.styleId=styles[0]?styles[0].id:"";await put("books",b)}
+  renderStyles();renderWs();
+}
+function showStyle(){const x=styles.find(s=>s.id===$("stSel").value);$("stName").value=x?x.name:"";$("stPrompt").value=x?x.prompt:"";$("stSave").disabled=$("stDel").disabled=!x}
 $("stSel").onchange=showStyle;
+$("stFind").addEventListener("input",paintStList);
+$("stReseed").onclick=async()=>{
+  const have=new Set(styles.map(s=>s.name));let n=0;
+  for(const [nm,p] of SEED)if(!have.has(nm)){const s={id:"s"+Math.random().toString(36).slice(2,9),name:nm,prompt:p};await put("styles",s);styles.push(s);n++}
+  renderStyles();renderWs();alert(n?`Đã thêm lại ${n} văn phong mặc định.`:"Các văn phong mặc định vẫn còn đủ.");
+};
+/* Ô chọn văn phong có tìm nhanh: gõ để lọc, chạm để chọn. Dùng cho truyện đang dịch và dự án biên tập cũ. */
+function stylePick(value,onPick,{none,disabled}={}){
+  const nameOf=id=>{const s=styles.find(x=>x.id===id);return s?s.name:(none&&!id?none:"")};
+  let cur=value,hi=-1,items=[];
+  const inp=el("input",{type:"search",cls:"spi",value:nameOf(cur),placeholder:styles.length?"Gõ để tìm văn phong…":"Chưa có văn phong",disabled:!!disabled,autocomplete:"off","aria-label":"Văn phong","aria-autocomplete":"list","data-ctl":"off"});
+  const box=el("div",{cls:"spl",role:"listbox",hidden:true});
+  const wrap=el("div",{cls:"sp"},inp,box);
+  const paint=q=>{
+    q=(q||"").trim().toLowerCase().normalize("NFC");box.textContent="";
+    items=(none?[{id:"",name:none,prompt:""}]:[]).concat(styles.filter(x=>stMatch(x,q)));
+    if(q&&none)items=items.filter(x=>x.id||none.toLowerCase().includes(q));
+    if(!items.length){box.append(el("div",{cls:"spe",textContent:"Không có văn phong nào khớp."}));return}
+    items.forEach((x,i)=>box.append(el("div",{cls:"spo"+(x.id===cur?" on":"")+(i===hi?" hi":""),role:"option","aria-selected":String(x.id===cur),
+      on:{pointerdown:e=>{e.preventDefault();pick(x)}}},el("b",{textContent:x.name}),x.prompt?el("small",{textContent:String(x.prompt).split("\n")[0].slice(0,80)}):"")));
+  };
+  const open=()=>{hi=-1;paint(inp.value===nameOf(cur)?"":inp.value);box.hidden=false};
+  const close=()=>{box.hidden=true;inp.value=nameOf(cur)};
+  const pick=x=>{cur=x.id;close();inp.blur();onPick(x.id)};
+  inp.addEventListener("focus",()=>{inp.select();open()});
+  inp.addEventListener("input",()=>{hi=-1;paint(inp.value);box.hidden=false});
+  inp.addEventListener("blur",()=>setTimeout(close,120));
+  inp.addEventListener("keydown",e=>{
+    if(box.hidden)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();hi=Math.max(0,Math.min(items.length-1,hi+(e.key==="ArrowDown"?1:-1)));paint(inp.value===nameOf(cur)?"":inp.value);box.children[hi]&&box.children[hi].scrollIntoView({block:"nearest"})}
+    else if(e.key==="Enter"){e.preventDefault();const x=items[hi>=0?hi:0];if(x)pick(x)}
+    else if(e.key==="Escape"){close();inp.blur()}
+  });
+  return wrap;
+}
 $("stSave").onclick=async()=>{const x=styles.find(s=>s.id===$("stSel").value);if(!x)return;x.name=$("stName").value.trim()||x.name;x.prompt=$("stPrompt").value;await put("styles",x);renderStyles(x.id);renderWs()};
 $("stNew").onclick=async()=>{const x={id:"s"+Date.now(),name:$("stName").value.trim()||"Văn phong mới",prompt:$("stPrompt").value};await put("styles",x);styles.push(x);renderStyles(x.id);renderWs()};
-$("stDel").onclick=async()=>{if(styles.length<2){return}const id=$("stSel").value;if(!confirm("Xoá văn phong này?"))return;await tx("styles","readwrite",s=>s.delete(id));styles=styles.filter(s=>s.id!==id);renderStyles();renderWs()};
+$("stDel").onclick=()=>{const id=$("stSel").value;if(id)delStyle(id)};
 /* ---------- Config UI ---------- */
 const CF=["prov","model","base","delay","cap","rpm","max","extract","sum","threads","passes","prescan","auto","rand","model2","tmo","rpd","tpm"];
 const CHK=["extract","sum","prescan","auto","rand"];
@@ -2293,7 +2373,7 @@ $("nGo").onclick=async()=>{
   scanNew();const rg=nRange();if(rg===false){alert("Khoảng chương không hợp lệ: cần số nguyên, từ chương ≥ 1, đến chương ≥ từ chương và không vượt quá tổng số chương nhận diện được.");return}
   const id="b"+Date.now(),bc=buildChunks(id,text,cfg.max||3000,re,rg),cs=bc.out,inf=bc.info;
   if(!cs.length){alert("Không tìm thấy nội dung nào để dịch. Hãy kiểm tra lại văn bản hoặc mẫu tiêu đề chương.");return}
-  const b={id,title:$("nTitle").value.trim(),sl:$("nSl").value,tl:$("nTl").value,styleId:styles[0].id,gl:$("nGl").value.trim(),ownGl:$("nOwn").checked,chars:"",pending:[],updated:Date.now(),done:0,total:cs.length,srcType:"txt",re:rs,check:inf};
+  const b={id,title:$("nTitle").value.trim(),sl:$("nSl").value,tl:$("nTl").value,styleId:styles[0]?styles[0].id:"",gl:$("nGl").value.trim(),ownGl:$("nOwn").checked,chars:"",pending:[],updated:Date.now(),done:0,total:cs.length,srcType:"txt",re:rs,check:inf};
   await put("books",b);await tx("chunks","readwrite",s=>cs.forEach(v=>s.put(v)));
   books.push(b);$("nText").value="";$("nTitle").value="";$("nGl").value="";$("nOwn").checked=false;$("nMode").value="all";scanNew();await openBook(id);
   const w=[];
@@ -3320,8 +3400,7 @@ function renderEd(){
       el("button",{textContent:"Xuất EPUB",on:{click:edEpub}}),el("button",{textContent:"Xuất .txt",on:{click:edTxt}}),el("button",{disabled:edRunning,textContent:"Làm sạch lại",title:"Xoá dòng trống, ký tự đánh dấu, ghi chú của AI và từ rác",on:{click:cleanAll}}),el("button",{disabled:edRunning,textContent:"Quét tên riêng",title:"Tìm tên riêng viết khác nhau giữa các chương",on:{click:()=>{edNames=scanNames();renderEd()}}})),
     edRangeBox(),el("div",{id:"edStatus",role:"status"}),keepRow(),authorRow());
   const ck=(k,l)=>el("label",{cls:"chk"},el("input",{type:"checkbox",checked:o[k],disabled:dis,on:{change:async e=>{o[k]=e.target.checked;await edSave()}}})," "+l);
-  const ss=el("select",{disabled:dis,on:{change:async e=>{ed.styleId=e.target.value;await edSave()}}},el("option",{value:"",textContent:"(Không dùng văn phong)"}));
-  styles.forEach(s=>ss.append(el("option",{value:s.id,textContent:s.name,selected:s.id===ed.styleId})));
+  const ss=stylePick(ed.styleId,async id=>{ed.styleId=id;await edSave()},{none:"(Không dùng văn phong)",disabled:dis});
   const ta=(label,key,ph,h,kind)=>{const t=el("textarea",{value:ed[key]||"",placeholder:ph,disabled:dis,style:"min-height:"+h+"px",on:{change:async e=>{ed[key]=e.target.value;await edSave()}}});return[el("label",{textContent:label}),t,...(kind?[docBar(()=>t,kind)]:[])]};
   const opt=el("section",{},el("h2",{textContent:"Việc cần làm"}),
     ck("spell","Soát chính tả, dấu câu, lỗi ngữ pháp"),ck("compare","So sánh với bản gốc: bổ sung phần dịch thiếu, sửa dịch sai nghĩa"),
@@ -3387,7 +3466,7 @@ window.importChapters=async o=>{
     splitText((c.lines||[]).join("\n"),cfg.max||3000).forEach(s=>cs.push({id:id+":"+String(idx).padStart(6,"0"),bookId:id,idx:idx++,ch:ci,title:t,src:s,tr:""}));
   });
   if(!cs.length)throw new Error("Không có nội dung để đưa vào.");
-  const b={id,title:o.title||"Truyện mới",sl:o.sl||"Tự nhận diện",tl:o.tl||"Tiếng Việt",styleId:styles[0].id,gl:"",chars:"",pending:[],updated:Date.now(),done:0,total:cs.length};
+  const b={id,title:o.title||"Truyện mới",sl:o.sl||"Tự nhận diện",tl:o.tl||"Tiếng Việt",styleId:styles[0]?styles[0].id:"",gl:"",chars:"",pending:[],updated:Date.now(),done:0,total:cs.length};
   await put("books",b);await tx("chunks","readwrite",s=>cs.forEach(v=>s.put(v)));
   b.srcType="scrape";const kc=[...new Set(cs.map(c=>c.ch))];b.check={heads:(o.chapters||[]).length,used:(o.chapters||[]).length,kept:kc.length,empty:(o.chapters||[]).length-kc.length,errors:[],seq:seqIssues(kc.map(k=>cs.find(c=>c.ch===k).title))};await put("books",b);
   books.push(b);showTab("tr");
@@ -3446,13 +3525,15 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
 
 (async()=>{
   db=await openDB();books=await all("books");styles=await all("styles");eds=await all("eds");
-  if(!styles.length){for(const [n,p] of SEED){const s={id:"s"+Math.random().toString(36).slice(2,9),name:n,prompt:p};await put("styles",s);styles.push(s)}}
+  // Chỉ tạo văn phong mặc định lần đầu; người dùng xoá hết thì không tự tạo lại (có nút khôi phục)
+  if(styles.length)localStorage.setItem("dichtruyen:stSeeded","1");
+  if(!styles.length&&!localStorage.getItem("dichtruyen:stSeeded")){localStorage.setItem("dichtruyen:stSeeded","1");for(const [n,p] of SEED){const s={id:"s"+Math.random().toString(36).slice(2,9),name:n,prompt:p};await put("styles",s);styles.push(s)}}
   books.forEach(b=>b.pending=b.pending||[]);
   cfgToUI();renderStyles();renderAll();renderEdLib();renderEd();updateBanner();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="31",APP_DATE="22/12/2026 19:25";
+const APP_VER="32",APP_DATE="25/12/2026 15:02";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
