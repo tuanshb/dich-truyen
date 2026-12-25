@@ -1776,7 +1776,7 @@ async function qaSave(summary=false){
   const rows=qaAll();
   if(summary){
     const f=rows.filter(r=>r.level);
-    logw("ok",`Báo cáo đối chiếu: ${rows.length} chương, ${f.length} chương cần xem${f.length?" ("+f.map(r=>r.no).slice(0,30).join(", ")+")":""}.`);
+    logw(f.length?"wr":"ok",`Báo cáo đối chiếu: ${rows.length} chương, ${f.length} chương cần xem${f.length?" ("+f.map(r=>r.no).slice(0,30).join(", ")+")":""}.`);
   }
   book.report={at:Date.now(),rows,total:chapters().filter(x=>!x.cs.every(isSkip)).length,log:LOG.length?LOG.map(r=>r.t+" ["+r.kind+"] "+r.msg):((book.report||{}).log||[])};
   await put("books",book);

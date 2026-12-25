@@ -64,6 +64,37 @@ test('Chạy qua báo cáo chương khi thiếu ba số và giữ ngưỡng quá
   assert.match(check('2012 90 11')[0],/12, 34, 56, 78/);
   assert.equal(ctx.qaMissingNumbers('1,200,000 30.000','1200000 30\u202f000').gone.length,0);
 });
+test('qaChapter cảnh báo khi thiếu đúng 3/5 số phân biệt, bỏ qua số lặp',()=>{
+  const check=(src,tr)=>ctx.qaChapter({cs:[{src,tr}]},1,1);
+  const row=check('12 34 56 78 90 12','78 90');
+  assert.deepEqual([...row.warn],['Thiếu số liệu: 12, 34, 56']);
+  assert.equal(row.level,1);
+  assert.equal(check('12 34 56','56').level,0);
+});
+test('qaSave lưu một lần, ghi đúng mức tổng kết và tiếp tục sau chương thiếu số',async t=>{
+  const {book,chunks,LOG,logw,put}=ctx;
+  t.after(()=>Object.assign(ctx,{book,chunks,LOG,logw,put}));
+  const saved=[];
+  ctx.book={};
+  ctx.LOG=[];
+  ctx.logw=(kind,msg)=>ctx.LOG.push({t:'12:00',kind,msg});
+  ctx.put=async(store,b)=>{
+    assert.equal(store,'books');
+    saved.push(structuredClone(b.report));
+  };
+  ctx.chunks=[
+    {ch:0,title:'Một',src:'12 34 56 78',tr:'78'},
+    {ch:1,title:'Hai',src:'Book 90',tr:'Sách 90'}
+  ];
+  await ctx.qaSave(true);
+  assert.equal(saved.length,1);
+  assert.deepEqual(saved[0].rows.map(r=>r.level),[1,0]);
+  assert.match(saved[0].log.at(-1),/\[wr\] Báo cáo đối chiếu: 2 chương, 1 chương cần xem \(1\)/);
+  ctx.chunks[0].tr='Đủ 12 34 56 78';
+  await ctx.qaSave(true);
+  assert.equal(saved.length,2);
+  assert.match(saved[1].log.at(-1),/\[ok\] Báo cáo đối chiếu: 2 chương, 0 chương cần xem/);
+});
 test('Trung vị tăng dần khớp tính lại, kể cả trước mốc tám đoạn',()=>{
   const r=[];
   ctx.chunks=[intro];
