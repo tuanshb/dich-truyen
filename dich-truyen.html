@@ -232,7 +232,19 @@ const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(
 /* ---------- IndexedDB ---------- */
 let db;
 const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("dichtruyen",3);r.onupgradeneeded=()=>{const d=r.result,h=n=>d.objectStoreNames.contains(n);if(!h("books"))d.createObjectStore("books",{keyPath:"id"});if(!h("styles"))d.createObjectStore("styles",{keyPath:"id"});if(!h("chunks"))d.createObjectStore("chunks",{keyPath:"id"}).createIndex("book","bookId");if(!h("eds"))d.createObjectStore("eds",{keyPath:"id"});if(!h("edch"))d.createObjectStore("edch",{keyPath:"id"}).createIndex("pid","pid");if(!h("kv"))d.createObjectStore("kv",{keyPath:"id"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const tx=(st,m,fn)=>new Promise((ok,no)=>{const t=db.transaction(st,m);const r=fn(t.objectStore(st));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)});
+const tx=(st,m,fn)=>new Promise((ok,no)=>{
+  const t=db.transaction(st,m);
+  let r;
+  t.oncomplete=()=>ok(r&&r.result);
+  t.onabort=()=>no(t.error||new Error("Giao dịch IndexedDB bị hủy"));
+  try{
+    const names=Array.isArray(st)?st:[st];
+    r=fn(...names.map(name=>t.objectStore(name)));
+  }catch(e){
+    // Nếu lệnh thứ hai ném lỗi đồng bộ, phải hủy cả lệnh đã xếp trước đó.
+    t.abort();no(e);
+  }
+});
 const put=(st,v)=>tx(st,"readwrite",s=>s.put(v));
 const all=st=>tx(st,"readonly",s=>s.getAll());
 /* ---------- State ---------- */
@@ -1441,10 +1453,10 @@ function exportBi(rg=null){
   save(new Blob([body],{type:"text/plain;charset=utf-8"}),book.title+suf+" (song ngữ).txt");
   say(`Đã xuất TXT song ngữ${suf}: ${ds.length}/${sel.length} chương đã dịch xong.`);
 }
-function addTerms(ts){
+function addTerms(ts,target=book){
   if(!Array.isArray(ts))return;
-  const have=new Set([...parseGl(book.gl).map(x=>x[0].toLowerCase()),...book.pending.map(x=>x.s.toLowerCase())]);
-  for(const t of ts){const s=String(t.s||"").trim(),v=hvFix(String(t.t||"").trim());if(s&&v&&!have.has(s.toLowerCase())){book.pending.push({s,t:v});have.add(s.toLowerCase())}}
+  const have=new Set([...parseGl(target.gl).map(x=>x[0].toLowerCase()),...target.pending.map(x=>x.s.toLowerCase())]);
+  for(const t of ts){const s=String(t.s||"").trim(),v=hvFix(String(t.t||"").trim());if(s&&v&&!have.has(s.toLowerCase())){target.pending.push({s,t:v});have.add(s.toLowerCase())}}
 }
 /* ---------- Bảng tự động: quét trước, đối chiếu nhiều lượt, tự cập nhật ---------- */
 const AUTO_FMT='Output format: first the translation only, with no notes. Then on a new line exactly ===TERMS=== followed by one JSON array about this passage only: new proper nouns missing from the glossary as {"s":"source form","t":"your translation"}; characters missing from the character table as {"s":"source name","t":"translated name","g":"nam|nữ or empty","r":"short role in Vietnamese"}; forms of address between two characters missing from the table as {"a":"source name A","b":"source name B","ab":"how A addresses B","ba":"how B addresses A"}. Leave a field empty when the text does not show it; never guess. Use [] if none.';
@@ -1453,8 +1465,8 @@ const autoOf=b=>b.auto||(b.auto={terms:{},chars:{},pairs:{},done:{},gl:[],ch:[],
 const cell=v=>String(v==null?"":v).replace(/[|\n\r=]+/g," ").replace(/\s+/g," ").trim().slice(0,120);
 function vote(item,f,v,ch){v=cell(v);if(!v||/^(chưa rõ|không rõ|unknown|n\/a|\?)$/i.test(v))return;const box=item.v[f]||(item.v[f]={});const o=box[v]||(box[v]={n:0,ch});o.n++;o.ch=Math.min(o.ch,ch)}
 /* Gom đề xuất của một lượt. Chỉ nhận tên thực sự có trong nguyên tác */
-function collect(items,ch,text){
-  const A=autoOf(book),has=x=>x&&x.length<=60&&text.includes(x.toLowerCase()),touched=[];
+function collect(items,ch,text,target=book){
+  const A=autoOf(target),has=x=>x&&x.length<=60&&text.includes(x.toLowerCase()),touched=[];
   const get=(map,k,init)=>{const it=map[k]||(map[k]=Object.assign({v:{},d:{}},init));touched.push(it);return it};
   for(const x of items){
     if(!x||typeof x!=="object")continue;
@@ -1476,8 +1488,8 @@ const ranked=box=>Object.entries(box||{}).sort((a,b)=>b[1].n-a[1].n||a[1].ch-b[1
 function majority(box){const r=ranked(box);if(!r.length)return"";const tot=r.reduce((n,x)=>n+x[1].n,0);return r.length===1||(r[0][1].n>=2&&r[0][1].n/tot>=.6)?r[0][0]:null}
 const FIELDS={terms:["t"],chars:["g","r","narr","self"],pairs:["ab","ba"]};
 /* Mục đã quyết thì giữ nguyên để bản dịch không đổi giữa chừng; đề xuất khác được ghi vào danh sách khác biệt */
-function settle(touched){
-  const A=autoOf(book);
+function settle(touched,target=book){
+  const A=autoOf(target);
   for(const it of new Set(touched)){
     for(const f in it.v){
       const r=ranked(it.v[f]);if(!r.length)continue;
@@ -1485,16 +1497,16 @@ function settle(touched){
       else if(r.some(x=>x[0]!==it.d[f])){const line=`${it.s||it.a+" – "+it.b}: giữ «${it.d[f]}», bỏ «${r.filter(x=>x[0]!==it.d[f]).map(x=>x[0]).join("», «")}»`;const pre=`${it.s||it.a+" – "+it.b}: giữ «${it.d[f]}»`;A.conf=A.conf.filter(l=>!l.startsWith(pre));A.conf.push(line)}
     }
   }
-  writeTables();
+  writeTables(target);
 }
 const label=(src,t)=>t&&t.toLowerCase()!==src.toLowerCase()?`${src} (${t})`:src;
 /* Thay các dòng do app ghi trước đó. Dòng bạn nhập hoặc đã sửa không bị đụng tới */
 function stripAuto(text,mine){const set=new Set(mine);return String(text||"").replace(/\r/g,"").split("\n").filter(l=>!set.has(l))}
 function putUnder(L,head,rows){if(!rows.length)return;let i=L.indexOf(head);if(i<0){L.push("",head);i=L.length-1}L.splice(i+1,0,...rows)}
-function writeTables(){
-  const A=autoOf(book);
+function writeTables(target=book){
+  const A=autoOf(target);
   /* thuật ngữ */
-  let L=stripAuto(book.gl,A.gl);
+  let L=stripAuto(target.gl,A.gl);
   const man=new Set(parseGl(L.join("\n")).map(x=>x[0].toLowerCase()));
   const manText=L.join("\n").toLowerCase();
   const gRows=Object.values(A.terms).filter(x=>x.d.t&&!man.has(x.s.toLowerCase())&&!manText.includes(x.s.toLowerCase()+" =")).map(x=>[x.s,hvFix(x.d.t)]).filter(x=>x[1]).map(x=>`${x[0]} = ${x[1]}`);
@@ -1503,9 +1515,9 @@ function writeTables(){
     if(empty)L=["BẢNG THUẬT NGỮ"];
     if(plain)L.push(...gRows);else putUnder(L,G_HEAD,gRows);
   }
-  book.gl=L.join("\n").replace(/\n+$/,"");A.gl=gRows;
+  target.gl=L.join("\n").replace(/\n+$/,"");A.gl=gRows;
   /* nhân vật và xưng hô */
-  L=stripAuto(book.chars,A.ch);
+  L=stripAuto(target.chars,A.ch);
   const D=parseCharsDoc(L.join("\n")),names=new Set(D.rows.flatMap(r=>r.names)),mt=L.join("\n").toLowerCase();
   const known=x=>names.has(x.toLowerCase());
   const rRows=Object.values(A.chars).filter(c=>!known(c.s)&&!mt.includes(c.s.toLowerCase())).map(c=>`${label(c.s,(A.terms[c.s.toLowerCase()]||{d:{}}).d.t)} | ${[c.d.g,c.d.r].filter(Boolean).join(", ")} | ${c.d.narr||""} | ${c.d.self||""}`);
@@ -1517,7 +1529,7 @@ function writeTables(){
     else if(!L.some(isHeading))L=["BẢNG NHÂN VẬT & XƯNG HÔ","",L.some(l=>l.includes("|"))?"NHÂN VẬT":"QUY TẮC CHUNG",...L];
     putUnder(L,R_HEAD,rRows);putUnder(L,P_HEAD,pRows);
   }
-  book.chars=L.join("\n").replace(/\n+$/,"");A.ch=[...rRows,...pRows];
+  target.chars=L.join("\n").replace(/\n+$/,"");A.ch=[...rRows,...pRows];
 }
 const bookText=()=>active().map(c=>c.src).join("\n").toLowerCase();
 /* Phát hiện ứng viên tên/thuật ngữ bằng thống kê (0 token): cụm viết hoa giữa câu, hoặc chuỗi 2-4 chữ Hán lặp lại. Chỉ làm gợi ý cho AI */
@@ -1640,6 +1652,38 @@ async function translateAll(){
   ratios.sort((a,b)=>a-b);
   const text=bookText(),failed=[];
   await backfillSum().catch(()=>{});
+  // Các chương dịch song song. Chỉ tuần tự hóa bước lưu để không mất lượt tăng tiến độ.
+  let saves=Promise.resolve();
+  async function saveResult(c,r){
+    const patch={tr:r.tr};
+    if(r.sum)patch.sum=r.sum;
+    if(r.ttl)patch.titleTr=r.ttl;
+    const translated=isTr(patch);
+    const changes={done:completed+Number(translated),total:selected.length,updated:Date.now()};
+    if(cfg.extract&&cfg.auto){
+      if(book.auto)changes.auto=typeof structuredClone==="function"
+        ?structuredClone(book.auto):JSON.parse(JSON.stringify(book.auto));
+      changes.gl=book.gl;changes.chars=book.chars;
+      settle(collect(r.terms||[],c.ch+1,text,changes),changes);
+    }else if(cfg.extract){
+      changes.pending=(book.pending||[]).slice();
+      addTerms(r.terms,{gl:book.gl,pending:changes.pending});
+    }
+    try{
+      await tx(["chunks","books"],"readwrite",(cs,bs)=>{
+        cs.put({...c,...patch});
+        bs.put({...book,...changes});
+      });
+    }catch(e){
+      const err=new Error(`Không lưu được đoạn ${c.idx+1}: ${e.message||e}`);
+      err.saveFailed=true;
+      throw err;
+    }
+    Object.assign(c,patch);
+    Object.assign(book,changes);
+    completed=changes.done;
+    if(translated)qaAddRatio(ratios,c,true);
+  }
   await pool([...byCh.values()],async(list,stopped)=>{
     for(let i=0;i<list.length;i++){
       const c=list[i];if(stopped()||failed.length>=8)return;
@@ -1648,11 +1692,10 @@ async function translateAll(){
       try{
         say(`Đang dịch chương ${c.ch+1}, đoạn ${c.idx+1}/${chunks.length}…`);
         const r=await translateChunk(c);
-        c.tr=r.tr;if(r.sum)c.sum=r.sum;if(r.ttl)c.titleTr=r.ttl;await put("chunks",c);
-        if(cfg.extract){if(cfg.auto)settle(collect(r.terms||[],c.ch+1,text));else addTerms(r.terms)}
-        if(isTr(c)){completed++;qaAddRatio(ratios,c,true)}
-        book.done=completed;book.total=selected.length;
-        book.updated=Date.now();await put("books",book);renderSoon();
+        const saved=saves.then(()=>saveResult(c,r));
+        saves=saved.catch(()=>{}); // Các chương đang dịch vẫn có thể lưu kết quả.
+        await saved;
+        renderSoon();
         logw("ok",`Đã lưu đoạn ${c.idx+1} · tiến độ ${book.done}/${book.total}.`);
         if(i===list.length-1)qaLog(c.ch,index.get(c.ch),qaMedian(ratios));
       }catch(e){if(e.badOutput){failed.push(e);continue}throw e}
@@ -1952,6 +1995,7 @@ async function run(){
     if(e.name==="AbortError")say("Đã dừng. Tiến độ đã lưu.");
     else if(e.cap)say(`Đã dùng đủ ${cfg.cap} lượt hôm nay. Tiến độ đã lưu, hãy quay lại vào ngày mai.`);
     else if(e.quota){say("Có vẻ đã hết hạn mức của key. Tiến độ đã lưu, hãy bấm Dịch tiếp sau khi hạn mức được làm mới.",1);logw("er","Dừng vì hết hạn mức của key. Hãy bấm Dịch tiếp sau khi hạn mức được làm mới.")}
+    else if(e.saveFailed){say(e.message+". Kiểm tra dung lượng lưu trữ rồi bấm Dịch tiếp để thử lại.",1);logw("er",e.message)}
     else{say("Lỗi: "+e.message+". Tiến độ đã lưu, bấm Dịch tiếp để thử lại.",1);logw("er","Dừng do lỗi: "+e.message)}
   }
   {const d=chunks.filter(isTr).length-done0,sec=Math.max(1,Math.round((Date.now()-t0run)/1000)),ti=TK.i-tk0.i,to=TK.o-tk0.o,tc=TK.c-tk0.c;
