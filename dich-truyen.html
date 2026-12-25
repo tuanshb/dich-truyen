@@ -1421,7 +1421,8 @@ async function exportEpub(b=book,cs=chunks,rg=null){
   const list=expList(cs),r=rg||{all:true,from:1,to:list.length},sel=list.slice(r.from-1,r.to),ds=sel.filter(x=>x.cs.every(isTr));
   if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
   const suf=r.all?"":` (chương ${r.from}-${r.to})`;
-  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:postProc(joinCs(c.cs,"tr"))})),await coverBytes(b.title,b.author||""),suf);
+  const draft=ds.length<sel.length?` (nháp - ${ds.length} trên ${sel.length} chương)`:"";
+  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:postProc(joinCs(c.cs,"tr"))})),await coverBytes(b.title,b.author||""),suf+draft);
   say(`Đã xuất EPUB${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
 }
 function exportTxt(rg=null){
@@ -1673,6 +1674,12 @@ function qaRho(){
   const src=chunks.slice(0,5).map(c=>c.src).join("");
   return qaCjk(src)/Math.max(1,src.length)>.3?1.1:1.3;
 }
+function qaMissingNumbers(src,tr){
+  const nums=[...new Set(src.match(/\d{2,}/g)||[])];
+  if(!nums.length)return [];
+  const normalized=tr.replace(/(\d)[.,](?=\d{3})/g,"$1");
+  return nums.filter(n=>!normalized.includes(n));
+}
 function qaChapter(ch,no,rho){
   const src=joinCs(ch.cs,"src"),tr=joinCs(ch.cs,"tr"),low=src.toLowerCase(),trl=tr.toLowerCase();
   const bad=[],warn=[];
@@ -1709,7 +1716,7 @@ function qaChapter(ch,no,rho){
   if(kept)(kept>=3?bad:warn).push(`${kept} đoạn giữ nguyên chữ gốc`);
   const dup=dedupLocal(tr,40,.85).removed-dedupLocal(src,40,.85).removed;
   if(dup>0)(dup>=3?bad:warn).push(`${dup} câu/đoạn bị lặp`);
-  const nums=[...new Set(src.match(/\d{2,}/g)||[])],gone=nums.filter(n=>!tr.replace(/(\d)[.,](?=\d{3})/g,"$1").includes(n));
+  const gone=qaMissingNumbers(src,tr);
   if(gone.length>=3&&gone.length>nums.length/2)warn.push(`Thiếu số liệu: ${gone.slice(0,5).join(", ")}`);
   const short=ch.cs.filter(c=>qaUnits(c.src)>=40&&qaUnits(c.tr)<qaUnits(c.src)*rho*.55).map(c=>c.idx+1);
   if(short.length)bad.push(`Đoạn số ${short.join(", ")} quá ngắn so với gốc`);
@@ -1870,8 +1877,19 @@ async function rechunk(){
 }
 /* ---------- Run ---------- */
 const isSkip=c=>c.title==="Mở đầu"&&chunks.some(x=>x.title!=="Mở đầu");
-const active=()=>chunks.filter(c=>!isSkip(c));
-const sync=()=>{const A=active();book.done=A.filter(isTr).length;book.total=A.length};
+const active=()=>chunks.some(c=>c.title!=="Mở đầu")
+  ?chunks.filter(c=>c.title!=="Mở đầu"):chunks.slice();
+function sync(){
+  // Chỉ tính phần mở đầu khi sách không có chương khác.
+  let total=0,done=0,introDone=0;
+  for(const c of chunks){
+    if(c.title==="Mở đầu"){if(isTr(c))introDone++;continue}
+    total++;
+    if(isTr(c))done++;
+  }
+  book.done=total?done:introDone;
+  book.total=total||chunks.length;
+}
 const say=(t,e)=>{const s=$("status");if(s){s.textContent=t;s.className=e?"e":""}else if(t)alert(t)};
 let wl=null;
 function unlock(){try{wl&&wl.release()}catch(e){}wl=null}
@@ -3533,7 +3551,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="32",APP_DATE="25/12/2026 15:02";
+const APP_VER="33",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
