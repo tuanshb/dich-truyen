@@ -136,6 +136,11 @@ main>*{min-width:0}
 .spo.on{box-shadow:inset 3px 0 var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
 .spo.hi,.spo:hover{background:var(--src)}
 .spe{padding:12px;color:var(--mute);font-size:13px}
+.rv p,.rv summary,.rv pre{overflow-wrap:anywhere;white-space:pre-wrap}
+.rv .row{flex-wrap:wrap;align-items:end;margin:10px 0}
+.rv .row label{flex:1 1 190px}
+.rv details{margin:10px 0}
+.rv input[type=checkbox]{width:auto}
 .bp fieldset{min-width:0;padding:0;border:0;margin:0}
 .bp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
 .bp-wide{grid-column:1/-1}
@@ -247,6 +252,8 @@ main>*{min-width:0}
 <script src="book-profile.js"></script>
 <script src="book-profile-ui.js"></script>
 <script src="translation-memory.js"></script>
+<script src="review-engine.js"></script>
+<script src="review-panel.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="on")for(const v in p.on)e.addEventListener(v,p.on[v]);else if(a==="cls")e.className=p[a];else if(/^(?:aria-|data-)/.test(a)||a==="role")e.setAttribute(a,p[a]);else e[a]=p[a]}e.append(...k);return e};
@@ -1207,6 +1214,7 @@ async function ask(sys,user,sg,mdl,opt={}){
   const sig=sg||abort.signal,ks=keys(),tmo=cfg.tmo===0?0:(+cfg.tmo||100)*1000;let tries=0,n429=0,ovT=0,ovC=0,keep=null;
   while(tries++<ks.length*3+4){
     if(sig.aborted)throw new DOMException("x","AbortError");
+    if(opt.review&&!capLeft())throw {cap:true};
     const w0=OV.until-Date.now();
     if(w0>500){if(OV.lg!==OV.until){OV.lg=OV.until;logw("wr","Máy chủ quá tải → mọi luồng nghỉ chung "+fmtS(Math.ceil(w0/1000))+" rồi thử lại…")}await sleep(w0,sig)}
     let mine=false;
@@ -2260,7 +2268,15 @@ async function run(){
     else try{await khoSuggest()}catch(e){logw("wr","Không dò được kho thuật ngữ chung: "+e.message)}
     if(cfg.prescan&&cfg.auto&&active().some(c=>!isTr(c)))await preScan();
     await translateAll();
-    if(active().every(isTr)){say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.")}
+    if(active().every(isTr)){
+      say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}
+      say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.");
+      if(book.reviewPrefs?.autoRun&&!abort.signal.aborted){
+        if(!globalThis.ReviewPanel||!globalThis.ReviewEngine)throw Error("Đã dịch xong nhưng chưa tải được đối chiếu tự động.");
+        const result=await ReviewPanel.run(book,book.reviewPrefs);
+        say(result);logw("i",result);
+      }
+    }
   }catch(e){
     if(e.name==="AbortError")say("Đã dừng. Tiến độ đã lưu.");
     else if(e.cap)say(`Đã dùng đủ ${cfg.cap} lượt hôm nay. Tiến độ đã lưu, hãy quay lại vào ngày mai.`);
@@ -2533,6 +2549,8 @@ function renderWs(){
   ws.append(head);
   if(globalThis.BookProfileUI)ws.append(BookProfileUI.section(book));
   ws.append(estSection());ws.append(checkSection());ws.append(qaSection());
+  if(globalThis.ReviewPanel&&globalThis.ReviewEngine)ws.append(ReviewPanel.section(book));
+  else ws.append(el("p",{cls:"hint",textContent:"Chưa tải được đối chiếu tự động. Các công cụ cũ vẫn dùng được."}));
   if(book.pending.length){
     const p=el("section",{},el("h2",{textContent:`Thuật ngữ đề xuất (${book.pending.length})`}));
     const approve=async t=>{book.gl=appendGlossary(book.gl,t.s,t.t);book.pending=book.pending.filter(x=>x!==t);await put("books",book);khoLearn()};
@@ -3972,7 +3990,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="37",APP_DATE="26/12/2026";
+const APP_VER="38",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}
