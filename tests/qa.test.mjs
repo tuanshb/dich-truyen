@@ -471,7 +471,7 @@ test('Nâng cache, mở trang và bảng Hán-Việt khi mất mạng, không gi
     await pending;
   }
   assert.ok(!stores.has('dich-truyen-old')&&stores.has('fonts-v1')&&stores.has('covers-v1'));
-  for(const path of ['dich-truyen.html','hanviet/hanviet.js','hanviet/chars.json','hanviet/words.json']){
+  for(const path of ['dich-truyen.html','book-input.js','book-profile.js','book-profile-ui.js','hanviet/hanviet.js','hanviet/chars.json','hanviet/words.json']){
     let response;
     events.fetch({request:{method:'GET',url:origin+'/'+path},respondWith:p=>response=p});
     assert.equal((await response).path,path);
