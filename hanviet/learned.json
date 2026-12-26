@@ -1,7 +1,7 @@
 {
  "v": 1,
  "note": "Kho thuật ngữ chung của ứng dụng dịch truyện: tên gốc (chữ Hán; ngôn ngữ khác có tiền tố en:, ja:, ko:…) → bản dịch → các truyện đã dùng; d = các cặp đã xoá",
- "updated": "2026-12-24",
+ "updated": "2026-12-26",
  "e": {
   "洪安格": {
    "Hong Anger": [
@@ -7893,12 +7893,14 @@
   },
   "en:Norway": {
    "Na Uy": [
-    "7661519666"
+    "7661519666",
+    "8288207110"
    ]
   },
   "en:England": {
    "Anh": [
-    "7661519666"
+    "7661519666",
+    "8288207110"
    ]
   },
   "en:DS Mark Goodwin": {
@@ -8099,14 +8101,16 @@
   "en:Africa": {
    "Châu Phi": [
     "7841028349",
-    "8031613647"
+    "8031613647",
+    "8288207110"
    ]
   },
   "en:Europe": {
    "Châu Âu": [
     "7841028349",
     "8029383551",
-    "8117077657"
+    "8117077657",
+    "8288207110"
    ]
   },
   "en:United Nations": {
@@ -8117,7 +8121,8 @@
   "en:France": {
    "Pháp": [
     "7841028349",
-    "8029383551"
+    "8029383551",
+    "8288207110"
    ]
   },
   "en:United States": {
@@ -8125,7 +8130,8 @@
     "7841028349",
     "7850267499",
     "8029383551",
-    "8117077657"
+    "8117077657",
+    "8288207110"
    ]
   },
   "en:Ukraine": {
@@ -8689,7 +8695,8 @@
     "7850267499",
     "8029383551",
     "8031613647",
-    "8117077657"
+    "8117077657",
+    "8288207110"
    ]
   },
   "en:NAME UNKNOWN": {
@@ -8784,7 +8791,8 @@
   },
   "en:Vietnam": {
    "Việt Nam": [
-    "7850267499"
+    "7850267499",
+    "8288207110"
    ]
   },
   "en:China": {
@@ -8792,14 +8800,16 @@
     "7850267499",
     "8029383551",
     "8031613647",
-    "8117077657"
+    "8117077657",
+    "8288207110"
    ]
   },
   "en:Caribbean": {
    "Ca-ri-bê": [
     "7850267499",
     "8029383551",
-    "8117077657"
+    "8117077657",
+    "8288207110"
    ]
   },
   "en:Mrs. Gladys Card": {
@@ -9193,7 +9203,8 @@
   },
   "en:Russia": {
    "Nga": [
-    "8031613647"
+    "8031613647",
+    "8288207110"
    ]
   },
   "en:Fall Picnic": {
@@ -9394,6 +9405,621 @@
   "en:Rachel Trust": {
    "Quỹ Rachel": [
     "8117077657"
+   ]
+  },
+  "en:Sweden": {
+   "Thụy Điển": [
+    "8288207110"
+   ]
+  },
+  "en:Asia": {
+   "Châu Á": [
+    "8288207110"
+   ]
+  },
+  "en:Indian Ocean": {
+   "Ấn Độ Dương": [
+    "8288207110"
+   ]
+  },
+  "en:Denmark": {
+   "Đan Mạch": [
+    "8288207110"
+   ]
+  },
+  "en:Arctic": {
+   "Bắc Cực": [
+    "8288207110"
+   ]
+  },
+  "en:United States of America": {
+   "Hoa Kỳ": [
+    "8288207110"
+   ]
+  },
+  "en:Pacific Ocean": {
+   "Thái Bình Dương": [
+    "8288207110"
+   ]
+  },
+  "en:Thailand": {
+   "Thái Lan": [
+    "8288207110"
+   ]
+  },
+  "en:Germany": {
+   "Đức": [
+    "8288207110"
+   ]
+  },
+  "en:Canton": {
+   "Quảng Châu": [
+    "8288207110"
+   ]
+  },
+  "en:Mr. Mott": {
+   "ông Mott": [
+    "8288207110"
+   ]
+  },
+  "en:Mr. Elgstrand": {
+   "ông Elgstrand": [
+    "8288207110"
+   ]
+  },
+  "en:Mr. Lodin": {
+   "ông Lodin": [
+    "8288207110"
+   ]
+  },
+  "en:Fuzhou": {
+   "Phúc Châu": [
+    "8288207110"
+   ]
+  },
+  "en:Lake Hassela": {
+   "hồ Hassela": [
+    "8288207110"
+   ]
+  },
+  "en:National Courts Administration": {
+   "Cơ quan Quản lý Tòa án Quốc gia": [
+    "8288207110"
+   ]
+  },
+  "en:Gävlebukten": {
+   "vịnh Gävle": [
+    "8288207110"
+   ]
+  },
+  "en:Dayang Bi An De Dachengshi": {
+   "Đại Dương Bỉ Ngạn CĐại Thành Thị": [
+    "8288207110"
+   ]
+  },
+  "en:Dayang": {
+   "Đại Dương": [
+    "8288207110"
+   ]
+  },
+  "en:Kronborg Castle": {
+   "lâu đài Kronborg": [
+    "8288207110"
+   ]
+  },
+  "en:Pearl River": {
+   "sông Châu Giang": [
+    "8288207110"
+   ]
+  },
+  "en:Min Jiang River": {
+   "sông Mân Giang": [
+    "8288207110"
+   ]
+  },
+  "en:Shuikou": {
+   "Thủy Khẩu": [
+    "8288207110"
+   ]
+  },
+  "en:Nanchang": {
+   "Nam Xương": [
+    "8288207110"
+   ]
+  },
+  "en:Gou Sihan": {
+   "Cố Tư Hán": [
+    "8288207110"
+   ]
+  },
+  "en:Longfu": {
+   "Long Phúc": [
+    "8288207110"
+   ]
+  },
+  "en:Mei Shuguan Hutong": {
+   "Mỹ Thuật Quán Hồ Đồng": [
+    "8288207110"
+   ]
+  },
+  "en:Romanian": {
+   "Romania": [
+    "8288207110"
+   ]
+  },
+  "en:VCR": {
+   "máy VCR": [
+    "8288207110"
+   ]
+  },
+  "en:Mrs. Shen": {
+   "bà Shen": [
+    "8288207110"
+   ]
+  },
+  "en:Deng": {
+   "Đặng": [
+    "8288207110"
+   ]
+  },
+  "en:Anderssons": {
+   "nhà Andersson": [
+    "8288207110"
+   ]
+  },
+  "en:Andréns": {
+   "nhà Andrén": [
+    "8288207110"
+   ]
+  },
+  "en:Boss": {
+   "Sếp": [
+    "8288207110"
+   ]
+  },
+  "en:Tiananmen Square": {
+   "Quảng trường Thiên An Môn": [
+    "8288207110"
+   ]
+  },
+  "en:Tiananmen": {
+   "Thiên An Môn": [
+    "8288207110"
+   ]
+  },
+  "en:Middle Kingdom": {
+   "Trung Hoa": [
+    "8288207110"
+   ]
+  },
+  "en:Andbacken Hotel": {
+   "khách sạn Andbacken": [
+    "8288207110"
+   ]
+  },
+  "en:Students’ Union": {
+   "hội sinh viên": [
+    "8288207110"
+   ]
+  },
+  "en:National Liberation Front": {
+   "Mặt trận Giải phóng Dân tộc": [
+    "8288207110"
+   ]
+  },
+  "en:NLF": {
+   "Mặt trận Giải phóng Dân tộc": [
+    "8288207110"
+   ]
+  },
+  "en:Rebels": {
+   "Những kẻ nổi loạn": [
+    "8288207110"
+   ]
+  },
+  "en:Mao Zedong": {
+   "Mao Trạch Đông": [
+    "8288207110"
+   ]
+  },
+  "en:Red Guard": {
+   "Hồng vệ binh": [
+    "8288207110"
+   ]
+  },
+  "en:Beijing": {
+   "Bắc Kinh": [
+    "8288207110"
+   ]
+  },
+  "en:BRITA AND AUGUST ANDRÉN": {
+   "BRITA VÀ AUGUST ANDRÉN": [
+    "8288207110"
+   ]
+  },
+  "en:Yukon River": {
+   "sông Yukon": [
+    "8288207110"
+   ]
+  },
+  "en:Jianguomennei Dajie": {
+   "đường Kiến Quốc Môn Nội Đại Sách": [
+    "8288207110"
+   ]
+  },
+  "en:Yellow Emperor": {
+   "Hoàng Đế": [
+    "8288207110"
+   ]
+  },
+  "en:Yan Ba": {
+   "Nghiêm Ba": [
+    "8288207110"
+   ]
+  },
+  "en:Jiang Qing": {
+   "Giang Thanh": [
+    "8288207110"
+   ]
+  },
+  "en:Shanghai": {
+   "Thượng Hải": [
+    "8288207110"
+   ]
+  },
+  "en:First Dynasty": {
+   "Triều đại thứ Nhất": [
+    "8288207110"
+   ]
+  },
+  "en:Olympic Games": {
+   "Thế vận hội": [
+    "8288207110"
+   ]
+  },
+  "en:Cultural Revolution": {
+   "Cách mạng Văn hóa": [
+    "8288207110"
+   ]
+  },
+  "en:Communist Party": {
+   "Đảng Cộng sản": [
+    "8288207110"
+   ]
+  },
+  "en:National Judiciary Administration": {
+   "Cơ quan Quản lý Tư pháp Quốc gia": [
+    "8288207110"
+   ]
+  },
+  "en:Wangfuijing Dajie": {
+   "Vương Phủ Tỉnh Đại Nhai": [
+    "8288207110"
+   ]
+  },
+  "en:Wangfuijing": {
+   "Vương Phủ Tỉnh": [
+    "8288207110"
+   ]
+  },
+  "en:Mr. Harrison": {
+   "ông Harrison": [
+    "8288207110"
+   ]
+  },
+  "en:Central Pacific Company": {
+   "Công ty Central Pacific": [
+    "8288207110"
+   ]
+  },
+  "en:People’s Liberation Army": {
+   "Quân Giải phóng Nhân dân": [
+    "8288207110"
+   ]
+  },
+  "en:Lin Biao": {
+   "Lâm Bưu": [
+    "8288207110"
+   ]
+  },
+  "en:Chinese": {
+   "Trung Quốc": [
+    "8288207110"
+   ]
+  },
+  "en:International Monetary Fund": {
+   "Quỹ Tiền tệ Quốc tế": [
+    "8288207110"
+   ]
+  },
+  "en:World Bank": {
+   "Ngân hàng Thế giới": [
+    "8288207110"
+   ]
+  },
+  "en:Mrs. Roslin": {
+   "bà Roslin": [
+    "8288207110"
+   ]
+  },
+  "en:Scanian": {
+   "vùng Scania": [
+    "8288207110"
+   ]
+  },
+  "en:Chinatown": {
+   "Khu phố Tàu": [
+    "8288207110"
+   ]
+  },
+  "en:The Red Room": {
+   "Căn Phòng Đỏ": [
+    "8288207110"
+   ]
+  },
+  "en:Leicester Square": {
+   "Quảng trường Leicester": [
+    "8288207110"
+   ]
+  },
+  "en:English Chinatown": {
+   "khu phố Tàu bên Anh": [
+    "8288207110"
+   ]
+  },
+  "en:Shen Weixian": {
+   "Thẩm Vĩ Hiên": [
+    "8288207110"
+   ]
+  },
+  "en:Hotel Eden": {
+   "Khách sạn Eden": [
+    "8288207110"
+   ]
+  },
+  "en:Detective Chief Inspector Hugo Malmberg": {
+   "Thượng úy điều tra cảnh sát Hugo Malmberg": [
+    "8288207110"
+   ]
+  },
+  "en:Ha Nin": {
+   "Hạ Ninh": [
+    "8288207110"
+   ]
+  },
+  "en:The Chinaman": {
+   "tên người Trung Quốc": [
+    "8288207110"
+   ]
+  },
+  "en:Forbidden City": {
+   "Tử Cấm Thành": [
+    "8288207110"
+   ]
+  },
+  "en:Red Rebel": {
+   "Kẻ nổi loạn Đỏ": [
+    "8288207110"
+   ]
+  },
+  "en:Divine God": {
+   "Thượng Đế": [
+    "8288207110"
+   ]
+  },
+  "en:Divine Son": {
+   "Con của Thượng Đế": [
+    "8288207110"
+   ]
+  },
+  "en:Great Wall of China": {
+   "Vạn Lý Trường Thành": [
+    "8288207110"
+   ]
+  },
+  "en:Little Red Book": {
+   "Sách Đỏ": [
+    "8288207110"
+   ]
+  },
+  "en:Amnesty International": {
+   "Tổ chức Ân xá Quốc tế": [
+    "8288207110"
+   ]
+  },
+  "en:Golden Hands": {
+   "Đôi Tay Vàng": [
+    "8288207110"
+   ]
+  },
+  "en:German Tolerance Prize": {
+   "Giải thưởng Khoan dung của Đức": [
+    "8288207110"
+   ]
+  },
+  "en:Golden Dagger Award": {
+   "Giải Con dao Vàng": [
+    "8288207110"
+   ]
+  },
+  "en:Los Angeles Times Book Prize": {
+   "Giải thưởng Sách của Los Angeles Times": [
+    "8288207110"
+   ]
+  },
+  "en:Tottenham Court Road": {
+   "đường Tottenham Court": [
+    "8288207110"
+   ]
+  },
+  "en:Taiyuan": {
+   "Thái Nguyên": [
+    "8288207110"
+   ]
+  },
+  "en:Zimbabwe House": {
+   "Tòa nhà Zimbabwe": [
+    "8288207110"
+   ]
+  },
+  "en:Savoy Hotel": {
+   "Khách sạn Savoy": [
+    "8288207110"
+   ]
+  },
+  "en:Regent Street": {
+   "đường Regent": [
+    "8288207110"
+   ]
+  },
+  "en:Logo River": {
+   "sông Logo": [
+    "8288207110"
+   ]
+  },
+  "en:President Mugabe": {
+   "Tổng thống Mugabe": [
+    "8288207110"
+   ]
+  },
+  "en:Bungalo": {
+   "bungalow": [
+    "8288207110"
+   ]
+  },
+  "en:Beijing University": {
+   "Đại học Bắc Kinh": [
+    "8288207110"
+   ]
+  },
+  "en:Chinese Food": {
+   "Chinese Food, Inc.": [
+    "8288207110"
+   ]
+  },
+  "en:Inc.": {
+   "Chinese Food, Inc.": [
+    "8288207110"
+   ]
+  },
+  "en:Ming Restaurant": {
+   "Nhà hàng Ming": [
+    "8288207110"
+   ]
+  },
+  "en:Captain Nemo": {
+   "Thuyền trưởng Nemo": [
+    "8288207110"
+   ]
+  },
+  "en:Pitcairn Island": {
+   "đảo Pitcairn": [
+    "8288207110"
+   ]
+  },
+  "en:Gower Street": {
+   "phố Gower": [
+    "8288207110"
+   ]
+  },
+  "en:Lang": {
+   "bà Lang": [
+    "8288207110"
+   ]
+  },
+  "en:Irving Street": {
+   "phố Irving": [
+    "8288207110"
+   ]
+  },
+  "en:Ministry of Trade": {
+   "Bộ Thương mại": [
+    "8288207110"
+   ]
+  },
+  "en:Victoria Falls": {
+   "Thác Victoria": [
+    "8288207110"
+   ]
+  },
+  "en:Pentagon": {
+   "Lầu Năm Góc": [
+    "8288207110"
+   ]
+  },
+  "en:Kremlin": {
+   "Điện Kremlin": [
+    "8288207110"
+   ]
+  },
+  "en:DO NOT DISTURB": {
+   "KHÔNG LÀM PHỀN": [
+    "8288207110"
+   ]
+  },
+  "en:Midsummer": {
+   "lễ hội Giữa hè": [
+    "8288207110"
+   ]
+  },
+  "en:President Kaunda": {
+   "Tổng thống Kaunda": [
+    "8288207110"
+   ]
+  },
+  "en:Zambezi Valley": {
+   "thung lũng Zambezi": [
+    "8288207110"
+   ]
+  },
+  "en:Department of Justice": {
+   "Bộ Tư pháp": [
+    "8288207110"
+   ]
+  },
+  "en:Zambezi River": {
+   "sông Zambezi": [
+    "8288207110"
+   ]
+  },
+  "en:Anorak": {
+   "an-rắc": [
+    "8288207110"
+   ]
+  },
+  "en:Special Intelligence Section": {
+   "Phân cục Tình báo Đặc biệt": [
+    "8288207110"
+   ]
+  },
+  "en:SIS": {
+   "Tình báo Đặc biệt": [
+    "8288207110"
+   ]
+  },
+  "en:Lai Changxing": {
+   "Lại Xương Tinh": [
+    "8288207110"
+   ]
+  },
+  "en:Xiamen": {
+   "Hạ Môn": [
+    "8288207110"
+   ]
+  },
+  "en:Red Manor": {
+   "Biệt thự Đỏ": [
+    "8288207110"
+   ]
+  },
+  "en:Second Dynasty": {
+   "Triều đại thứ Hai": [
+    "8288207110"
+   ]
+  },
+  "en:Ritan Gongyuan": {
+   "công viên Nhật Đàn": [
+    "8288207110"
    ]
   }
  },
