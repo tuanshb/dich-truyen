@@ -222,7 +222,7 @@ test('Bảng xưng hô cũ vẫn dùng ngoài khoảng chương đã khóa',()=>
   assert.match(app.charsBlock('table','anne sam'),/cô/);
   assert.doesNotMatch(app.charsBlock('table','anne sam',[pair]),/cô/);
 });
-test('Mọi tệp mới được nạp trước khi dùng và có trong cache v42',()=>{
+test('Mọi tệp mới được nạp trước khi dùng và có trong cache v43',()=>{
   const sw=read('sw.js');
   const shell=JSON.parse(sw.match(/^const SHELL = (.*);$/m)[1]);
   for(const filename of ['book-profile.js','book-profile-ui.js','translation-memory.js','api-ops.js','api-ops-ui.js','epub-check.js','epub-publish.js','review-engine.js','review-panel.js','book-input.js']){
@@ -230,7 +230,7 @@ test('Mọi tệp mới được nạp trước khi dùng và có trong cache v4
     assert.ok(i>=0&&i<html.indexOf('const $='));
     assert.ok(shell.includes(filename));new vm.Script(read(filename));
   }
-  assert.match(html,/const APP_VER="42"/);assert.match(sw,/dich-truyen-v42/);
+  assert.match(html,/const APP_VER="43"/);assert.match(sw,/dich-truyen-v43/);
 });
 test('Đối chiếu đoạn mất hoặc lặp không phụ thuộc cách chia khối',()=>{
   const original=['The first sentence.','Second paragraph.','Last bit.'];
@@ -246,4 +246,12 @@ test('Cảnh trùng dấu hiệu không tự chọn quy tắc và không thay b�
   const before=structuredClone(chunks);
   assert.match(P.scan(raw,chunks,hit)[0].rule,/ngoại lệ cảnh/);
   assert.deepEqual(chunks,before);
+});
+
+test('Tách riêng dãy số mục, bỏ số phần và số tệp nhưng vẫn báo thiếu, trùng, lùi thật',()=>{
+  const issues=t=>[...parser.seqIssues(t)];
+  assert.deepEqual(issues(['Phần 1','PART 1Group (2006)','Mục 1 · One','PHẦN 2','Mục 2 · Two','Phần 19','Tệp 19']),[]);
+  assert.deepEqual(issues(['Mục 1 · Chapter 7','Mục 3 · Chapter 7','Mục 3','Mục 2']),
+    ['thiếu mục 2','trùng số 3 (Mục 3)','số mục lùi 3→2']);
+  assert.deepEqual(issues(['Part 1 · Chapter 4','Phần 2 · Chương 6']),['thiếu chương 5']);
 });

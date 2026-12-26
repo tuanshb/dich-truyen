@@ -135,15 +135,21 @@ function parseChapters(text,re){
   return{use,drop,heads:named.length,words:!!sw,mode};
 }
 function seqIssues(titles){
-  const nums=titles.map(chNum),iss=[];let prev=null;
-  nums.forEach((n,i)=>{
+  // Không dùng số tệp dự phòng, năm trong tựa sách hay số phần làm số chương.
+  const iss=[],last=new Map();
+  titles.forEach(title=>{
+    const t=title.trim(),section=t.match(/^(?:mục|section)\s+(\d+)/iu);
+    const kind=section?"mục":"chương";
+    if(!section&&/^(?:1[5-9]|20)\d{2}(?!\d)/.test(t))return;
+    if(!section&&!/(?:chương|chapter|episode|hồi)\s+|第\s*[\d零〇一二三四五六七八九十百千两兩]|^\d+/iu.test(t))return;
+    const n=section?+section[1]:chNum(t),prev=last.get(kind);
     if(n==null)return;
     if(prev!=null){
-      if(n===prev)iss.push(`trùng số ${n} (${titles[i].slice(0,30)})`);
-      else if(n<prev)iss.push(`số chương lùi ${prev}→${n}`);
-      else if(n>prev+1)iss.push(`thiếu chương ${prev+1}${n>prev+2?"–"+(n-1):""}`);
+      if(n===prev)iss.push(`trùng số ${n} (${t.slice(0,30)})`);
+      else if(n<prev)iss.push(`số ${kind} lùi ${prev}→${n}`);
+      else if(n>prev+1)iss.push(`thiếu ${kind} ${prev+1}${n>prev+2?"–"+(n-1):""}`);
     }
-    prev=n;
+    last.set(kind,n);
   });
   return iss.slice(0,12);
 }
@@ -174,19 +180,27 @@ function compareWithFile(text){
     const diff=!sameB&&out.length<10&&globalThis.BookInput?BookInput.firstDifference(g.b,m.cs):"";
     if(!sameT||!sameB){bad++;if(out.length<10)out.push(`Chương ${i+1}: ${!sameT?`khác tiêu đề (${g.t.trim().slice(0,30)} ≠ ${mt.trim().slice(0,30)})`:diff||"nội dung khác file gốc"}.`)}
   }
-  if(!out.length)return[`✔ Khớp hoàn toàn: ${gold.length} chương${rg0?` (chương ${rg0.from}–${rg0.to} của file gốc)`:""}, tiêu đề và nội dung từng chương đúng như file gốc.`];
+  if(!out.length)return[`✔ Khớp văn bản nguồn: ${gold.length} ${book.srcType==="epub"?"mục":"chương"}${rg0?` (chương ${rg0.from}–${rg0.to} của file gốc)`:""}, tiêu đề và nội dung đã trích xuất khớp với dữ liệu gốc đang lưu.`];
   if(bad)out.push(`Tổng cộng ${bad} chương không khớp.`);
   return out;
 }
 function checkSection(){
-  const c=book.check,L=[];
+  const c=book.check,L=[],chs=chapters();
+  const epub=book.srcType==="epub",unit=epub?"mục":"chương";
   if(c){
-    L.push(`Khi tạo: ${c.range?`file có ${c.total} chương, chỉ nạp chương ${c.range.from}–${c.range.to}; `:""}tìm thấy ${c.heads} tiêu đề, giữ ${c.kept} chương${c.empty?`, bỏ ${c.empty} tiêu đề không có nội dung`:""}. ${c.errors&&c.errors.length?"⚠ "+c.errors.length+" chương tách chưa khớp nguyên văn.":"Tách đoạn khớp nguyên văn, không mất và không trùng chữ."}`);
-    if(c.inputWarnings?.length)L.push(...c.inputWarnings);
-    if(c.seq&&c.seq.length)L.push("Lưu ý số chương: "+c.seq.join("; "));
+    L.push(`Khi tạo: ${c.range?`file có ${c.total} ${unit}, chỉ nạp ${unit} ${c.range.from}–${c.range.to}. `:""}Tìm thấy ${c.heads} tiêu đề, giữ ${c.kept} ${unit}${c.empty?`, bỏ ${c.empty} tiêu đề không có nội dung`:""}. ${c.errors&&c.errors.length?"⚠ "+c.errors.length+" mục tách chưa khớp nguyên văn.":"Các đoạn khớp phần văn bản đã trích xuất. Phép kiểm tra này chỉ so sánh văn bản nguồn."}`);
+    if(c.epubSummary)L.push(c.epubSummary);
+    const old=epub&&!c.epubLayout;
+    if(old)L.push("EPUB đã nạp theo từng tệp. Chọn Đối chiếu với file gốc để kiểm tra các mục đánh số bên trong.");
+    if(c.inputWarnings?.length){
+      if(old)L.push("Cảnh báo đã lưu lúc nhập bằng phiên bản cũ");
+      L.push(...c.inputWarnings);
+    }
+    const issues=old?seqIssues(chs.map(x=>x.cs[0].title)):c.seq;
+    if(issues?.length)L.push("Lưu ý số chương: "+issues.join("; "));
   }
-  const chs=chapters(),dn=chs.filter(x=>x.cs.every(isTr)).length;
-  L.push(`Hiện có ${chs.length} chương, ${dn} chương đã dịch xong. Mỗi đoạn dịch gắn cố định với chương gốc của nó nên số chương và chỗ ngắt chương không đổi sau khi dịch.`);
+  const dn=chs.filter(x=>x.cs.every(isTr)).length;
+  L.push(`Hiện có ${chs.length} ${unit}, ${dn} ${unit} đã dịch xong. Mỗi đoạn dịch gắn cố định với ${unit} gốc của nó.`);
   const bads=active().filter(badChunk);
   if(bads.length){
     const fc=bads.filter(isFirstChunk).length;
@@ -197,9 +211,11 @@ function checkSection(){
   const fi=el("input",{type:"file",accept:".txt,.md,.markdown,.epub,text/plain,text/markdown,application/epub+zip",hidden:true,on:{change:async e=>{
     const f=e.target.files[0],b=book;e.target.value="";if(!f)return;
     try{
-      const data=await readSource(f);
+      // Truyện cũ cần chính quy tắc trích xuất lúc tạo, kể cả tiêu đề chứa <br>.
+      const layout=b.check?.epubLayout;
+      const data=await readSource(f,{legacy:!layout&&b.srcType==="epub"});
       if(book!==b)return;
-      verifyMsg=[...data.warnings,...compareWithFile(data.text)];renderWs();
+      verifyMsg=[...data.warnings,...compareWithFile(layout==="files"&&data.byFile?data.byFile:data.text)];renderWs();
     }catch(err){alert("Không đọc được tệp gốc: "+err.message)}
   }}});
   const sec=el("section",{},el("h2",{textContent:"Kiểm tra cấu trúc chương"}),el("pre",{cls:"nt",textContent:L.join("\n")}));
