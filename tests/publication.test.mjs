@@ -1,3 +1,4 @@
+import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -32,7 +33,7 @@ except et.ParseError: print(json.dumps(["parsererror",{},"",[]]))`],{input,encod
   }
 }
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
-const html=read('dich-truyen.html'),line=s=>html.split('\n').find(x=>x.startsWith(s));
+const html=appSource(),line=s=>html.split('\n').find(x=>x.startsWith(s));
 const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,a);return html.slice(i,j)};
 const script=new vm.Script([
   read('book-input.js'),read('epub-check.js'),read('epub-publish.js'),

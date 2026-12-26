@@ -1,8 +1,8 @@
+import {appSource} from './app-source.mjs';
 // node tests/phase1.bench.mjs [đường dẫn dich-truyen.html] [số đoạn] [số đoạn đã dịch]
-import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-const html=readFileSync(process.argv[2]||new URL('../dich-truyen.html',import.meta.url),'utf8');
+const html=appSource(process.argv[2]);
 const count=Number(process.argv[3]??10000),done=Number(process.argv[4]??0);
 assert.ok(Number.isInteger(count)&&Number.isInteger(done)&&done>=0&&done<=count);
 const part=(a,b)=>{

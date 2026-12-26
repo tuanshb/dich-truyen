@@ -1,3 +1,4 @@
+import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -126,7 +127,7 @@ test('Ghi nhớ không vượt khóa, vẫn xác minh diễn đạt và không t
   }
 });
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const html=read('dich-truyen.html');
+const html=appSource();
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const line=a=>html.split('\n').find(x=>x.startsWith(a));
 const code=[section('const tx=', 'const all='),section('const SEP_LINE=', 'function appendGlossary('),

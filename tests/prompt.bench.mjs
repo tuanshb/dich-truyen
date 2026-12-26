@@ -1,10 +1,10 @@
+import {appSource} from './app-source.mjs';
 // Mặc định chỉ đo prompt trên máy. --live gửi 6 yêu cầu với cùng model, chỉ dùng dữ liệu mẫu dưới đây.
-import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 import '../book-profile.js';
 import '../translation-memory.js';
-const html=readFileSync(new URL('../dich-truyen.html',import.meta.url),'utf8');
+const html=appSource();
 const section=(a,b)=>{
   const i=html.indexOf(a),j=html.indexOf(b,i);
   if(i<0||j<=i)throw Error('Không tìm thấy '+a);

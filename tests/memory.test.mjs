@@ -1,12 +1,12 @@
+import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {appContext,fixture,flags} from './prompt.bench.mjs';
 const M=globalThis.TranslationMemory;
 const make=(idx,ch,src,tr='',sum='',title='Chapter '+ch)=>({idx,ch,src,tr,sum,title});
 const prompt=(job,c,mode)=>job.build(c,c.src,false,mode);
 test('Mặc định v36, biểu mẫu v37 được lưu và bộ dịch cũ vẫn nhận đủ các trường',async()=>{
-  const html=readFileSync(new URL('../dich-truyen.html',import.meta.url),'utf8');
+  const html=appSource();
   assert.match(html,/let cfg=\{memory:false/);
   for(const id of ['memory','contextTokens','windowTokens']){
     assert.equal(html.split('id="'+id+'"').length,2);

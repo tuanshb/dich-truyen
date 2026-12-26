@@ -1,3 +1,4 @@
+import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ import '../book-profile.js';
 import '../book-input.js';
 const P=globalThis.BookProfile,I=globalThis.BookInput;
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const html=read('dich-truyen.html');
+const html=appSource();
 const section=(a,b)=>{
   const i=html.indexOf(a),j=html.indexOf(b,i);
   assert.ok(i>=0&&j>i,a);
@@ -221,7 +222,7 @@ test('Bảng xưng hô cũ vẫn dùng ngoài khoảng chương đã khóa',()=>
   assert.match(app.charsBlock('table','anne sam'),/cô/);
   assert.doesNotMatch(app.charsBlock('table','anne sam',[pair]),/cô/);
 });
-test('Mọi tệp mới được nạp trước khi dùng và có trong cache v40',()=>{
+test('Mọi tệp mới được nạp trước khi dùng và có trong cache v41',()=>{
   const sw=read('sw.js');
   const shell=JSON.parse(sw.match(/^const SHELL = (.*);$/m)[1]);
   for(const filename of ['book-profile.js','book-profile-ui.js','translation-memory.js','api-ops.js','api-ops-ui.js','epub-check.js','epub-publish.js','review-engine.js','review-panel.js','book-input.js']){
@@ -229,7 +230,7 @@ test('Mọi tệp mới được nạp trước khi dùng và có trong cache v4
     assert.ok(i>=0&&i<html.indexOf('const $='));
     assert.ok(shell.includes(filename));new vm.Script(read(filename));
   }
-  assert.match(html,/const APP_VER="40"/);assert.match(sw,/dich-truyen-v40/);
+  assert.match(html,/const APP_VER="41"/);assert.match(sw,/dich-truyen-v41/);
 });
 test('Đối chiếu đoạn mất hoặc lặp không phụ thuộc cách chia khối',()=>{
   const original=['The first sentence.','Second paragraph.','Last bit.'];

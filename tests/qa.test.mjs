@@ -1,9 +1,10 @@
+import {appSource} from './app-source.mjs';
 // node --test tests/qa.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const html=readFileSync(new URL('../dich-truyen.html',import.meta.url),'utf8');
+const html=appSource();
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const ctx=vm.createContext({book:{},expList:x=>x,coverBytes:async()=>null,
   joinCs:()=>'',postProc:x=>x,epubFrom:(...args)=>ctx.output=args,say:()=>{}});
@@ -453,24 +454,25 @@ test('Nâng cache, mở trang và bảng Hán-Việt khi mất mạng, không gi
   const worker=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
   const ver=html.match(/const APP_VER="(\d+)"/)[1],name='dich-truyen-v'+ver;
   const origin='https://example.test',events={},stores=new Map();
-  for(const key of ['dich-truyen-old','fonts-v1','covers-v1'])stores.set(key,new Map());
+  for(const key of ['dich-truyen-v40','fonts-v1','covers-v1'])stores.set(key,new Map());
   const caches={
     async open(key){
       if(!stores.has(key))stores.set(key,new Map());
-      return {add:async path=>stores.get(key).set(path,{ok:true,path})};
+      const add=async path=>stores.get(key).set(path,{ok:true,path});
+      return {add,addAll:requests=>Promise.all(requests.map(req=>add(req.path)))};
     },
     async keys(){return [...stores.keys()]},
     async delete(key){return stores.delete(key)},
     async match(req){return stores.get(name)?.get(new URL(req.url).pathname.slice(1))}
   };
-  const self={location:{origin},clients:{claim(){}},skipWaiting(){},addEventListener:(name,fn)=>events[name]=fn};
-  vm.runInNewContext(worker,{self,caches,URL,setTimeout(){},fetch:async()=>{throw new Error('offline')}});
+  const self={location:{origin,href:origin+"/sw.js"},clients:{claim(){}},skipWaiting(){},addEventListener:(name,fn)=>events[name]=fn};
+  vm.runInNewContext(worker,{self,caches,URL,Request:class{constructor(path){this.path=path}},setTimeout(){},fetch:async()=>{throw new Error('offline')}});
   for(const key of ['install','activate']){
     let pending;
     events[key]({waitUntil:p=>pending=p});
     await pending;
   }
-  assert.ok(!stores.has('dich-truyen-old')&&stores.has('fonts-v1')&&stores.has('covers-v1'));
+  assert.ok(!stores.has('dich-truyen-v40')&&stores.has('fonts-v1')&&stores.has('covers-v1'));
   for(const path of ['dich-truyen.html','book-input.js','book-profile.js','book-profile-ui.js','translation-memory.js','api-ops.js','api-ops-ui.js','epub-check.js','epub-publish.js','review-engine.js','review-panel.js','hanviet/hanviet.js','hanviet/chars.json','hanviet/words.json']){
     let response;
     events.fetch({request:{method:'GET',url:origin+'/'+path},respondWith:p=>response=p});

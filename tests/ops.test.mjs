@@ -1,3 +1,4 @@
+import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +6,7 @@ import vm from 'node:vm';
 import '../api-ops.js';
 const A=globalThis.ApiOps;
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
-const html=read('dich-truyen.html'),section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const html=appSource(),section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const line=a=>html.split('\n').find(x=>x.startsWith(a));
 const settings=opt=>A.settings({enabled:true,output:128,...opt});
 const req=(extra={})=>({day:'today',sys:'S',user:'U',meta:{},model:'m',...extra});
