@@ -2,7 +2,7 @@
 globalThis.ReviewEngine=(()=>{
   "use strict";
   const kinds={technical:"Kỹ thuật",style:"Diễn đạt",meaning:"Nghĩa",missing:"Thiếu ý",address:"Xưng hô",unclear:"Chưa rõ"};
-  const stages={technical:"Kỹ thuật",compare:"Đối chiếu",literary:"Văn học",user:"Người dùng",undo:"Hoàn tác"};
+  const stages={audit:"Kiểm định",technical:"Kỹ thuật",compare:"Đối chiếu",literary:"Văn học",user:"Người dùng",undo:"Hoàn tác"};
   const valid=(ok,msg="Phản hồi AI không đúng cấu trúc")=>{if(!ok)throw Error(msg)};
   const content=s=>typeof s==="string"&&!!s.trim()&&s!=="(trống)";
   const clean=s=>content(s)&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/u.test(s);
@@ -29,6 +29,7 @@ globalThis.ReviewEngine=(()=>{
     const rev=++q.rev;
     const inverse={at:p.at,before:p.after,after:p.before};
     q.log.push({...p,stage,rev,undoOf,inverse,time:Date.now()});
+    if(q.audit){q.audit.stale=true;q.done=q.done.filter(stage=>stage!=="audit")}
     q.head=next;
     const delta=p.after.length-p.before.length;
     q.pending=q.pending.filter(x=>{
@@ -129,7 +130,10 @@ globalThis.ReviewEngine=(()=>{
     const prompt=base+(stage==="judge"?"Adjudicate independently. ":"Check each change independently. ")+
       'Use the original as sole evidence of meaning. Verify names, numbers, negation, speaker identity, address, completeness, tone and fluency. Reject uncertainty. Return {"revision":integer,"checks":[{"id":0,"decision":"yes|no|unsure","evidence":"exact source substring","reason":"Vietnamese justification"}]}. One check per id.';
     const raw=await ctx.ask(stage,prompt,JSON.stringify({revision:q.rev,source:q.source,translation:q.head,rules:ctx.rules,
-      proposals:items.map(({at,before,after},id)=>({id,at,before,after}))}));
+      proposals:items.map(({at,before,after},id)=>({id,at,before,after}))}),out=>!!checks(q,items,out));
+    return checks(q,items,raw);
+  }
+  function checks(q,items,raw){
     const d=parse(raw);
     valid(d?.revision===q.rev&&Array.isArray(d.checks)&&d.checks.length===items.length,"Xác minh thiếu hoặc sai phiên bản");
     return items.map((_,i)=>{
@@ -143,7 +147,7 @@ globalThis.ReviewEngine=(()=>{
     q.pending.push({...p,id:++q.serial,rev:q.rev});
   }
   async function review(q,ctx,stage){
-    const entries=decode(q,await ctx.ask(stage,...request(q,ctx,stage)));
+    const entries=decode(q,await ctx.ask(stage,...request(q,ctx,stage),out=>!!decode(q,out)));
     const verifyList=[];
     for(const p of entries){
       p.stage=stage;p.block=guard(q,p,ctx);
@@ -168,25 +172,45 @@ globalThis.ReviewEngine=(()=>{
     }
     for(const p of q.pending)p.rev=q.rev;
   }
+  async function audit(q,ctx){
+    const sys=base+'Audit the final Vietnamese text against the original and locked rules. Only report critical unresolved errors of meaning, omission, fact, name, negation, speaker or address. Do not edit. Return {"revision":integer,"issues":[{"line":1,"quote":"exact substring from that translated line","reason":"Vietnamese explanation"}]}. Lines start at 1. Use [] when clear.';
+    const lines=q.head.split("\n");
+    function read(raw){
+      const d=parse(raw);
+      valid(d?.revision===q.rev&&Array.isArray(d.issues)&&d.issues.length<=40);
+      return d.issues.map(({line,quote,reason})=>{
+        valid(Number.isSafeInteger(line)&&clean(quote)&&lines[line-1]?.includes(quote)&&clean(reason)&&reason.length<=500);
+        return {line,quote,reason};
+      });
+    }
+    const raw=await ctx.ask("audit",sys,JSON.stringify({revision:q.rev,source:q.source,translation:lines,rules:ctx.rules}),out=>!!read(out));
+    q.audit={rev:q.rev,issues:read(raw),time:Date.now()};
+  }
   async function process(c,ctx){
     const q=begin(c);
     if(ctx.force||q.job!==ctx.job){
-      q.job=ctx.job;q.done=[];
+      q.job=ctx.job;q.done=[];delete q.audit;
       if(ctx.force)q.pending=[];
     }
     const todo=ctx.ai?["technical","compare","literary"]:["technical"];
+    if(ctx.publish)todo.push("audit");
     if(todo.every(stage=>q.done.includes(stage)))return null;
     delete q.error;
     for(const stage of todo){
       if(q.done.includes(stage))continue;
       try{
         if(stage==="technical")technical(q);
+        else if(stage==="audit")await audit(q,ctx);
         else {
           if(ctx.scan)ctx.warnings=ctx.scan(q.head);
           await review(q,ctx,stage);
         }
         mark(q,stage);q.done.push(stage);
       }catch(e){
+        if(e.budget){
+          q.error=stage;q.alerts=ctx.scan?ctx.scan(q.head):[];
+          e.progress=q;throw e;
+        }
         if(e.name==="AbortError"||e.quota||e.cap)throw e;
         q.error=stage;break;
       }

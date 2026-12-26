@@ -205,6 +205,7 @@ main>*{min-width:0}
 <p class="hint">Chỉ áp dụng khi bật v37. Chọn cửa sổ nhỏ nhất trong các model chính và dự phòng, tính cả đầu ra. Giới hạn là ước tính. Chế độ này ưu tiên ranh giới cảnh và không gọi AI để bù tóm tắt.</p>
 <p class="hint" id="use"></p>
 </details>
+<details id="opsPanel" data-noctl><summary>Chi phí và ngân sách API</summary></details>
 <details><summary>Thư viện văn phong</summary>
 <label for="stFind">Văn phong đã lưu</label><input id="stFind" type="search" placeholder="Tìm theo tên hoặc nội dung prompt…" autocomplete="off" data-ctl="off">
 <div id="stList" class="stl" role="listbox" aria-label="Danh sách văn phong"></div>
@@ -252,6 +253,8 @@ main>*{min-width:0}
 <script src="book-profile.js"></script>
 <script src="book-profile-ui.js"></script>
 <script src="translation-memory.js"></script>
+<script src="api-ops.js"></script>
+<script src="api-ops-ui.js"></script>
 <script src="review-engine.js"></script>
 <script src="review-panel.js"></script>
 <script>
@@ -991,7 +994,7 @@ async function callAI(sys,user,sig,k,mdl,meta={}){
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:user}]}],safetySettings:SAFETY,generationConfig:gc})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){const e=fail(r,j);if(r.status===400&&gc.thinkingConfig&&/thinking/i.test(e.message)){noThink[m]=true;e.retryNow=true}throw e}
-    const um=j.usageMetadata;if(um)meta.u={i:um.promptTokenCount||0,o:(um.candidatesTokenCount||0)+(um.thoughtsTokenCount||0),c:um.cachedContentTokenCount||0};
+    const um=j.usageMetadata;if(um)meta.u={incomplete:um.candidatesTokenCount==null,i:um.promptTokenCount||0,o:(um.candidatesTokenCount||0)+(um.thoughtsTokenCount||0),c:um.cachedContentTokenCount||0};
     const pf=j.promptFeedback||{};if(pf.blockReason)throw blockErr(pf.blockReason);
     const cd=(j.candidates||[])[0]||{},fr=cd.finishReason||"";
     if(BLOCK_FR.test(fr))throw blockErr(fr);
@@ -1001,8 +1004,8 @@ async function callAI(sys,user,sig,k,mdl,meta={}){
     return p.filter(x=>!x.thought).map(x=>x.text||"").join("");
   }
   const base=(cfg.base.trim()||PRESET[cfg.prov][0]).replace(/\/+$/,"");if(!base)throw new Error("Chưa nhập Base URL.");
-  const r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:cfg.prov==="openrouter"?ms[0]:m,...(cfg.prov==="openrouter"&&ms.length>1?{models:ms}:{}),temperature:meta.temp??.4,messages:[{role:"system",content:sys},{role:"user",content:user}]})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);if(!j.choices||!j.choices[0])throw new Error((j.error&&j.error.message)||"Nhà cung cấp không trả về nội dung.");if(j.choices[0].finish_reason==="content_filter")throw blockErr("content_filter");lastTrunc=meta.trunc=j.choices[0].finish_reason==="length";const uo=j.usage;if(uo)meta.u={i:uo.prompt_tokens||0,o:uo.completion_tokens||0,c:(uo.prompt_tokens_details&&uo.prompt_tokens_details.cached_tokens)||uo.prompt_cache_hit_tokens||0};const mm=j.choices[0].message||{};let ct=mm.content;if(Array.isArray(ct))ct=ct.map(x=>(x&&x.text)||"").join("");return typeof ct==="string"?ct:"";
+  const r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:cfg.prov==="openrouter"?ms[0]:m,...(cfg.prov==="openrouter"&&ms.length>1?{models:ms}:{}),temperature:meta.temp??.4,...(meta.limited?{max_tokens:meta.maxOut}:{}),messages:[{role:"system",content:sys},{role:"user",content:user}]})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);if(!j.choices||!j.choices[0])throw new Error((j.error&&j.error.message)||"Nhà cung cấp không trả về nội dung.");if(j.choices[0].finish_reason==="content_filter")throw blockErr("content_filter");lastTrunc=meta.trunc=j.choices[0].finish_reason==="length";const uo=j.usage;if(uo)meta.u={incomplete:uo.completion_tokens==null,i:uo.prompt_tokens||0,o:uo.completion_tokens||0,c:(uo.prompt_tokens_details&&uo.prompt_tokens_details.cached_tokens)||uo.prompt_cache_hit_tokens||0};const mm=j.choices[0].message||{};let ct=mm.content;if(Array.isArray(ct))ct=ct.map(x=>(x&&x.text)||"").join("");return typeof ct==="string"?ct:"";
 }
 /* allKeys: mọi key đã lưu; keys: chỉ key đang bật (key tạm tắt nằm trong cfg.off, giữ nguyên tên và thống kê) */
 const allKeys=()=>[...new Set(cfg.key.split(/[;\n]+/).map(x=>x.trim()).filter(Boolean))];
@@ -1090,7 +1093,9 @@ async function probe(k,m){
   if(cfg.prov==="gemini")r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m.split(",")[0].trim())}`,{signal:sig,headers:{"x-goog-api-key":k}});
   else{
     const base=(cfg.base.trim()||PRESET[cfg.prov][0]).replace(/\/+$/,"");if(!base)throw new Error("Chưa nhập Base URL.");
-    r=await fetch(base+"/chat/completions",{method:"POST",signal:sig,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:m.split(",")[0].trim(),messages:[{role:"user",content:"OK"}]})});
+    const name=m.split(",")[0].trim();
+    const send=signal=>fetch(base+"/chat/completions",{method:"POST",signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+k},body:JSON.stringify({model:name,...(cfg.ops?.enabled?{max_tokens:8}:{}),messages:[{role:"user",content:"OK"}]})});
+    r=cfg.ops?.enabled?await requireOps().probe(name,sig,send):await send(sig);
   }
   const j=await r.json().catch(()=>({}));if(!r.ok)throw fail(r,j);
 }
@@ -1105,6 +1110,7 @@ async function checkKeys(){
     const k=ks[i];$("keyMsg").textContent=`Đang kiểm tra key ${i+1}/${ks.length}…`;
     try{await probe(k,m);ok++;delete cool[k];setStat(k,"ok",m);noteKey(k,"ok",0)}
     catch(e){
+      if(e.budget){checking=false;renderKeys();$("keyMsg").textContent=e.message;return}
       const kind=noteErr(k,e,m);
       if(kind==="day"){const u=kstat[k].until;cool[k]=u;noteKey(k,"quota",u-Date.now())}
       else if(kind==="rate"){cool[kId(k,m)]=kstat[k].until;noteKey(k,"rate",65000)}
@@ -1130,12 +1136,14 @@ function pickKey(m,avoid){
 }
 /* ---------- Nhật ký dịch: ghi lại từng lượt gọi, key đang dùng, lỗi, thử lại ---------- */
 const LOG=[],LS={calls:0,ok:0,err:0,retry:0};
-const keyTag=k=>{const ks=keys(),i=ks.indexOf(k);return "key "+(i+1)+"/"+ks.length+" ("+(keyName(k)?keyName(k)+" ":"")+"…"+String(k).slice(-4)+")"};
+const keyTag=k=>"key "+(keys().indexOf(k)+1)+"/"+keys().length;
 const fmtS=s=>s>=7200?Math.round(s/3600)+" giờ":s>=120?Math.round(s/60)+" phút":s+" giây";
-function keysLine(){const now=Date.now();const m=cfg.model.trim();return keys().map((k,i)=>"#"+(i+1)+" "+(keyName(k)?keyName(k)+" ":"")+"…"+k.slice(-4)+" ("+kUsed(k,m)+(cfg.rpd>0?"/"+cfg.rpd:"")+" lượt hôm nay"+(rpmLim(k,m)?", "+rpmLim(k,m)+" lượt/phút":"")+") "+(lockedTo(k,m)>now?"🔒 khoá "+fmtS(Math.ceil((lockedTo(k,m)-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
+function keysLine(){const now=Date.now();const m=cfg.model.trim();return keys().map((k,i)=>"#"+(i+1)+" ("+kUsed(k,m)+(cfg.rpd>0?"/"+cfg.rpd:"")+" lượt hôm nay"+(rpmLim(k,m)?", "+rpmLim(k,m)+" lượt/phút":"")+") "+(lockedTo(k,m)>now?"🔒 khoá "+fmtS(Math.ceil((lockedTo(k,m)-now)/1000)):"✓ sẵn sàng")).join("  ·  ")||"Chưa có API key"}
 function logRow(r){const d=document.createElement("div");d.className="lr "+r.kind;const t=document.createElement("span");t.className="lt";t.textContent=r.t;d.append(t,r.msg);return d}
 function logUpd(){const s=$("logStat");if(s)s.textContent=`Gọi ${LS.calls} · thành công ${LS.ok} · lỗi ${LS.err} · thử lại ${LS.retry}${TK.i+TK.o?` · token vào ${TK.i} (cache ${TK.c}) · ra ${TK.o}`:""}`;const k=$("logKeys");if(k)k.textContent=keysLine()}
 function logw(kind,msg){ // kind: i = thông tin, ok = thành công, wr = cảnh báo/thử lại, er = lỗi
+  if(typeof allKeys==="function")for(const k of allKeys())if(k)msg=String(msg).replaceAll(k,"[đã ẩn]");
+  msg=String(msg).replace(/(?:Bearer\s+|[?&]key=|sk-|AIza)[^\s"'&]+/gi,"[đã ẩn]");
   const r={t:new Date().toLocaleTimeString("vi-VN",{hour12:false}),kind,msg};LOG.push(r);if(LOG.length>400)LOG.shift();
   const b=$("logBox");if(b){const stick=b.scrollHeight-b.scrollTop-b.clientHeight<48;b.append(logRow(r));while(b.childNodes.length>400)b.firstChild.remove();if(stick)b.scrollTop=b.scrollHeight}
   logUpd();
@@ -1209,17 +1217,26 @@ function ovFail(e,a,force){
   return w;
 }
 function ovOk(){OV.n=0;if(OV.thr&&++OV.okc>=3){OV.okc=0;OV.thr++;if(OV.thr>=(Math.round(cfg.threads)||1))OV.thr=0}}
+function requireOps(){
+  if(!globalThis.ApiOpsUI)throw Object.assign(Error("Chưa tải được kiểm soát ngân sách. Hãy tải lại trang."),{budget:true});
+  return ApiOpsUI;
+}
 async function ask(sys,user,sg,mdl,opt={}){
+  if(!cfg.ops?.enabled)return askLoop(sys,user,sg,mdl,opt);
+  return requireOps().dispatch(sys,user,sg||abort.signal,mdl,opt,policy=>askLoop(sys,user,sg,mdl,opt,policy));
+}
+async function askLoop(sys,user,sg,mdl,opt,policy){
   const meta=opt.meta||{};
-  const sig=sg||abort.signal,ks=keys(),tmo=cfg.tmo===0?0:(+cfg.tmo||100)*1000;let tries=0,n429=0,ovT=0,ovC=0,keep=null;
+  const sig=sg||abort.signal,ks=keys(),tmo=policy?policy.p.timeout*1000:cfg.tmo===0?0:(+cfg.tmo||100)*1000;let tries=0,n429=0,ovT=0,ovC=0,keep=null;
   while(tries++<ks.length*3+4){
     if(sig.aborted)throw new DOMException("x","AbortError");
-    if(opt.review&&!capLeft())throw {cap:true};
+    if(policy&&policy.attempts>=policy.p.attempts)throw ApiOps.stop("Đã hết số lần gửi cho yêu cầu này.");
+    if(!policy&&opt.review&&!capLeft())throw {cap:true};
     const w0=OV.until-Date.now();
     if(w0>500){if(OV.lg!==OV.until){OV.lg=OV.until;logw("wr","Máy chủ quá tải → mọi luồng nghỉ chung "+fmtS(Math.ceil(w0/1000))+" rồi thử lại…")}await sleep(w0,sig)}
     let mine=false;
     if(OV.pm){if(OV.pb){tries--;await sleep(1000,sig);continue}OV.pb=1;mine=true}
-    const m=pickModel(mdl);
+    const m=policy?policy.picked():pickModel(mdl);
     const k=(keep&&!isBusy(keep,m)&&lockedTo(keep,m)<=Date.now())?keep:pickKey(m,opt.avoid);
     if(!k){
       if(mine)OV.pb=0;
@@ -1234,19 +1251,23 @@ async function ask(sys,user,sg,mdl,opt={}){
       await sleep(Math.max(1000,w),sig);continue;
     }
     LS.calls++;if(tries>1)LS.retry++;
-    logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${tries}…`);
+    logw("i",`Đang gọi ${cfg.prov}/${m} bằng ${keyTag(k)} · lượt gọi ${policy?policy.attempts+1:tries}…`);
     let t0=performance.now();busyN[k]=(busyN[k]||0)+1;opt.key=k;
     const tokE=estTok(sys)+estTok(user);let tslot=null;
-    try{tslot=await rpmGate(k,sig,m,tokE);t0=performance.now();meta.u=null;bump();kCount(k,m);
-      const ts=tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig;
-      const out=await callAI(sys,user,ts,k,m,meta);
+    try{tslot=await rpmGate(k,sig,m,tokE);
+      const send=ts=>{
+        t0=performance.now();meta.u=null;bump();kCount(k,m);
+        return callAI(sys,user,ts,k,m,meta);
+      };
+      const out=policy?await policy.send(m,send):await send(tmo&&AbortSignal.timeout&&AbortSignal.any?AbortSignal.any([sig,AbortSignal.timeout(tmo)]):sig);
       if(mine){OV.pm=0;OV.pn=0;OV.thr=1;OV.okc=0;logw("ok","Thăm dò thành công → dịch tiếp, tăng dần số luồng.")}if(meta.u){TK.i+=meta.u.i;TK.o+=meta.u.o;TK.c+=meta.u.c;if(tslot&&meta.u.i)tslot[1]=meta.u.i}{const d=performance.now()-t0;lat[m]=lat[m]?lat[m]*.8+d*.2:d}noteKey(k,"ok",0);setStat(k,"ok",m);LS.ok++;ovOk();rateOk(k,m);
       logw("ok",`Thành công · ${keyTag(k)} · ${((performance.now()-t0)/1000).toFixed(1)} giây · ${out.length} ký tự${meta.trunc?" · bị cắt do hết độ dài (sẽ chia nhỏ đoạn)":""}`);return out}
     catch(e){
+      if(e.budget)throw e;
       if(sig.aborted||e.name==="AbortError"){if(Date.now()-OV.sl>2000){OV.sl=Date.now();logw("wr","Đã dừng theo yêu cầu.")}throw e}
       LS.err++;const to=e.name==="TimeoutError";
       if(e.retryNow){logw("wr",`Model ${m} không nhận tham số thinking → gọi lại không kèm thinking.`);keep=k;tries--;continue}
-      logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:e.blocked?"bộ lọc nội dung":e.empty?"phản hồi rỗng":(to?"quá thời gian chờ "+Math.round(tmo/1000)+" giây":"lỗi mạng hoặc phản hồi")}: ${String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
+      logw("er",`Thất bại · ${keyTag(k)} · ${e.status?"HTTP "+e.status:e.blocked?"bộ lọc nội dung":e.empty?"phản hồi rỗng":(to?"quá thời gian chờ "+Math.round(tmo/1000)+" giây":"lỗi mạng hoặc phản hồi")}: ${policy?"Đã ẩn chi tiết phản hồi.":String(e.message||e).replace(/\s+/g," ").slice(0,220)}`);
       // Bị bộ lọc chặn hoặc trả về rỗng: lỗi của riêng đoạn này, để translateChunk xử lý, không dừng cả lượt dịch
       if(e.blocked||e.empty){logw("wr",e.blocked?`Bộ lọc chặn đoạn này (${e.blocked}).`:"Model trả về rỗng.");throw e}
       // Lỗi tạm thời theo máy chủ/model (5xx, hết giờ, mất mạng): đổi key không giúp, nên giữ key, chờ tăng dần và nghỉ chung
@@ -1311,9 +1332,19 @@ async function translateOnce(c,srcOv,depth,strict,mdl,context=chunks,memory=null
   }
   const {sys,user}=memory?memory.build(c,src,strict,GLM):legacyPrompt(c,src,strict,context);
   const meta={temp:strict?.5:.4,maxOut:outCap(src)};
-  const raw=await ask(sys,user,null,mdl||null,{meta});
+  const hard=!!strict||src.length>3500||/[“”「」]|^\s*[—–-]|\d+[.,]\d+|[$€£]/m.test(src);
+  const raw=await ask(sys,user,null,mdl||null,{meta,task:"translate",hard,explicit:!!mdl,
+    context:[book.translationEpoch,c.idx,c.tr||"",GLM,depth],force:!!mdl||!!strict||context!==chunks,
+    accept:out=>{
+      const t=autoFix(fixNl(out.split(/===(?:TERMS|SUM)===/)[0])).trim();
+      if(out.includes("===TERMS===")){
+        const terms=out.split("===TERMS===")[1].split("===SUM===")[0].trim();
+        if(!Array.isArray(JSON.parse(terms)))return false;
+      }
+      return !checkTr(src,t)&&(!HAN.test(t)||tlCjk());
+    }});
   if(meta.trunc&&depth<2&&src.length>800){const r=await splitTranslate(c,src,depth,context,memory);if(r)return r}
-  if(memory&&meta.trunc){
+  if((memory||cfg.ops?.enabled)&&meta.trunc){
     const e=new Error("Model trả về bản dịch bị cắt. Hãy giảm độ dài đoạn.");
     e.badOutput=true;throw e;
   }
@@ -1426,7 +1457,7 @@ async function fixLeftHan(src,tr,tag,c,memory=null){
       const res=await ask(sys,base+"Lines to fix:\n"+bad.map((i,k)=>`[${k+1}] ${L[i]}`).join("\n"),null,null,{meta:{temp:.3,maxOut:Math.min(8192,estTok(txt)*3+512)}});
       let ok=0;for(const m of String(res).matchAll(/^\s*\[(\d+)\]\s*(.+)$/gm)){const k=+m[1]-1;if(bad[k]!=null&&!HAN.test(m[2])&&m[2].trim().length>=L[bad[k]].length*.4){L[bad[k]]=m[2].replace(/\\n/g," ").trim();ok++}}
       logw(ok?"ok":"wr",`${tag}: còn ${n0} chữ Hán sót → đã sửa ${ok}/${bad.length} dòng bằng một lượt gọi nhỏ.`);
-    }catch(e){if(e.name==="AbortError"||e.quota)throw e;logw("wr",`${tag}: chưa sửa được chữ Hán sót (${String(e.message||e).slice(0,80)}).`)}
+    }catch(e){if(e.name==="AbortError"||e.quota||e.budget)throw e;logw("wr",`${tag}: chưa sửa được chữ Hán sót (${String(e.message||e).slice(0,80)}).`)}
   }
   tr=L.join("\n");
   /* Chỉ phiên âm tại máy những cụm giống tên người (2-4 chữ, bắt đầu bằng họ); phần còn lại để nguyên cho Biên tập, tránh giọng convert */
@@ -1659,7 +1690,7 @@ async function arbitrate(){
     logw("i",`Phân xử ${i+1}-${i+part.length}/${open.length} mục chưa thống nhất…`);
     const sys=`Several independent readers of a novel disagreed while preparing translation tables (target: ${book.tl}). For each numbered item choose the best value for consistency, using vote counts and the first chapter where each value was seen. If a form of address really changes as the story progresses, you may combine them, for example "cô (đầu truyện), em (từ chương 12)". Output ONE JSON object only: {"1":"chosen value", ...}.`;
     const list=part.map((o,k)=>`${k+1}. ${o.it.s||"A="+o.it.a+", B="+o.it.b} [${what[o.f]}]: ${ranked(o.it.v[o.f]).map(([v,x])=>`"${v}" (${x.n} votes, ch.${x.ch})`).join("; ")}`).join("\n");
-    const j=parseObj(await ask(sys,list),"{","}")||{};
+    const j=parseObj(await ask(sys,list,null,null,{task:"judge"}),"{","}")||{};
     part.forEach((o,k)=>{const r=ranked(o.it.v[o.f]),pick=cell(j[k+1])||r[0][0];o.it.d[o.f]=pick;A.conf.push(`${o.it.s||o.it.a+" – "+o.it.b}: chọn «${pick}» trong «${r.map(x=>x[0]).join("», «")}»`)});
   }
 }
@@ -1736,7 +1767,7 @@ async function translateAll(){
   cacheRatio(ratios,completed);
   const text=bookText(),failed=[];
   const memory=cfg.memory?startMemory(chunks):null;
-  if(!memory)await backfillSum().catch(()=>{});
+  if(!memory)await backfillSum().catch(e=>{if(e?.budget)throw e});
   // Các chương dịch song song. Chỉ tuần tự hóa bước lưu để không mất lượt tăng tiến độ.
   let saves=Promise.resolve();
   async function saveResult(c,r){
@@ -1775,7 +1806,7 @@ async function translateAll(){
   await pool([...byCh.values()],async(list,stopped)=>{
     for(let i=0;i<list.length;i++){
       const c=list[i];if(stopped()||failed.length>=8)return;
-      if(!capLeft())throw{cap:true};
+      if(!cfg.ops?.enabled&&!capLeft())throw{cap:true};
       inflight++;
       try{
         say(`Đang dịch chương ${c.ch+1}, đoạn ${c.idx+1}/${chunks.length}…`);
@@ -2082,7 +2113,7 @@ async function compareTrial(cs){
     const memory=cfg.memory?startMemory(chunks):null;
     for(const [m,g,lb] of V){
       GLM=g;say(`Đang dịch thử: ${m} · ${lb}…`);let t="",ok=false;
-      try{const r=await translateOnce(c,null,0,false,m,chunks,memory);t=autoFix(r.tr);ok=!!t}catch(e){if(e.name==="AbortError")throw e;t="Lỗi: "+(e.message||e)}
+      try{const r=await translateOnce(c,null,0,false,m,chunks,memory);t=autoFix(r.tr);ok=!!t}catch(e){if(e.name==="AbortError"||e.budget)throw e;t="Lỗi: "+(e.message||e)}
       box.append(el("h3",{textContent:`${m} · ${lb}`}),el("textarea",{value:t,readOnly:true,style:"min-height:220px"}));
       if(ok&&globalThis.BookProfileUI)box.append(el("button",{textContent:"Chọn làm mẫu văn",on:{click:()=>{
         if(book!==owner||running)return;
@@ -2269,7 +2300,7 @@ async function run(){
     if(cfg.prescan&&cfg.auto&&active().some(c=>!isTr(c)))await preScan();
     await translateAll();
     if(active().every(isTr)){
-      say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){}
+      say("Đã dịch xong nội dung. Đang dịch tên chương…");try{await translateTitles(true)}catch(e){if(e.budget)throw e}
       say("Hoàn tất toàn bộ truyện.");logw("ok","Hoàn tất toàn bộ truyện.");
       if(book.reviewPrefs?.autoRun&&!abort.signal.aborted){
         if(!globalThis.ReviewPanel||!globalThis.ReviewEngine)throw Error("Đã dịch xong nhưng chưa tải được đối chiếu tự động.");
@@ -2370,7 +2401,7 @@ async function restartBook(){
     if(running){alert("Chưa dừng được lượt dịch hiện tại, hãy thử lại.");return}
   }
   if(!book||book.id!==b.id)return;
-  try{await editChunks(chunks,c=>{c.tr="";delete c.titleTr},{pending:b.pending||[]})}
+  try{await editChunks(chunks,c=>{c.tr="";delete c.titleTr},{pending:b.pending||[],translationEpoch:(b.translationEpoch||0)+1})}
   catch(e){say("Không đặt lại được bản dịch: "+e.message,1);return}
   curCh=0;
   renderAll();run();
@@ -2722,8 +2753,14 @@ async function mdFetchList(k){
 /* Gọi thử 1 lượt rất ngắn. Trả về {keep, ok, note} */
 async function mdTry(k,id){
   const sig=AbortSignal.timeout?AbortSignal.timeout(40000):undefined;
-  let r,j;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents:[{role:"user",parts:[{text:"Hi"}]}],generationConfig:{maxOutputTokens:8}})});j=await r.json().catch(()=>({}))}
-  catch(e){return {keep:true,ok:null,note:"không phản hồi"}}
+  const send=signal=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(id)}:generateContent`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents:[{role:"user",parts:[{text:"Hi"}]}],generationConfig:{maxOutputTokens:8}})});
+  let r,j;
+  try{r=cfg.ops?.enabled?await requireOps().probe(id,sig,send):await send(sig);j=await r.json().catch(()=>({}))}
+  catch(e){
+    if(e.budget)throw e;
+    if(!e.status)return {keep:true,ok:null,note:"không phản hồi"};
+    r={status:e.status};j={error:{message:e.message}};
+  }
   if(r.ok)return {keep:true,ok:true,note:"dùng được"};
   const msg=String(j&&j.error&&j.error.message||"");
   if(r.status===429){if(/limit:\s*0\b/.test(msg))return {keep:false};return {keep:true,ok:null,note:/quota|PerDay|per day/i.test(msg)&&/limit:\s*\d/.test(msg)?"key thử đã hết lượt":"đang quá tải"}}
@@ -2745,7 +2782,9 @@ async function mdRefresh(check){
     if(check&&cfg.prov==="gemini"){
       const now=Date.now(),m0=cfg.model.trim(),pool=ks.filter(k=>!(lockedTo(k,m0)>now));const use=pool.length?pool:ks;let i=0,done=0;const res=[];
       const work=async()=>{while(i<list.length){const n=i++,x=list[n];const t=await mdTry(use[n%use.length],x.id);done++;$("mdList").textContent=`Đang gọi thử ${done}/${list.length} model…`;if(t.keep)res[n]={id:x.id,ok:t.ok,note:t.note};else drop++}};
-      await Promise.all([work(),work(),work()]);list=res.filter(Boolean);
+      const outcomes=await Promise.allSettled([work(),work(),work()]);
+      const failed=outcomes.find(x=>x.status==="rejected");if(failed)throw failed.reason;
+      list=res.filter(Boolean);
     }
     list.sort(mdSort);
     localStorage.setItem(MD_KEY(),JSON.stringify({at:Date.now(),checked:!!(check&&cfg.prov==="gemini"),drop,list}));
@@ -3987,10 +4026,12 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   if(!styles.length&&!localStorage.getItem("dichtruyen:stSeeded")){localStorage.setItem("dichtruyen:stSeeded","1");for(const [n,p] of SEED){const s={id:"s"+Math.random().toString(36).slice(2,9),name:n,prompt:p};await put("styles",s);styles.push(s)}}
   books.forEach(b=>b.pending=b.pending||[]);
   cfgToUI();renderStyles();renderAll();renderEdLib();renderEd();updateBanner();
+  if(globalThis.ApiOpsUI)ApiOpsUI.mount();
+  else $("opsPanel").append("Chưa tải được kiểm soát chi phí. Hãy tải lại trang.");
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="38",APP_DATE="26/12/2026";
+const APP_VER="39",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}

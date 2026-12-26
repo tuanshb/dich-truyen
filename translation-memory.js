@@ -6,7 +6,7 @@ globalThis.TranslationMemory=(()=>{
     // Dùng cửa sổ nhỏ nhất của các model có thể được chọn, kể cả dự phòng.
     const window=clamp(cfg.windowTokens,8192,2000000,16384);
     const budget=clamp(cfg.contextTokens,128,Math.min(8192,window-5200),800);
-    const lite=/lite/i.test([cfg.model,cfg.model2].join(","));
+    const lite=/lite/i.test([cfg.model,cfg.model2,...(cfg.ops?.enabled?[cfg.ops.easy,cfg.ops.hard]:[])].join(","));
     const max=clamp(cfg.max,500,lite?3000:12000,3000);
     // outCap dự trữ 3072 + tối đa 2,5 lần nguồn. Chừa chỗ cho chỉ dẫn và khung API.
     const source=Math.floor((window-3072-1100-budget)/3.5);

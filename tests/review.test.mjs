@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import '../review-engine.js';
 import '../book-profile.js';
+import '../api-ops.js';
 const R=globalThis.ReviewEngine;
 const row=(tr='Cô bước chậm.',src='She walked slowly.',idx=0)=>({id:'b:'+idx,bookId:'b',idx,ch:idx,tr,src,title:'Chương '+(idx+1)});
 const change=(before='bước',after='đi',kind='style',line=1)=>({line,before,after,kind,reason:'Sát nghĩa hơn'});
@@ -149,7 +150,7 @@ function setup(rows=[row('Cô  bước chậm.')]){
       });
       return t;
     }};
-  const app=vm.createContext({book,db,books:[book],chunks:rows,active:()=>rows,ReviewEngine:R,BookProfile,
+  const app=vm.createContext({book,db,books:[book],chunks:rows,active:()=>rows,ReviewEngine:R,BookProfile,ApiOps,
     cfg:{model:'first',delay:0},fbList:()=>['second'],rhoC:{b:'b'},abort:new AbortController(),keys:()=>['dummy'],
     tlCjk:()=>false,capLeft:()=>true,say(){},running:false,navigator:{},AbortController,DOMException,
     el:(tag,props,...children)=>({tag,...props,children,append(...a){children.push(...a)}})});
@@ -297,4 +298,53 @@ test('Không tự sửa khi phát sinh cảnh báo sau thay đổi',async()=>{
   const ctx=config([change()]);ctx.scan=t=>t.includes(' đi ')?['Cảnh báo mới']:[];
   const q=await R.process(row(),ctx);
   assert.equal(q.head,row().tr);assert.match(q.pending[0].block,/cảnh báo/);
+});
+test('Bốn gói dùng chung mức duyệt, chỉ Xuất bản kiểm định và liệt kê ngoại lệ',async()=>{
+  for(const [plan,total] of [['economy',0],['standard',0],['quality',2],['publish',3]]){
+    const a=setup([row()]);a.cfg.ops={enabled:true,plan};
+    const calls=[];
+    a.ask=async(sys,user,sg,m,opt)=>{
+      calls.push(opt.task);
+      const d=JSON.parse(user);
+      if(opt.task==='audit')return JSON.stringify({revision:d.revision,issues:[{line:1,quote:'chậm',reason:'Xem lại sắc thái'}]});
+      return JSON.stringify({revision:d.revision,patches:[]});
+    };
+    const prefs={...options,mode:'careful'};
+    assert.equal(a.ReviewPanel.planOptions(prefs).mode,'careful');
+    await a.run(prefs);assert.equal(calls.length,total);
+    await a.run(prefs);assert.equal(calls.length,total);
+    if(plan==='publish'){
+      const report=a.ReviewPanel.report(a.chunks);
+      assert.match(report,/1\/1/);assert.match(report,/Xem lại sắc thái/);
+      a.chunks[0].tr='Bản sửa mới';assert.match(a.ReviewPanel.report(a.chunks),/0\/1/);
+    }
+  }
+});
+test('Không vượt trần để phân xử, khi tiếp tục không lặp bước đã lưu',async()=>{
+  const a=setup([row()]),calls=[];
+  a.cfg.ops={enabled:true,plan:'quality'};
+  let allowed=false;
+  a.ask=async(sys,user,sg,m,opt)=>{
+    const {revision}=JSON.parse(user);
+    if(opt.task==='judge'&&!allowed)throw ApiOps.stop('Không đủ ngân sách');
+    calls.push(opt.task);
+    if(opt.task==='judge'||opt.task==='verify')return JSON.stringify({revision,checks:[{id:0,decision:opt.task==='judge'?'yes':'no',reason:'Kiểm tra',evidence:row().src}]});
+    return JSON.stringify({revision,patches:opt.task==='literary'?[change()]:[]});
+  };
+  await assert.rejects(a.run({mode:'max'}),/ngân sách/);
+  assert.equal(a.chunks[0].tr,row().tr);assert.equal(a.chunks[0].review.error,'literary');
+  assert.deepEqual(calls,['compare','literary','verify']);allowed=true;
+  await a.run({mode:'max'});
+  assert.equal(calls.filter(x=>x==='compare').length,1);assert.equal(a.chunks[0].tr,'Cô đi chậm.');
+});
+test('Kiểm định lỗi dữ liệu không công nhận hoàn tất, chỉ thử lại bước cuối',async()=>{
+  const a=setup([row()]);a.cfg.ops={enabled:true,plan:'publish'};
+  let n=0;
+  a.ask=async(sys,user,sg,m,opt)=>{
+    n++;
+    if(opt.task==='audit')return n===3?'{"revision":0,"issues":[{"line":2,"reason":"Sai","quote":"không có"}]}':'{"revision":0,"issues":[]}';
+    return '{"revision":0,"patches":[]}';
+  };
+  await a.run();assert.equal(a.chunks[0].review.error,'audit');assert.match(a.ReviewPanel.report(a.chunks),/0\/1/);
+  await a.run();assert.equal(n,4);assert.match(a.ReviewPanel.report(a.chunks),/1\/1/);
 });

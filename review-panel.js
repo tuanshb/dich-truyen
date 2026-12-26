@@ -70,7 +70,12 @@ globalThis.ReviewPanel=(()=>{
     return saved;
   }
   const facts=t=>JSON.stringify([qaMoney,qaDates,qaMeasures].map(parse=>parse(t).map(x=>x.key)));
-  function context(b,c,opt,memory){
+  function planOptions(opt){
+    if(!cfg.ops?.enabled)return opt;
+    if(!globalThis.ApiOps)throw Error("Chưa tải được kiểm soát chi phí.");
+    return {...opt,scope:ApiOps.scope(cfg.ops.plan),publish:cfg.ops.plan==="publish"};
+  }
+  function context(b,c,opt,memory,force=false){
     const P=globalThis.BookProfile;
     if(b.profile&&!P)throw Error("Chưa tải được quy ước sách.");
     const data=b.profile?P.prepare(b.profile):null,no=data?P.chapter(chunks,c):0;
@@ -103,11 +108,13 @@ globalThis.ReviewPanel=(()=>{
     return {mode:opt.mode,ai,memory,locked,nameForms,protected:protectedWords,ambiguous:rel.ambiguous.length>0,
       job:JSON.stringify([1,opt.mode,opt.scope,ai?model:"",ai?second:"",rules,b.tl,b.sl]),
       facts,rules,warnings:warnings(c.tr),scan:warnings,
-      async ask(stage,sys,user){
-        if(!capLeft())throw {cap:true};
+      publish:!!opt.publish,
+      async ask(stage,sys,user,accept){
+        if(!cfg.ops?.enabled&&!capLeft())throw {cap:true};
         if(abort.signal.aborted)throw new DOMException("Dừng","AbortError");
         const meta={temp:.1,maxOut:4096};
-        const raw=await ask(sys,user,abort.signal,stage==="verify"&&second?second:model,{meta,review:true});
+        const raw=await ask(sys,user,abort.signal,stage==="verify"&&second?second:model,{meta,review:true,task:stage,force,accept,
+          context:[c.idx,b.profileRevision,opt.mode],independent:!!second,hard:stage==="compare"&&(warnings(c.tr).length>0||c.src.length>3500)});
         if(meta.trunc)throw Error("Kết quả bị cắt");
         return raw;
       }
@@ -115,7 +122,9 @@ globalThis.ReviewPanel=(()=>{
   }
   let opened=false,history=false,limit=30,status="",viewBook;
   async function run(b,opt,force=false){
+    opt=planOptions(opt);
     const expected=signature(b),list=active().filter(isTr);
+    const config=cfg.ops?.enabled?await ApiOps.cacheKey([cfg.prov,cfg.base,cfg.ops.easy,cfg.ops.hard,opt.publish,b.profileRevision]).catch(()=>null):null;
     if(!list.length)return "Chưa có đoạn nào đã dịch.";
     if(!Object.hasOwn(scopes,opt.scope)||!Object.hasOwn(modes,opt.mode))throw Error("Cần chọn lại chế độ đối chiếu.");
     const ai=opt.scope!=="offline";
@@ -129,18 +138,22 @@ globalThis.ReviewPanel=(()=>{
       if(abort.signal.aborted)throw new DOMException("Dừng","AbortError");
       if(book!==b||signature(b)!==expected)throw stale();
       if(c.review&&c.review.source!==c.src){failed++;continue}
-      const ctx=context(b,c,opt,memory);
+      const ctx=context(b,c,opt,memory,force);
+      if(cfg.ops?.enabled)ctx.job=JSON.stringify([ctx.job,config||[cfg.prov,cfg.ops.easy,cfg.ops.hard,b.profileRevision],opt.publish]);
       const current=selected(c,c.review);
       if(opt.scope==="suspect"&&!ctx.warnings.length&&!c.review?.error)ctx.ai=false;
-      if(current&&!force&&c.review.job===ctx.job&&!c.review.error){skipped++;continue}
+      if(current&&!force&&c.review.job===ctx.job&&!c.review.error&&(!opt.publish||c.review.audit&&!c.review.audit.stale)){skipped++;continue}
       say(`Đối chiếu đoạn ${c.idx+1} · đã lưu ${saved} · lỗi ${failed}`);
       const startRev=c.review?.rev||0,prior=c.review,src=c.src,tr=c.tr;
-      const q=await R.process(c,{...ctx,force});
+      let q,limitError;
+      try{q=await R.process(c,{...ctx,force})}
+      catch(e){if(!e.budget||!e.progress)throw e;q=e.progress;limitError=e}
       if(c.src!==src||c.tr!==tr||c.review!==prior)throw stale();
       if(!q){skipped++;continue}
       if(!ctx.ai&&!c.review&&!q.log.length&&!q.alerts.length&&!q.error){skipped++;continue}
       if(abort.signal.aborted)throw new DOMException("Dừng","AbortError");
       await store(b,[{c,q}],null,expected);
+      if(limitError)throw limitError;
       edits+=q.log.filter(e=>e.inverse&&e.rev>startRev&&e.stage!=="user"&&!e.undoOf).length;
       if(q.error)failed++;
       saved++;
@@ -161,19 +174,43 @@ globalThis.ReviewPanel=(()=>{
   function select(labels,value){
     return el("select",{disabled:running},...Object.entries(labels).map(([k,v])=>el("option",{value:k,textContent:v,selected:k===value})));
   }
+  const unresolved=q=>q.audit&&!q.audit.checked&&!q.audit.stale?q.audit.issues:[];
+  function report(list){
+    let checked=0,waiting=0;
+    const lines=[];
+    for(const c of list){
+      const q=c.review,where="Đoạn "+(c.idx+1)+" · "+c.title;
+      if(!isTr(c)||!selected(c,q)||!q.audit||q.audit.stale||q.error){
+        lines.push(where+" · chưa kiểm định bản hiện tại");continue;
+      }
+      checked++;
+      const pending=[...q.alerts,...q.pending.map(p=>p.block||p.reason),...unresolved(q).map(x=>"Dòng "+x.line+" · "+x.quote+" · "+x.reason)];
+      waiting+=pending.length;
+      if(pending.length)lines.push(where,...pending.map(x=>"- "+x));
+      if(q.audit.checked)lines.push(where+" · đã duyệt ngoại lệ quan trọng");
+    }
+    return ["Kiểm định nội dung · "+checked+"/"+list.length+" đoạn · "+waiting+" việc tồn",...lines].join("\n");
+  }
   function section(b){
     if(viewBook!==b){viewBook=b;opened=false;history=false;limit=30;status=""}
     const opt=prefs(b),root=el("details",{open:opened,cls:"bp rv"});
     const all=chunks.filter(c=>c.review),current=all.filter(c=>selected(c,c.review));
     const pending=current.flatMap(c=>c.review.pending.map(p=>({c,p})));
-    const alerts=current.filter(c=>c.review.alerts?.length||c.review.error);
+    const alerts=current.filter(c=>c.review.alerts?.length||c.review.error||unresolved(c.review).length||c.review.audit?.stale);
     const outstanding=pending.length+alerts.length+all.length-current.length;
     root.append(text("summary",`Đối chiếu và tự sửa · ${outstanding} việc cần xem`));
     root.ontoggle=()=>{if(root.isConnected)opened=root.open};
     const mode=select(modes,opt.mode),scope=select(scopes,opt.scope);
+    if(cfg.ops?.enabled&&globalThis.ApiOps){
+      scope.value=ApiOps.scope(cfg.ops.plan);scope.disabled=true;
+      root.append(hint("Phạm vi theo cấu hình chi phí · "+ApiOps.plans[cfg.ops.plan]));
+    }
+    if(current.some(c=>c.review.audit)||cfg.ops?.enabled&&cfg.ops.plan==="publish"){
+      root.append(el("button",{textContent:"Tải báo cáo kiểm định",disabled:running,on:{click:()=>save(new Blob([report(active())],{type:"text/plain;charset=utf-8"}),"kiem-dinh.txt")}}));
+    }
     const series=el("input",{placeholder:"Tên bộ truyện (tùy chọn)",value:opt.series,maxLength:100,disabled:running||!!b.ownGl});
     const auto=el("input",{type:"checkbox",checked:opt.autoRun,disabled:running});
-    const read=()=>({...opt,mode:mode.value,scope:scope.value,autoRun:auto.checked,series:b.ownGl?"":series.value.trim()});
+    const read=()=>({...opt,mode:mode.value,scope:cfg.ops?.enabled?opt.scope:scope.value,autoRun:auto.checked,series:b.ownGl?"":series.value.trim()});
     async function configure(start=false,force=false){
       const options=read();
       if(force&&!confirm("Xét lại cả đoạn đã xong, thay các đề xuất chưa duyệt trong phạm vi quét? Chế độ AI phát sinh thêm lượt gọi."))return "Giữ nguyên.";
@@ -250,6 +287,14 @@ globalThis.ReviewPanel=(()=>{
         const q=c.review;
         root.append(text("p",loc(c)+" · "+(q.error?R.stages[q.error]+" chưa xong. Bấm Chạy / tiếp tục. ":"")+(q.alerts||[]).join(" · ")),
           el("details",{},text("summary","Xem song ngữ"),text("p",c.src),text("p",c.tr)));
+        if(q.audit?.stale)root.append(hint("Bản dịch đã thay đổi. Chạy lại kiểm định."));
+        if(unresolved(q).length){
+          for(const x of unresolved(q))root.append(text("p","Quan trọng · dòng "+x.line+" · "+x.quote+" · "+x.reason));
+          root.append(button("Đã duyệt ngoại lệ quan trọng của đoạn",async()=>{
+            const draft=R.begin(c);draft.audit.checked=Date.now();
+            await store(b,[{c,q:draft}],null,signature(b));
+          }));
+        }
         if(q.alerts?.length)root.append(button("Đã kiểm tra cảnh báo",async()=>{
           const draft=R.begin(c);draft.alerts=[];await store(b,[{c,q:draft}],null,signature(b));
         }));
@@ -284,5 +329,5 @@ globalThis.ReviewPanel=(()=>{
     if((history?all.length:Math.max(alerts.length,grouped.size,all.length-current.length))>limit)root.append(toggle("Xem thêm",()=>{limit+=30}));
     return root;
   }
-  return {section,run,store,context,choices,space};
+  return {section,run,store,context,choices,space,report,planOptions};
 })();
