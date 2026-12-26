@@ -44,6 +44,10 @@ function database({onTransaction=()=>{},abortStore}={}){
         index:key=>({getAll:id=>request(rows.filter(r=>r[key==='book'?'bookId':key]===id))}),
         put(value){
           assert.equal(mode,'readwrite');
+          if(name===abortStore)jobs.push(()=>{
+            t.error=new Error('QuotaExceededError');
+            t.cancelled=true;
+          });
           const i=rows.findIndex(x=>x.id===value.id);
           rows[i<0?rows.length:i]=structuredClone(value);
           return request(value.id);
@@ -51,9 +55,9 @@ function database({onTransaction=()=>{},abortStore}={}){
       };
     },abort(){t.cancelled=true}};
     queueMicrotask(()=>{
-      for(const job of jobs)job();
-      if(mode==='readwrite'&&[names].flat().includes(abortStore)){
-        t.error=new Error('QuotaExceededError');t.cancelled=true;
+      for(const job of jobs){
+        if(t.cancelled)break;
+        job();
       }
       if(t.cancelled){t.onabort();return}
       if(mode==='readwrite')for(const key of [names].flat())stores[key]=staged[key];
@@ -299,3 +303,65 @@ test('Tệp có kho phụ sai định dạng bị từ chối trước khi ghi',
   assert.match(alerts.at(-1),/định dạng/);
   assert.deepEqual(db.stores,old);
 });
+
+const restoreStores=['books','chunks','styles','eds','edch'];
+function sampleLibrary(db,count){
+  const {stores}=db;
+  stores.books[0].total=count;
+  stores.books[0].done=count/2;
+  stores.chunks=Array.from({length:count},(_,idx)=>({
+    id:'b:'+String(idx).padStart(6,'0'),bookId:'b',idx,ch:Math.floor(idx/100),
+    src:'Chapter excerpt '+idx+' — It was a rainy day.',title:'Chương '+(Math.floor(idx/100)+1),
+    tr:idx%2?'Ngày mưa, đoạn '+idx+'.':'',...(idx%2?{sum:'Tóm tắt '+idx}:{})
+  }));
+  stores.eds.push({id:'p',title:'Bản sửa',n:100,done:50});
+  stores.edch=Array.from({length:100},(_,idx)=>({
+    id:'p:'+idx,pid:'p',idx,tr:'Gió và mưa '+idx,out:'Gió cùng mưa '+idx
+  }));
+  stores.kv.push({id:'reserved-test',v:'not-in-backup'});
+}
+
+test('Sao lưu 10.000 đoạn và 100 chương biên tập, tính lại tiến độ khi khôi phục rồi mở lại',async()=>{
+  const db=database();
+  sampleLibrary(db,10000);
+  const original=structuredClone(db.stores);
+  const source=await launch({db});
+  source.run('cfg.key="SAMPLE_NOT_REAL_42"');
+  await source.fields.get('bk').onclick();
+  const text=await source.saved.at(-1).blob.text();
+  assert.doesNotMatch(text,/SAMPLE_NOT_REAL_42|not-in-backup/);
+  const data=JSON.parse(text);
+  for(const key of restoreStores)assert.deepEqual(data[key],original[key]);
+
+  const other=database();
+  other.stores.kv.push({id:'untouched',v:42});
+  const target=await launch({db:other});
+  data.books[0].done=73; // Tiến độ trong tệp cũ có thể khác với số đoạn thực sự đã dịch.
+  await target.fields.get('rsFile').onchange({target:{files:[new Blob([JSON.stringify(data)])]}});
+  assert.match(target.alerts.at(-1),/khôi phục xong/i);
+  for(const key of restoreStores)assert.deepEqual(other.stores[key],original[key]);
+  assert.deepEqual(other.stores.kv,[{id:'untouched',v:42}]);
+  const reopened=await launch({db:other,width:390});
+  await reopened.run('openBook("b")');
+  assert.equal(reopened.run('book.done'),5000);
+  assert.equal(reopened.run('book.total'),10000);
+  assert.equal(reopened.run('chunks.at(-1).tr'),'Ngày mưa, đoạn 9999.');
+});
+
+for(const abortStore of restoreStores){
+  test('Giữ nguyên cả dữ liệu và khóa API nếu giao dịch ghi '+abortStore+' bị hủy',async()=>{
+    const db=database({abortStore});
+    const {fields,run,alerts,panels}=await launch({db});
+    const baseline=structuredClone(db.stores);
+    run('cfg.key="SAMPLE_OLD"');
+    const incoming=database();
+    sampleLibrary(incoming,24);
+    incoming.stores.books[0].title='Mới';
+    const payload={...incoming.stores,keys:['SAMPLE_NEW']};
+    await fields.get('rsFile').onchange({target:{files:[new Blob([JSON.stringify(payload)])]}});
+    assert.match(alerts.at(-1),/QuotaExceeded/);
+    assert.deepEqual(db.stores,baseline);
+    assert.equal(run('cfg.key'),'SAMPLE_OLD');
+    assert.ok(panels.every(p=>!p.inert));
+  });
+}
