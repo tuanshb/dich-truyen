@@ -222,3 +222,65 @@ test('Thiếu chương chỉ được tải báo cáo lỗi, không có nút t�
   assert.equal(actions.children.length,1);
   actions.children[0].on.click();assert.equal(a.saved.name,'kiem-tra-epub.txt');
 });
+
+// Mô phỏng EPUB có nhiều mục trong cùng tệp, không đưa nội dung sách vào kho mã.
+async function sectionBook(bodies){
+  const a=app();
+  const manifest=bodies.map((_,i)=>`<item id="c${i}" href="c${i}.htm" media-type="application/xhtml+xml"/>`).join('');
+  const spine=bodies.map((_,i)=>`<itemref idref="c${i}"/>`).join('');
+  const data=await a.zip([
+    {n:'META-INF/container.xml',d:'<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>'},
+    {n:'OPS/book.opf',d:`<package><metadata><title>Test</title></metadata><manifest>${manifest}</manifest><spine>${spine}</spine></package>`},
+    ...bodies.map((body,i)=>({n:'OPS/c'+i+'.htm',d:`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>${body}</body></html>`}))
+  ]).arrayBuffer();
+  return options=>a.BookInput.epub(data,options);
+}
+test('EPUB · 8 chương lớn có 37 mục con, 10 mục khác và trang nhan đề bằng ảnh',async()=>{
+  let no=0;
+  const bodies=['<p>Danh sách</p>','<div class="titlepage"><img src="t.jpg"/></div>','<h1>Contents</h1><p>Index</p>'];
+  for(const [i,count] of [4,5,4,3,5,4,6,6].entries()){
+    if(i%2===0)bodies.push(`<h1>PART ${i/2+1}<br/>Group (2006)</h1><p>Dẫn</p>`);
+    bodies.push(`<h1 class="chapter">Group ${i+1}</h1>`+Array.from({length:count},()=>
+      `<h2 class="section"><span>${++no}</span></h2><p>Text ${no}</p>`).join(''));
+  }
+  for(let i=0;i<4;i++)bodies.push('<p>End</p>');
+  const readBook=await sectionBook(bodies),r=await readBook();
+  assert.deepEqual({...r.structure},{numbered:37,splitFiles:8,files:18,other:10});
+  assert.equal(r.warnings.length,0);
+  assert.equal(r.text.match(/^## /gm).length,47);
+  assert.equal(r.byFile.match(/^## /gm).length,18);
+  assert.match(r.text,/PART 1 Group/);
+  assert.deepEqual([...r.text.matchAll(/^## Mục (\d+) · Group \d+\nText (\d+)$/gm)].map(m=>m.slice(1)),
+    Array.from({length:37},(_,i)=>[String(i+1),String(i+1)]));
+  const old=await readBook({legacy:true});
+  assert.equal(old.text.match(/^## /gm).length,18);
+  assert.match(old.text,/## Phần 1\n/);
+  assert.match(old.text,/PART 1Group/);
+  assert.match(old.warnings.join(' '),/37 mục/);
+});
+test('EPUB · giữ đoạn dẫn, không dùng năm, số trong đoạn và cấp nhỏ hơn làm mốc',async()=>{
+  const readBook=await sectionBook([
+    '<h1>Chapter 3</h1><p>Lead</p><h2>10</h2><p>11</p><h3>1</h3><p>A</p><h3>2</h3><p>B</p><h2>11</h2><p># Test</p>',
+    '<h1>Years</h1><h2>1999</h2><p>Y</p><h2>2006</h2><p>Z</p>'
+  ]);
+  const r=await readBook();
+  assert.equal(r.structure.numbered,2);
+  assert.equal(r.text,'# Test\n## Chapter 3\nLead\n## Mục 10 · Chapter 3\n11\n1\nA\n2\nB\n## Mục 11 · Chapter 3\n\\# Test\n## Years\n1999\nY\n2006\nZ');
+});
+test('EPUB · tệp bắt đầu bằng số và tệp có mốc rỗng không mất văn bản',async()=>{
+  const readBook=await sectionBook([
+    '<h1>1</h1><p>First</p><h1>2</h1><p>Next</p>',
+    '<h1>Another</h1><h2>3</h2><h2>4</h2><p>Last</p>'
+  ]);
+  const r=await readBook();
+  assert.match(r.text,/## Mục 1\nFirst\n## Mục 2\nNext\n## Another\n3\n4\nLast$/);
+  assert.match(r.warnings.join(' '),/giữ nguyên tệp/);
+});
+test('EPUB · chỉ miễn cảnh báo ảnh bìa hoặc nhan đề, vẫn báo trang quét trong sách',async()=>{
+  const readBook=await sectionBook(['<section epub:type="cover"><img src="cover.jpg"/></section>',
+    '<img src="scan.jpg"/>','<h1>Tựa</h1><p>1</p><p>2</p><p>3</p>']);
+  const r=await readBook();
+  assert.equal(r.warnings.length,1);
+  assert.match(r.warnings[0],/OCR.*c1.htm/);
+  assert.equal(r.text,'# Test\n## Tựa\n1\n2\n3');
+});

@@ -169,6 +169,10 @@ main>*{min-width:0}
 <label for="nRe">Mẫu tiêu đề chương tự đặt (regex, tùy chọn)</label><input id="nRe" placeholder="Để trống = tự nhận diện. Ví dụ: ^\d+\.\s+">
 <label for="nText">Văn bản (dán hoặc mở TXT, Markdown, EPUB)</label><textarea id="nText" placeholder="Cần có dòng tiêu đề chương như 'Chapter 1', 'Chương 1', '第1章'. Phần trước Chương 1 (giới thiệu, mục lục...) sẽ tự bỏ qua."></textarea>
 <p class="hint" id="nHint">Sau khi nạp file, ứng dụng tự kiểm tra cấu trúc, báo số chương nhận diện được và cho chọn tạo toàn bộ hoặc chỉ một khoảng chương.</p>
+<div id="nLayoutBox" hidden>
+<label for="nLayout">Cách chia EPUB</label>
+<select id="nLayout"><option value="sections">Tách theo tiêu đề đánh số bên trong chương</option><option value="files">Giữ mỗi tệp văn bản thành một mục</option></select>
+</div>
 <div id="nInfo" class="nt" role="status" style="display:none"></div>
 <div id="nScope" style="display:none"><label for="nMode">Phạm vi nạp lên ứng dụng</label><select id="nMode"><option value="all">Tạo toàn bộ (giữ nguyên nội dung file)</option><option value="range">Tạo theo khoảng chương (chọn từ chương đến chương)</option></select>
 <div class="row" id="nRg" style="display:none"><div><label for="nFrom">Từ chương</label><input id="nFrom" type="number" min="1" step="1" inputmode="numeric"></div><div><label for="nTo">Đến chương</label><input id="nTo" type="number" min="1" step="1" inputmode="numeric"></div></div>
@@ -305,7 +309,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   $("appBoot").hidden=true;
 },{once:true});
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="42",APP_DATE="26/12/2026";
+const APP_VER="43",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}

@@ -166,7 +166,7 @@ test('Nhập chương, dịch bằng phản hồi mẫu, quét QA và chuyển s
 });
 
 function service({failure,optionalFailure}={}){
-  const old='dich-truyen-v41',current='dich-truyen-v42';
+  const old='dich-truyen-v42',current='dich-truyen-v43';
   const events={},stores=new Map([old,'unrelated','covers-v1','fonts-v1'].map(key=>[key,new Map()]));
   const path=req=>new URL(req.url||req,origin).pathname.slice('/dich-truyen/'.length);
   let skipped=false,claimed=false,network=0;
@@ -213,7 +213,7 @@ test('Không thay phiên bản đang dùng nếu thiếu một tệp bắt buộ
     assert.ok(s.stores.has(s.old));assert.equal(s.stores.get(s.current).size,0);
   }
 });
-test('Nâng từ cache v41, mở lại ngoại tuyến từ thư mục con, giữ cache khác và loại trừ API',async()=>{
+test('Nâng từ cache v42, mở lại ngoại tuyến từ thư mục con, giữ cache khác và loại trừ API',async()=>{
   const s=service({optionalFailure:'cover-template.jpg'});
   await s.fire('install');await s.fire('activate');
   assert.ok(s.skipped()&&s.claimed());assert.ok(!s.stores.has(s.old));
@@ -365,3 +365,29 @@ for(const abortStore of restoreStores){
     assert.ok(panels.every(p=>!p.inert));
   });
 }
+
+test('Nạp EPUB, đổi bố cục và lưu phạm vi theo mục, không ghi đè sách cũ',async()=>{
+  const {fields,run,db,alerts}=await launch();
+  const old=structuredClone(db.stores.books[0]);
+  run(`readSource=async()=>({format:'epub',title:'Mẫu',warnings:[],
+    text:'# Mẫu\\n## Mục 1 · Gió\\nOne\\n## Mục 2 · Gió\\nTwo',
+    byFile:'# Mẫu\\n## Gió\\n1\\nOne\\n2\\nTwo',
+    structure:{numbered:2,splitFiles:1,files:1,other:0}})`);
+  const f=id=>fields.get(id);
+  await f('nFile').onchange({target:{files:[{name:'t.epub'}]}});
+  assert.equal(f('nLayoutBox').hidden,false);
+  assert.match(f('nInfo').textContent,/2 mục đánh số/);
+  f('nLayout').value='files';f('nLayout').onchange();
+  assert.equal(f('nText').value,'# Mẫu\n## Gió\n1\nOne\n2\nTwo');
+  f('nLayout').value='sections';f('nLayout').onchange();
+  f('nMode').value='range';f('nFrom').value='2';f('nTo').value='2';
+  await f('nGo').onclick();
+  assert.equal(alerts.length,0);
+  assert.equal(f('nLayoutBox').hidden,true);
+  assert.deepEqual(db.stores.books[0],old);
+  const b=db.stores.books.at(-1);
+  assert.equal(b.check.epubLayout,'sections');
+  assert.equal(b.check.kept,1);
+  assert.equal(db.stores.chunks.at(-1).src,'Two');
+  assert.equal(db.stores.chunks.at(-1).title,'Mục 2 · Gió');
+});
