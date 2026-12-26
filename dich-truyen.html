@@ -255,6 +255,8 @@ main>*{min-width:0}
 <script src="translation-memory.js"></script>
 <script src="api-ops.js"></script>
 <script src="api-ops-ui.js"></script>
+<script src="epub-check.js"></script>
+<script src="epub-publish.js"></script>
 <script src="review-engine.js"></script>
 <script src="review-panel.js"></script>
 <script>
@@ -1545,7 +1547,7 @@ async function exportEpub(b=book,cs=chunks,rg=null){
   if(!ds.length){say("Không có chương nào dịch xong trong phạm vi đã chọn.",1);return}
   const suf=r.all?"":` (chương ${r.from}-${r.to})`;
   const draft=ds.length<sel.length?` (nháp - ${ds.length} trên ${sel.length} chương)`:"";
-  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:postProc(joinCs(c.cs,"tr"))})),await coverBytes(b.title,b.author||""),suf+draft);
+  epubFrom(b.title,b.tl,ds.map(c=>({title:c.title,text:postProc(joinCs(c.cs,"tr"),b)})),await coverBytes(b.title,b.author||""),suf+draft);
   say(`Đã xuất EPUB${suf}: ${ds.length}/${sel.length} chương đã dịch xong${ds.length<sel.length?" (chương chưa dịch xong bị bỏ qua)":""}.`);
 }
 function exportTxt(rg=null){
@@ -2348,7 +2350,7 @@ const EPUB_CSS=`html,body{margin:0;padding:0}
 body{font-family:Georgia,"Times New Roman",serif;line-height:1.75;color:#1a1a1a;margin:0 5%;text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto}
 h1.title{font-size:2em;text-align:center;margin:30% 0 .6em;line-height:1.3;font-weight:bold}
 p.sub{text-align:center;text-indent:0;margin:0 0 .4em;color:#555}
-h2.chap{font-size:1.35em;text-align:center;margin:1.4em 0 1.6em;line-height:1.35;font-weight:bold;page-break-before:always;break-before:page;text-align-last:center}
+h2.chap{font-size:1.35em;text-align:center;margin:1.4em 0 1.6em;line-height:1.35;font-weight:bold;text-align-last:center}
 h2.chap+p{text-indent:0}
 p{margin:0 0 .65em;text-indent:2em;orphans:2;widows:2}
 nav ol{list-style:none;padding-left:0;margin:0}
@@ -2356,24 +2358,29 @@ nav ol ol{padding-left:1.4em}
 nav li{margin:.45em 0;text-align:left}
 h1.toc{text-align:center;font-size:1.6em;margin:1em 0 1em}`;
 function epubFrom(title,tl,chs,cover,suffix){
-  const lang=/việt/i.test(tl)?"vi":"en",uid=(self.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
+  const {blob,name}=buildEpub(title,tl,chs,cover,suffix);
+  save(blob,name);
+}
+function buildEpub(title,tl,chs,cover,suffix,options={}){
+  const lang=options.lang||(/việt/i.test(tl)?"vi":"en"),author=options.author||"";
+  const uid=self.crypto?.randomUUID?"urn:uuid:"+self.crypto.randomUUID():"dich-truyen-"+Date.now();
   const iso=new Date().toISOString().slice(0,19)+"Z",n=chs.length;
   const X=(body,ttl,extraHead="")=>`<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">\n<head><meta charset="utf-8"/><title>${esc(ttl)}</title><link rel="stylesheet" type="text/css" href="style.css"/>${extraHead}</head>\n<body>${body}</body>\n</html>`;
-  const paras=t=>cleanText(t).split("\n").filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");
+  const paras=options.paragraphs||(t=>cleanText(t).split("\n").filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join(""));
   const files=[{n:"mimetype",d:"application/epub+zip"},
     {n:"META-INF/container.xml",d:`<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`},
     {n:"OEBPS/style.css",d:EPUB_CSS}];
   if(cover){files.push({n:"OEBPS/cover.jpg",d:cover});files.push({n:"OEBPS/cover.xhtml",d:X(`<section epub:type="cover"><img src="cover.jpg" alt="Bìa" style="width:100%;height:auto"/></section>`,title)})}
-  files.push({n:"OEBPS/titlepage.xhtml",d:X(`<section epub:type="titlepage"><h1 class="title">${esc(title)}</h1><p class="sub">${lang==="vi"?"Bản dịch":"Translation"}</p></section>`,title)});
+  files.push({n:"OEBPS/titlepage.xhtml",d:X(`<section epub:type="titlepage"><h1 class="title">${esc(title)}</h1>${author?`<p class="sub">${esc(author)}</p>`:""}<p class="sub">${lang==="vi"?"Bản dịch":"Translation"}</p></section>`,title)});
   chs.forEach((c,i)=>files.push({n:`OEBPS/c${i+1}.xhtml`,d:X(`<section epub:type="chapter"><h2 class="chap" id="c${i+1}">${esc(c.title)}</h2>${paras(c.text)}</section>`,c.title)}));
   const navItems=chs.map((c,i)=>`<li><a href="c${i+1}.xhtml">${esc(c.title)}</a></li>`).join("");
   files.push({n:"OEBPS/nav.xhtml",d:X(`<nav epub:type="toc" id="toc"><h1 class="toc">${lang==="vi"?"Mục lục":"Contents"}</h1><ol><li><a href="titlepage.xhtml">${esc(title)}</a></li>${navItems}</ol></nav><nav epub:type="landmarks" hidden="hidden"><ol><li><a epub:type="bodymatter" href="c1.xhtml">${lang==="vi"?"Bắt đầu đọc":"Start reading"}</a></li></ol></nav>`,lang==="vi"?"Mục lục":"Contents")});
   const ncxPts=[{t:title,src:"titlepage.xhtml"},...chs.map((c,i)=>({t:c.title,src:`c${i+1}.xhtml`}))].map((p,i)=>`<navPoint id="np${i+1}" playOrder="${i+1}"><navLabel><text>${esc(p.t)}</text></navLabel><content src="${p.src}"/></navPoint>`).join("");
-  files.push({n:"OEBPS/toc.ncx",d:`<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="urn:uuid:${uid}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc(title)}</text></docTitle><navMap>${ncxPts}</navMap></ncx>`});
+  files.push({n:"OEBPS/toc.ncx",d:`<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${uid}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc(title)}</text></docTitle><navMap>${ncxPts}</navMap></ncx>`});
   const man=chs.map((c,i)=>`<item id="c${i+1}" href="c${i+1}.xhtml" media-type="application/xhtml+xml"/>`).join("");
   const spine=chs.map((c,i)=>`<itemref idref="c${i+1}"/>`).join("");
-  files.push({n:"OEBPS/content.opf",d:`<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:uuid:${uid}</dc:identifier><dc:title>${esc(title)}</dc:title><dc:language>${lang}</dc:language><meta property="dcterms:modified">${iso}</meta>${cover?'<meta name="cover" content="cover-img"/>':""}</metadata><manifest>${cover?'<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>':""}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="title" href="titlepage.xhtml" media-type="application/xhtml+xml"/>${man}</manifest><spine toc="ncx">${cover?'<itemref idref="cover"/>':""}<itemref idref="title"/>${spine}</spine></package>`});
-  save(zip(files),title.replace(/[\\/:*?"<>|]+/g,"_")+(suffix||"")+".epub");
+  files.push({n:"OEBPS/content.opf",d:`<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${uid}</dc:identifier><dc:title>${esc(title)}</dc:title>${author?`<dc:creator>${esc(author)}</dc:creator>`:""}<dc:language>${lang}</dc:language><meta property="dcterms:modified">${iso}</meta>${cover?'<meta name="cover" content="cover-img"/>':""}</metadata><manifest>${cover?'<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>':""}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/><item id="title" href="titlepage.xhtml" media-type="application/xhtml+xml"/>${man}</manifest><spine toc="ncx">${cover?'<itemref idref="cover"/>':""}<itemref idref="title"/>${spine}</spine></package>`});
+  return {blob:zip(files),uid,name:title.replace(/[\\/:*?"<>|]+/g,"_")+(suffix||"")+".epub"};
 }
 /* ---------- UI ---------- */
 const isDone=b=>b.total>0&&b.done>=b.total;
@@ -2491,9 +2498,9 @@ function dictSection(){
       sel,el("button",{textContent:"Đẩy thuật ngữ mới lên",on:{click:()=>run(async()=>{const n=await dictPush(sel.value);out.textContent=n?`Đã ghi ${n} mục vào lớp ${sel.selectedOptions[0].textContent}.`:"Không có mục mới để ghi."})}})),out);
 }
 /* Hậu xử lý lúc xuất file: luật thay đã lưu, chuẩn hoá khoảng trắng, dấu ba chấm, kiểu ngoặc kép. Không đổi dữ liệu đã lưu */
-function postProc(t){
-  const o=book.typo||{};t=String(t||"");
-  for(const x of book.rules||[]){try{t=t.replace(new RegExp((x.w?"(?<![\\p{L}\\p{N}])":"")+escRe2(x.f)+(x.w?"(?![\\p{L}\\p{N}])":""),"gu"),()=>x.r)}catch(e){}}
+function postProc(t,owner=book){
+  const o=owner.typo||{};t=String(t||"");
+  for(const x of owner.rules||[]){try{t=t.replace(new RegExp((x.w?"(?<![\\p{L}\\p{N}])":"")+escRe2(x.f)+(x.w?"(?![\\p{L}\\p{N}])":""),"gu"),()=>x.r)}catch(e){}}
   if(o.clean)t=t.replace(/\.{3,}|…{2,}/g,"…").replace(/[ \t]+$/gm,"").replace(/[ \t]{2,}/g," ").replace(/[ \t]+([,.;:!?…])/g,"$1").replace(/\n{3,}/g,"\n\n");
   if(o.q==="curly")t=t.split("\n").map(l=>{let n=0;return l.replace(/["“”]/g,()=>n++%2?"”":"“")}).join("\n");
   else if(o.q==="straight")t=t.replace(/[“”«»]/g,'"');
@@ -2573,7 +2580,7 @@ function renderWs(){
       running?mk("stop","Dừng",()=>abort.abort()):mk("go",done?"Dịch tiếp":"Bắt đầu dịch",run,"p"),
       mk("restart","Dịch lại từ đầu",restartBook),mk("epub","Xuất EPUB (chương đã xong)",()=>exportEpub(book,chunks,clampRange(expDich,expList().length))),mk("txt","Xuất .txt",()=>exportTxt(clampRange(expDich,expList().length))),mk("bitxt","Xuất .txt song ngữ",()=>exportBi(clampRange(expDich,expList().length))),
       mk("del","Xoá truyện",()=>deleteBook(book))),
-    dichRangeBox(),el("div",{cls:"row"},el("div",{},el("label",{textContent:"Văn phong"}),sel),
+    dichRangeBox(),globalThis.EpubPublish?.section(false)||"",el("div",{cls:"row"},el("div",{},el("label",{textContent:"Văn phong"}),sel),
       el("div",{},el("label",{textContent:"Ngôn ngữ gốc"}),el("input",{value:book.sl,on:{change:async e=>{book.sl=e.target.value;await put("books",book)}}})),
       el("div",{},el("label",{textContent:"Dịch sang"}),el("input",{value:book.tl,on:{change:async e=>{book.tl=e.target.value;await put("books",book)}}}))),
     el("div",{id:"status",role:"status"}),logPanel());
@@ -3893,7 +3900,7 @@ function renderEd(){
     el("div",{cls:"row",style:"margin:10px 0"},
       ...stepBtns(1),...stepBtns(2),el("button",{disabled:edRunning,textContent:"Chạy tự động cả hai bước",on:{click:()=>runEd(0)}}),...dedupBtns(),
       el("button",{textContent:"Xuất EPUB",on:{click:edEpub}}),el("button",{textContent:"Xuất .txt",on:{click:edTxt}}),el("button",{disabled:edRunning,textContent:"Làm sạch lại",title:"Xoá dòng trống, ký tự đánh dấu, ghi chú của AI và từ rác",on:{click:cleanAll}}),el("button",{disabled:edRunning,textContent:"Quét tên riêng",title:"Tìm tên riêng viết khác nhau giữa các chương",on:{click:()=>{edNames=scanNames();renderEd()}}})),
-    edRangeBox(),el("div",{id:"edStatus",role:"status"}),keepRow(),authorRow());
+    edRangeBox(),globalThis.EpubPublish?.section(true)||"",el("div",{id:"edStatus",role:"status"}),keepRow(),authorRow());
   const ck=(k,l)=>el("label",{cls:"chk"},el("input",{type:"checkbox",checked:o[k],disabled:dis,on:{change:async e=>{o[k]=e.target.checked;await edSave()}}})," "+l);
   const ss=stylePick(ed.styleId,async id=>{ed.styleId=id;await edSave()},{none:"(Không dùng văn phong)",disabled:dis});
   const ta=(label,key,ph,h,kind)=>{const t=el("textarea",{value:ed[key]||"",placeholder:ph,disabled:dis,style:"min-height:"+h+"px",on:{change:async e=>{ed[key]=e.target.value;await edSave()}}});return[el("label",{textContent:label}),t,...(kind?[docBar(()=>t,kind)]:[])]};
@@ -4031,7 +4038,7 @@ $("edGl").after(docBar(()=>$("edGl"),"gl"));$("edChars").after(docBar(()=>$("edC
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 })();
 /* ---------- Phiên bản: số phiên bản ghi tay mỗi lần phát hành + giờ máy chủ cập nhật file (Last-Modified) ---------- */
-const APP_VER="39",APP_DATE="26/12/2026";
+const APP_VER="40",APP_DATE="26/12/2026";
 addEventListener("DOMContentLoaded",function(){const f=$("appVer");if(!f)return;const lm=new Date(document.lastModified),ok=!isNaN(lm)&&Date.now()-lm>60000;
   f.textContent="Phiên bản "+APP_VER+" · phát hành "+APP_DATE+(ok?" · bản trên máy: "+lm.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"}):"")});
 function showUpdate(){const b=$("appUpd");if(b)b.hidden=false}

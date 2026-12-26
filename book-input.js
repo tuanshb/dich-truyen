@@ -88,6 +88,7 @@ globalThis.BookInput=(()=>{
     function walk(node){
       if(node.nodeType===3||node.nodeType===4){line+=node.nodeValue;return}
       const tag=node.localName;
+      if(tag==="a"&&node.getAttribute?.("role")==="doc-backlink"&&/^↩\d+$/.test(node.textContent))return;
       if(!tag||/^(?:script|style|nav|svg|noscript|iframe|object|template)$/i.test(tag))return;
       if(!title&&!lines.length&&!line.trim()&&/^h[1-6]$/.test(tag)){
         title=node.textContent.replace(/\s+/gu," ").trim();return;
@@ -105,6 +106,7 @@ globalThis.BookInput=(()=>{
     const path=resolve("",all(container,"rootfile")[0]?.getAttribute("full-path"));
     const opf=xml(await read(path)),paths=spine(opf,path);
     const title=all(opf,"title")[0]?.textContent.replace(/\s+/gu," ").trim()||"";
+    const author=all(opf,"creator")[0]?.textContent.replace(/\s+/gu," ").trim()||"";
     const sections=[],warnings=[],seen=new Set();
     for(const [index,key] of paths.entries()){
       if(seen.has(key))warnings.push("Spine lặp tệp "+key);
@@ -112,8 +114,9 @@ globalThis.BookInput=(()=>{
       let page;
       try{page=extract(xml(await read(key)))}catch(e){throw Error(key+" · "+e.message)}
       // Trang tên do chính ứng dụng xuất không phải là một chương truyện.
-      if(/(?:^|\/)titlepage\.xhtml$/i.test(key)&&page.title===title&&page.lines.length===1&&
-          /^(?:Bản dịch|Translation)$/.test(page.lines[0]))continue;
+      if(/(?:^|\/)titlepage\.xhtml$/i.test(key)&&page.title===title&&
+          (page.lines.length===1||page.lines.length===2&&author&&page.lines[0]===author)&&
+          /^(?:Bản dịch|Translation)$/.test(page.lines.at(-1)))continue;
       if(!page.lines.length){warnings.push("Không có thân bài hoặc cần OCR: "+key);if(!page.title)continue;page.lines.push(page.title);page.title=""}
       const heading=page.title||"Phần "+(index+1);
       sections.push("## "+heading+"\n"+page.lines.map(t=>t.replace(/^#/,"\\#")).join("\n"));
