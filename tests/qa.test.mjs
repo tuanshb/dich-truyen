@@ -454,7 +454,7 @@ test('Nâng cache, mở trang và bảng Hán-Việt khi mất mạng, không gi
   const worker=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
   const ver=html.match(/const APP_VER="(\d+)"/)[1],name='dich-truyen-v'+ver;
   const origin='https://example.test',events={},stores=new Map();
-  for(const key of ['dich-truyen-v40','fonts-v1','covers-v1'])stores.set(key,new Map());
+  for(const key of ['dich-truyen-v41','fonts-v1','covers-v1'])stores.set(key,new Map());
   const caches={
     async open(key){
       if(!stores.has(key))stores.set(key,new Map());
@@ -472,7 +472,7 @@ test('Nâng cache, mở trang và bảng Hán-Việt khi mất mạng, không gi
     events[key]({waitUntil:p=>pending=p});
     await pending;
   }
-  assert.ok(!stores.has('dich-truyen-v40')&&stores.has('fonts-v1')&&stores.has('covers-v1'));
+  assert.ok(!stores.has('dich-truyen-v41')&&stores.has('fonts-v1')&&stores.has('covers-v1'));
   for(const path of ['dich-truyen.html','book-input.js','book-profile.js','book-profile-ui.js','translation-memory.js','api-ops.js','api-ops-ui.js','epub-check.js','epub-publish.js','review-engine.js','review-panel.js','hanviet/hanviet.js','hanviet/chars.json','hanviet/words.json']){
     let response;
     events.fetch({request:{method:'GET',url:origin+'/'+path},respondWith:p=>response=p});

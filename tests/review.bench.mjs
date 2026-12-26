@@ -2,14 +2,17 @@
 // Mỗi mẫu chỉ chứa một quyết định. Đánh giá trên bản sao lưu trước khi duyệt tay.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
 import '../review-engine.js';
 const R=globalThis.ReviewEngine;
-function score(rows){
+export function score(rows){
   const m={cases:rows.length,needed:0,autoCorrect:0,autoWrong:0,missed:0,pending:0,unchangedCorrect:0,logged:0,reversed:0};
   for(const {src,tr,expected,q} of rows){
     const result=q?.head??tr,needs=tr!==expected;
     if(needs)m.needed++;
-    const waiting=!!(q?.pending.length||q?.alerts?.length||q?.error);
+    const audit=q?.audit;
+    const waiting=!!(q?.pending.length||q?.alerts?.length||q?.error||
+      audit?.stale||(!audit?.checked&&audit?.issues?.length));
     if(waiting)m.pending++;
     if(result!==tr){
       if(result===expected)m.autoCorrect++;else m.autoWrong++;
@@ -61,7 +64,9 @@ function labeled(labels,backup){
     return {src,tr,expected,q};
   });
 }
-const args=process.argv.slice(2);
-assert.ok(args.length===0||args.length===2,'Cần cả tệp nhãn và bản sao lưu');
-const result=score(args.length?labeled(...args):await synthetic());
-console.log(JSON.stringify({source:args.length?'labeled':'synthetic',...result}));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const args=process.argv.slice(2);
+  assert.ok(args.length===0||args.length===2,'Cần cả tệp nhãn và bản sao lưu');
+  const result=score(args.length?labeled(...args):await synthetic());
+  console.log(JSON.stringify({source:args.length?'labeled':'synthetic',...result}));
+}

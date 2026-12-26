@@ -38,8 +38,11 @@ async function editChunks(items,edit,fields={}){
 // Khôi phục theo ID như trước. Đếm trên dữ liệu sau khi ghép, kể cả đoạn có sẵn.
 async function restoreBooks(data){
   rhoC.b=null;
-  await tx(["chunks","books"],"readwrite",(cs,bs)=>{
+  // Các bản sao cũ có thể chỉ chứa truyện và đoạn. Mọi kho có mặt cùng ghi hoặc cùng hủy.
+  const extra=["styles","eds","edch"].filter(name=>Array.isArray(data[name]));
+  await tx(["chunks","books",...extra],"readwrite",(cs,bs,...stores)=>{
     for(const c of data.chunks)cs.put(c);
+    stores.forEach((store,i)=>{for(const row of data[extra[i]])store.put(row)});
     const index=cs.index("book");
     for(const b of data.books){
       const request=index.getAll(b.id);

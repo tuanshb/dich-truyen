@@ -24,11 +24,12 @@ test('Trang nạp đủ script theo thứ tự, mỗi tệp đúng một lần v
 });
 
 // Bản sao dữ liệu giả dùng chung giữa các lần khởi động. Không mở hồ sơ người dùng.
-function database(){
+function database({onTransaction=()=>{},abortStore}={}){
   const stores={books:[{id:'b',title:'Bến cũ',tl:'Tiếng Việt',sl:'Anh',total:1,done:1,gl:'',chars:''}],
     chunks:[{bookId:'b',id:'b:000000',idx:0,ch:0,title:'Một',src:'Rain',tr:'Mưa'}],
     styles:[{id:'s',name:'Mẫu',prompt:'Giữ nguyên tên'}],eds:[],edch:[],kv:[]};
   const transaction=(names,mode)=>{
+    onTransaction([names].flat(),mode);
     const jobs=[],staged=structuredClone(stores);
     function request(result){
       const req={result:structuredClone(result)};
@@ -51,6 +52,9 @@ function database(){
     },abort(){t.cancelled=true}};
     queueMicrotask(()=>{
       for(const job of jobs)job();
+      if(mode==='readwrite'&&[names].flat().includes(abortStore)){
+        t.error=new Error('QuotaExceededError');t.cancelled=true;
+      }
       if(t.cancelled){t.onabort();return}
       if(mode==='readwrite')for(const key of [names].flat())stores[key]=staged[key];
       t.oncomplete();
@@ -110,7 +114,7 @@ test('Mất tệp lúc nạp trang thì tạm khóa thao tác, cho tải lại v
   assert.equal(fields.get('bootRetry').hidden,false);
   assert.deepEqual(db.stores,before);
 });
-test('Mở bản sao v40, đọc truyện, xuất TXT và EPUB, sao lưu, khôi phục rồi mở lại',async()=>{
+test('Mở bản sao v41, đọc truyện, xuất TXT và EPUB, sao lưu, khôi phục rồi mở lại',async()=>{
   const db=database(),before=structuredClone(db.stores);
   const {fields,run,saved,alerts,panels}=await launch({db});
   assert.ok(panels.every(p=>!p.inert));
@@ -158,7 +162,7 @@ test('Nhập chương, dịch bằng phản hồi mẫu, quét QA và chuyển s
 });
 
 function service({failure,optionalFailure}={}){
-  const old='dich-truyen-v40',current='dich-truyen-v41';
+  const old='dich-truyen-v41',current='dich-truyen-v42';
   const events={},stores=new Map([old,'unrelated','covers-v1','fonts-v1'].map(key=>[key,new Map()]));
   const path=req=>new URL(req.url||req,origin).pathname.slice('/dich-truyen/'.length);
   let skipped=false,claimed=false,network=0;
@@ -205,7 +209,7 @@ test('Không thay phiên bản đang dùng nếu thiếu một tệp bắt buộ
     assert.ok(s.stores.has(s.old));assert.equal(s.stores.get(s.current).size,0);
   }
 });
-test('Nâng từ cache v40, mở lại ngoại tuyến từ thư mục con, giữ cache khác và loại trừ API',async()=>{
+test('Nâng từ cache v41, mở lại ngoại tuyến từ thư mục con, giữ cache khác và loại trừ API',async()=>{
   const s=service({optionalFailure:'cover-template.jpg'});
   await s.fire('install');await s.fire('activate');
   assert.ok(s.skipped()&&s.claimed());assert.ok(!s.stores.has(s.old));
@@ -234,4 +238,64 @@ test('IndexedDB từ chối mở thì giữ dữ liệu, không chạy kiểm tr
   assert.match(fields.get('bootStatus').textContent,/Không có quyền lưu/);
   assert.deepEqual(db.stores,before);
   assert.ok(!timers.includes('mdAuto'));
+});
+
+test('Lỗi ghi chương biên tập không được khôi phục dở dang truyện, văn phong hoặc dự án',async()=>{
+  const db=database({abortStore:'edch'}),old=structuredClone(db.stores);
+  const {fields,alerts}=await launch({db});
+  const data={books:[{...old.books[0],title:'Tên mới'}],chunks:[{...old.chunks[0],tr:'Mới'}],
+    styles:[{id:'s',name:'Văn phong mới'}],eds:[{id:'p'}],edch:[{id:'p:0',pid:'p'}]};
+  await fields.get('rsFile').onchange({target:{files:[new Blob([JSON.stringify(data)])]}});
+  assert.match(alerts.at(-1),/QuotaExceededError/);
+  assert.deepEqual(db.stores,old);
+});
+
+test('Sao lưu lấy cùng một ảnh chụp dữ liệu cho cả năm kho, không đưa kho kv vào tệp',async()=>{
+  const calls=[],db=database({onTransaction:(names,mode)=>calls.push([names,mode])});
+  const {fields,saved}=await launch({db});
+  calls.length=0;
+  await fields.get('bk').onclick();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][1],'readonly');
+  assert.deepEqual(calls[0][0].sort(),['books','chunks','edch','eds','styles']);
+  assert.ok(!('kv' in JSON.parse(await saved[0].blob.text())));
+});
+
+test('Không khôi phục đè dữ liệu nếu bắt đầu biên tập trong thời gian đọc tệp',async()=>{
+  const {fields,run,db,alerts}=await launch(),old=structuredClone(db.stores);
+  const file={async text(){
+    run('edRunning=true');
+    return JSON.stringify({books:[{id:'x',title:'Khác'}],chunks:[]});
+  }};
+  await fields.get('rsFile').onchange({target:{files:[file]}});
+  assert.match(alerts.at(-1),/biên tập/i);
+  assert.deepEqual(db.stores,old);
+});
+
+test('Khôi phục đủ năm kho trong một giao dịch và giữ khả năng đọc bản sao chỉ có sách, đoạn',async()=>{
+  const writes=[],db=database({onTransaction:(names,mode)=>{if(mode==='readwrite')writes.push(names)}});
+  const {fields,panels,alerts}=await launch({db});
+  const restore=data=>fields.get('rsFile').onchange({target:{files:[new Blob([JSON.stringify(data)])]}});
+  const data={books:[{...db.stores.books[0],done:0}],chunks:[{...db.stores.chunks[0],tr:'Cơn mưa'}],
+    styles:[{...db.stores.styles[0],name:'Văn phong mới'}],eds:[{id:'p',title:'Dự án'}],
+    edch:[{id:'p:0',pid:'p',idx:0,tr:'Sửa lần cuối'}]};
+  await restore(data);
+  assert.match(alerts.at(-1),/khôi phục xong/i);
+  assert.deepEqual(writes,[['chunks','books','styles','eds','edch']]);
+  assert.equal(db.stores.books[0].done,1);
+  for(const key of ['chunks','styles','eds','edch'])assert.deepEqual(db.stores[key],data[key]);
+  await restore({books:data.books,chunks:[{...data.chunks[0],tr:'Mưa'}]});
+  assert.match(alerts.at(-1),/khôi phục xong/i);
+  assert.deepEqual(writes[1],['chunks','books']);
+  assert.equal(db.stores.chunks[0].tr,'Mưa');
+  for(const key of ['styles','eds','edch'])assert.deepEqual(db.stores[key],data[key]);
+  assert.ok(panels.every(p=>!p.inert));
+});
+
+test('Tệp có kho phụ sai định dạng bị từ chối trước khi ghi',async()=>{
+  const {fields,db,alerts}=await launch(),old=structuredClone(db.stores);
+  const data={books:[{id:'x',title:'Bổ sung'}],chunks:[],eds:'hỏng'};
+  await fields.get('rsFile').onchange({target:{files:[new Blob([JSON.stringify(data)])]}});
+  assert.match(alerts.at(-1),/định dạng/);
+  assert.deepEqual(db.stores,old);
 });

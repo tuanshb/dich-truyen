@@ -1,3 +1,4 @@
+import {score} from './review.bench.mjs';
 import {appSource} from './app-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -348,4 +349,16 @@ test('Kiểm định lỗi dữ liệu không công nhận hoàn tất, chỉ th
   };
   await a.run();assert.equal(a.chunks[0].review.error,'audit');assert.match(a.ReviewPanel.report(a.chunks),/0\/1/);
   await a.run();assert.equal(n,4);assert.match(a.ReviewPanel.report(a.chunks),/1\/1/);
+});
+
+test('Tỷ lệ chờ duyệt tính cả kiểm định đã cũ và lỗi chưa duyệt, mỗi mẫu chỉ tính một lần',()=>{
+  const issue={line:1,quote:'Mưa',reason:'Cần đối chiếu'};
+  const samples=[{issues:[issue,issue]},{stale:true,issues:[]},{checked:1,issues:[issue]},{issues:[]}]
+    .map(audit=>({src:'Rain',tr:'Mưa',expected:'Mưa',q:{pending:[],alerts:[],audit}}));
+  const result=score(samples);
+  assert.equal(result.pending,2);
+  assert.equal(result.pendingPct,50);
+  assert.equal(result.unchangedCorrect,2);
+  samples[0].q.pending.push({});
+  assert.equal(score(samples).pending,2);
 });

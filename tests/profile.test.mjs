@@ -222,7 +222,7 @@ test('Bảng xưng hô cũ vẫn dùng ngoài khoảng chương đã khóa',()=>
   assert.match(app.charsBlock('table','anne sam'),/cô/);
   assert.doesNotMatch(app.charsBlock('table','anne sam',[pair]),/cô/);
 });
-test('Mọi tệp mới được nạp trước khi dùng và có trong cache v41',()=>{
+test('Mọi tệp mới được nạp trước khi dùng và có trong cache v42',()=>{
   const sw=read('sw.js');
   const shell=JSON.parse(sw.match(/^const SHELL = (.*);$/m)[1]);
   for(const filename of ['book-profile.js','book-profile-ui.js','translation-memory.js','api-ops.js','api-ops-ui.js','epub-check.js','epub-publish.js','review-engine.js','review-panel.js','book-input.js']){
@@ -230,7 +230,7 @@ test('Mọi tệp mới được nạp trước khi dùng và có trong cache v4
     assert.ok(i>=0&&i<html.indexOf('const $='));
     assert.ok(shell.includes(filename));new vm.Script(read(filename));
   }
-  assert.match(html,/const APP_VER="41"/);assert.match(sw,/dich-truyen-v41/);
+  assert.match(html,/const APP_VER="42"/);assert.match(sw,/dich-truyen-v42/);
 });
 test('Đối chiếu đoạn mất hoặc lặp không phụ thuộc cách chia khối',()=>{
   const original=['The first sentence.','Second paragraph.','Last bit.'];
