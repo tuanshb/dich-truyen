@@ -373,6 +373,34 @@
    "facts": "Wikipedia, Open Library",
    "photo": "",
    "translated": true
+  },
+  "luong-vu-sinh": {
+   "bio": "Lương Vũ Sinh là một nhà văn Trung Quốc chuyên viết truyện kiếm hiệp, tên thật là Trần Văn Thống. Ông được tôn vinh là một trong \"Võ hiệp ngũ đại gia\" cùng với Kim Dung, Cổ Long, Ngọa Long Sinh và Ôn Thụy An. Ông sinh năm 1924 tại Quảng Tây, Trung Quốc và qua đời năm 2009 tại Sydney, Úc.",
+   "birth": "1924",
+   "genres": [
+    "Kiếm hiệp"
+   ],
+   "notable": [
+    {
+     "title": "Kỷ yếu Hội thảo \"Tăng cường bảo tồn tài nguyên di truyền thực vật phục vụ mục tiêu lương thực và nông nghiệp hướng tới năm đa dạng sinh học quốc tế, 2010\"",
+     "note": "2010"
+    }
+   ],
+   "wikipedia": "Lương Vũ Sinh",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://vi.wikipedia.org/wiki/L%C6%B0%C6%A1ng_V%C5%A9_Sinh"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=L%C6%B0%C6%A1ng%20V%C5%A9%20Sinh"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-28T04:51:10.416Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": ""
   }
  }
 }
