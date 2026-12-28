@@ -340,6 +340,39 @@
    "updatedAt": "2026-12-14T14:58:58.122Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Joel_Dicker_2016.jpg/330px-Joel_Dicker_2016.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "yusuke-kishi": {
+   "bio": "Yusuke Kishi là một tác giả người Nhật sinh năm 1959. Ông là thành viên của Hiệp hội Nhà văn Trinh thám Nhật Bản và Câu lạc bộ Nhà văn Trinh thám Honkaku Nhật Bản. Các tác phẩm nổi bật của ông bao gồm nhiều tiểu thuyết trinh thám và giả tưởng.",
+   "birth": "Sinh năm 1959",
+   "genres": [
+    "Trinh thám"
+   ],
+   "notable": [
+    {
+     "title": "From the New World",
+     "note": "2013"
+    },
+    {
+     "title": "The Crimson Labyrinth",
+     "note": "2006"
+    }
+   ],
+   "wikipedia": "Yusuke Kishi",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Yusuke_Kishi"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Yusuke%20Kishi"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-28T04:50:37.160Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "",
+   "translated": true
   }
  }
 }
