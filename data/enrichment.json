@@ -401,6 +401,35 @@
    "updatedAt": "2026-12-28T04:51:10.416Z",
    "facts": "Wikipedia, Open Library",
    "photo": ""
+  },
+  "lee-child": {
+   "bio": "Lee Child, tên thật là James Dover Grant, sinh năm 1954, là một nhà văn người Anh chuyên viết tiểu thuyết giật gân. Ông nổi tiếng nhất với loạt tiểu thuyết về nhân vật Jack Reacher, kể về những cuộc phiyêu lưu của một cựu cảnh sát quân sự Mỹ lang thang khắp nước Mỹ. Tiểu thuyết đầu tay của ông, Killing Floor (1997), đã giành được giải thưởng Anthony và giải Barry năm 1998 cho Tiểu thuyết đầu tay hay nhất.",
+   "birth": "Sinh năm 1954",
+   "genres": [
+    "tiểu thuyết giật gân"
+   ],
+   "notable": [
+    {
+     "title": "Killing Floor",
+     "note": "1997"
+    }
+   ],
+   "wikipedia": "Lee Child",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Lee_Child"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Lee%20Child"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:22:09.082Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Lee_Child%2C_Bouchercon_2010.jpg/330px-Lee_Child%2C_Bouchercon_2010.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+   "translated": true
   }
  }
 }
