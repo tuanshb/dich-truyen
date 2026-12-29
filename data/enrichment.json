@@ -608,6 +608,46 @@
    "updatedAt": "2026-12-29T13:28:21.641Z",
    "facts": "Open Library",
    "photo": ""
+  },
+  "franck-thilliez": {
+   "bio": "Franck Thilliez là một nhà văn người Pháp, từng làm kỹ sư máy tính trong một thập kỷ trước khi bắt đầu viết văn. Tác phẩm La Chambre des morts của ông đã được chuyển thể thành phim vào năm 2007. Ông là tác giả của nhiều tiểu thuyết nổi tiếng như Atomka, Pandemia và Le Syndrome E.",
+   "birth": "Sinh ngày 15 tháng 10 năm 1973",
+   "genres": [
+    "Tiểu thuyết"
+   ],
+   "notable": [
+    {
+     "title": "La Chambre des morts",
+     "note": "2006"
+    },
+    {
+     "title": "Le Syndrome E",
+     "note": "2011"
+    },
+    {
+     "title": "Atomka",
+     "note": "2013"
+    },
+    {
+     "title": "Pandemia",
+     "note": "2015"
+    }
+   ],
+   "wikipedia": "Franck Thilliez",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Franck_Thilliez"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Franck%20Thilliez"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:28:47.939Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Franck_Thilliez_20090315_Salon_du_livre_1.jpg/330px-Franck_Thilliez_20090315_Salon_du_livre_1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
