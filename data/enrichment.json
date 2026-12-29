@@ -464,6 +464,48 @@
    "updatedAt": "2026-12-29T13:23:07.899Z",
    "facts": "Open Library",
    "photo": ""
+  },
+  "shusuke-michio": {
+   "bio": "",
+   "birth": "",
+   "genres": [],
+   "notable": [
+    {
+     "title": "Baku no ori",
+     "note": "2014"
+    },
+    {
+     "title": "Katame no saru",
+     "note": "2009"
+    },
+    {
+     "title": "Kyūtai no hebi",
+     "note": "2009"
+    },
+    {
+     "title": "Sukeruton kī",
+     "note": "2018"
+    },
+    {
+     "title": "Fūjin no te",
+     "note": "2018"
+    },
+    {
+     "title": "Himawari no sakanai natsu",
+     "note": "2005"
+    }
+   ],
+   "wikipedia": "",
+   "sources": [
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Shusuke%20Michio"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:23:52.458Z",
+   "facts": "Open Library",
+   "photo": ""
   }
  }
 }
