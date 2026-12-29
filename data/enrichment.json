@@ -506,6 +506,36 @@
    "updatedAt": "2026-12-29T13:23:52.458Z",
    "facts": "Open Library",
    "photo": ""
+  },
+  "donato-carrisi": {
+   "bio": "Donato Carrisi là một nhà văn, đạo diễn phim và nhà σεnerarist người Ý. Ông đã có màn ra mắt đạo diễn với bộ phim The Girl in the Fog vào năm 2017, bộ phim dựa trên tiểu thuyết cùng tên của chính ông. Ông đã giành giải David di Donatello năm 2018 cho Đạo diễn mới xuất sắc nhất.",
+   "birth": "Sinh năm 1973",
+   "genres": [],
+   "notable": [
+    {
+     "title": "The Girl in the Fog",
+     "note": "2017"
+    },
+    {
+     "title": "Whisperer",
+     "note": "2010"
+    }
+   ],
+   "wikipedia": "Donato Carrisi",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Donato_Carrisi"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Donato%20Carrisi"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:24:31.509Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Donato_Carrisi%2C_October_2017.jpg/330px-Donato_Carrisi%2C_October_2017.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
