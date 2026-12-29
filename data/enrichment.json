@@ -536,6 +536,44 @@
    "updatedAt": "2026-12-29T13:24:31.509Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Donato_Carrisi%2C_October_2017.jpg/330px-Donato_Carrisi%2C_October_2017.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "guillaume-musso": {
+   "bio": "Guillaume Musso sinh ngày 6 tháng 6 năm 1974 và là một tiểu thuyết gia người Pháp. Ông đã sáng tác nhiều tác phẩm nổi tiếng như Seras-tu là ?, Et après..., La fille de papier và Central Park. Các sáng tác của ông đã thu hút đông đảo độc giả và tạo dấu ấn mạnh mẽ trong làng văn học.",
+   "birth": "Sinh năm 1974",
+   "genres": [],
+   "notable": [
+    {
+     "title": "Seras-tu là ?",
+     "note": "2006"
+    },
+    {
+     "title": "Parce que je t'aime",
+     "note": "2007"
+    },
+    {
+     "title": "La fille de papier",
+     "note": "2010"
+    },
+    {
+     "title": "Central Park",
+     "note": "2014"
+    }
+   ],
+   "wikipedia": "Guillaume Musso",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://vi.wikipedia.org/wiki/Guillaume_Musso"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Guillaume%20Musso"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:25:08.520Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Guillaume_Musso.jpg/330px-Guillaume_Musso.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
