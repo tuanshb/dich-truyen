@@ -574,6 +574,40 @@
    "updatedAt": "2026-12-29T13:25:08.520Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Guillaume_Musso.jpg/330px-Guillaume_Musso.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "shirai-tomoyuki": {
+   "bio": "",
+   "birth": "",
+   "genres": [],
+   "notable": [
+    {
+     "title": "A Mathematical Approach to Research Problems of Science and Technology",
+     "note": "2014"
+    },
+    {
+     "title": "Proceedings of the Forum Math-For-Industry 2018",
+     "note": "2021"
+    },
+    {
+     "title": "Stochastic Analysis, Random Fields and Integrable Probability - Fukuoka 2019",
+     "note": "2021"
+    },
+    {
+     "title": "Ningen no kao wa tabezurai",
+     "note": "2014"
+    }
+   ],
+   "wikipedia": "",
+   "sources": [
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Shirai%20Tomoyuki"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-29T13:28:21.641Z",
+   "facts": "Open Library",
+   "photo": ""
   }
  }
 }
