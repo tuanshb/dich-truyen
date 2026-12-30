@@ -182,6 +182,34 @@
   "med": "data/covers/drfCmunpfRkAAAAAAAABXQ-m.webp?v=87196db8"
  },
  {
+  "id": "drfCmunpfRkAAAAAAAABiQ",
+  "dropboxId": "id:drfCmunpfRkAAAAAAAABiQ",
+  "hash": "5cb96288427dc57f8bb95da05de7acc36fb02b06c1ca4673188a11c01017b2b5",
+  "title": "Mirror Image",
+  "original": "",
+  "author": "Gunnar Staalesen",
+  "desc": "Bergen, mùa xuân năm 1993. Trên đường núi phía trên thành phố, thám tử tư Varg Veum tình cờ gặp nữ luật sư Berit Breheim, và hôm sau cô thuê anh tìm em gái mình. Bodil cùng người chồng Tây Ban Nha Fernando Garrido, một thanh tra hàng hải, đã biến mất không dấu vết, chỉ vài ngày sau khi Fernando bị giam một đêm vì gây rối. Lần theo dấu vợ chồng họ, Veum vấp phải một quá khứ tưởng đã chôn vùi: cái chết của mẹ hai chị em trong một căn nhà gỗ năm 1957, khi Berit mới sáu tuổi, chuyện mà cha cô không bao giờ nhắc lại. Những gì xảy ra hôm nay dường như là hình phản chiếu của những gì đã xảy ra ngày ấy.",
+  "genres": [
+   "Na Uy",
+   "Trinh thám - Bí ẩn",
+   "Trinh thám Bắc Âu",
+   "Bản dịch: AI"
+  ],
+  "chapters": 51,
+  "status": "Hoàn thành",
+  "cover": "data/covers/drfCmunpfRkAAAAAAAABiQ.jpg?v=5cb96288",
+  "publisher": "CLB AI Dịch",
+  "year": "",
+  "language": "vi",
+  "path": "/ALL/Soát kỹ/Mirror Image - Gunnar Staalesen.epub",
+  "format": "EPUB",
+  "size": "0,9 MB",
+  "uploaded": "2026-12-30",
+  "downloadUrl": "https://www.dropbox.com/scl/fi/h6jzf0z5u30ez3j7msd50/Mirror-Image-Gunnar-Staalesen.epub?rlkey=qys84qlkna3gq7vncb49gh4gg&dl=1",
+  "thumb": "data/covers/drfCmunpfRkAAAAAAAABiQ-t.webp?v=5cb96288",
+  "med": "data/covers/drfCmunpfRkAAAAAAAABiQ-m.webp?v=5cb96288"
+ },
+ {
   "id": "drfCmunpfRkAAAAAAAABdA",
   "dropboxId": "id:drfCmunpfRkAAAAAAAABdA",
   "hash": "8c697fcc88c2f0fa3d464219b717ca41019be2335b4094da22f47a4b7ffdb067",
