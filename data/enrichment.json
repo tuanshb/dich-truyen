@@ -849,6 +849,48 @@
    "updatedAt": "2026-12-31T04:26:48.583Z",
    "facts": "Wikipedia, Open Library",
    "photo": ""
+  },
+  "camilla-lackberg": {
+   "bio": "Camilla Läckberg là một nhà văn chuyên viết truyện trinh thám và biên kịch người Thụy Điển. Bà nổi tiếng với loạt tiểu thuyết lấy bối cảnh ở Fjällbacka với sự xuất hiện của cặp vợ chồng nhà văn Erica Falck và thanh tra cảnh sát Patrik Hedström. Tác phẩm đầu tay của bà, Isprinsessan, được xuất bản tại Thụy Điển vào năm 2003. Các tác phẩm của bà đã được xuất bản tại hơn 60 quốc gia và bán được hơn 29 triệu bản trên toàn thế giới.",
+   "birth": "Sinh ngày 30 tháng 8 năm 1974",
+   "genres": [
+    "Tiểu thuyết trinh thám",
+    "Viết kịch bản"
+   ],
+   "notable": [
+    {
+     "title": "Isprinsessan",
+     "note": "2003"
+    },
+    {
+     "title": "Super-Charlie",
+     "note": "2011"
+    },
+    {
+     "title": "The Golden Cage",
+     "note": "2020"
+    },
+    {
+     "title": "Gökungen",
+     "note": "2022"
+    }
+   ],
+   "wikipedia": "Camilla Läckberg",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Camilla_L%C3%A4ckberg"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Camilla%20Lackberg"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-31T05:17:46.896Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Camilla_L%C3%A4ckberg_by_Christian_Ursilva.jpg/330px-Camilla_L%C3%A4ckberg_by_Christian_Ursilva.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+   "translated": true
   }
  }
 }
