@@ -696,6 +696,51 @@
    "updatedAt": "2026-12-30T14:50:06.601Z",
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Frank_Herbert_headshot.jpg/330px-Frank_Herbert_headshot.jpg?utm_source=vi.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
+  },
+  "dennis-lehane": {
+   "bio": "Dennis Lehane là một tác giả và nhà biên kịch người Mỹ sinh ngày 4 tháng 8 năm 1965. Ông đã xuất bản hơn một chục tiểu thuyết, bắt đầu với loạt tiểu thuyết trinh thám gồm các nhân vật định kỳ như A Drink Before the War (1994). Nhiều tiểu thuyết của ông đã được chuyển thể thành phim nổi tiếng như Mystic River, Shutter Island, Gone Baby Gone và Live by Night. Ngoài ra, ông còn viết truyện ngắn Animal Rescue được chuyển thể thành phim The Drop năm 2014.",
+   "birth": "Sinh năm 1965",
+   "genres": [
+    "Tiểu thuyết",
+    "Trinh thám"
+   ],
+   "notable": [
+    {
+     "title": "A Drink Before the War",
+     "note": "1994"
+    },
+    {
+     "title": "Mystic River",
+     "note": "2003"
+    },
+    {
+     "title": "Shutter Island",
+     "note": "2010"
+    },
+    {
+     "title": "Gone Baby Gone",
+     "note": "2007"
+    },
+    {
+     "title": "Live by Night",
+     "note": "2016"
+    }
+   ],
+   "wikipedia": "Dennis Lehane",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Dennis_Lehane"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Dennis%20Lehane"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-31T04:24:23.088Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Dennis_Lehane_BBF_2010_Shankbone_crop.jpg/330px-Dennis_Lehane_BBF_2010_Shankbone_crop.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
   }
  }
 }
