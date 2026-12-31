@@ -817,6 +817,38 @@
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Gunnar.Staalesen.jpg/330px-Gunnar.Staalesen.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
    "translated": true
+  },
+  "tsujimura-mizuki": {
+   "bio": "Tsujimura Mizuki là một nhà văn Nhật Bản nguyên quán ở Fuefuki, Yamanashi, chuyên về tiểu thuyết bí ẩn và viết cho cả người lớn lẫn trẻ em. Cô đã giành chiến thắng Giải thưởng Nhà sách Nhật Bản 2018 với tiểu thuyết Cô thành trong gương và nhận Giải Naoki năm 2012 với tác phẩm Kagi no nai Yume wo Miru.",
+   "birth": "Sinh ngày 29 tháng 2 năm 1980",
+   "genres": [
+    "tiểu thuyết bí ẩn"
+   ],
+   "notable": [
+    {
+     "title": "Cô thành trong gương",
+     "note": "Giải thưởng Nhà sách Nhật Bản 2018"
+    },
+    {
+     "title": "Kagi no nai Yume wo Miru",
+     "note": "2012"
+    }
+   ],
+   "wikipedia": "Tsujimura Mizuki",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://vi.wikipedia.org/wiki/Tsujimura_Mizuki"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Tsujimura%20Mizuki"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2026-12-31T04:26:48.583Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": ""
   }
  }
 }
