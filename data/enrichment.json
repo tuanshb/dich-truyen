@@ -891,6 +891,55 @@
    "facts": "Wikipedia, Open Library",
    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Camilla_L%C3%A4ckberg_by_Christian_Ursilva.jpg/330px-Camilla_L%C3%A4ckberg_by_Christian_Ursilva.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
    "translated": true
+  },
+  "lisa-jewell": {
+   "bio": "Lisa Jewell là nhà văn người Anh chuyên viết tiểu thuyết đại chúng. Các tác phẩm của bà bao gồm Ralph's Party, Then She Was Gone và None of This Is True. Trong sự nghiệp của mình, bà đã viết rất nhiều tiểu thuyết ăn khách.",
+   "birth": "Sinh năm 1968",
+   "genres": [
+    "tiểu thuyết đại chúng"
+   ],
+   "notable": [
+    {
+     "title": "Ralph's Party",
+     "note": "1999"
+    },
+    {
+     "title": "Thirtynothing",
+     "note": "2000"
+    },
+    {
+     "title": "After The Party",
+     "note": "2010"
+    },
+    {
+     "title": "Then She Was Gone",
+     "note": "2018"
+    },
+    {
+     "title": "Watching You",
+     "note": "2018"
+    },
+    {
+     "title": "The Family Upstairs",
+     "note": "2019"
+    }
+   ],
+   "wikipedia": "Lisa Jewell",
+   "sources": [
+    {
+     "title": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Lisa_Jewell"
+    },
+    {
+     "title": "Open Library",
+     "url": "https://openlibrary.org/search?author=Lisa%20Jewell"
+    }
+   ],
+   "grounded": true,
+   "updatedAt": "2027-01-01T09:43:36.066Z",
+   "facts": "Wikipedia, Open Library",
+   "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Lisa_Jewell_Official_Author_Photo.jpg/330px-Lisa_Jewell_Official_Author_Photo.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+   "translated": true
   }
  }
 }
